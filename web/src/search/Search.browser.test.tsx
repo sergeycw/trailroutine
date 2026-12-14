@@ -299,7 +299,10 @@ describe('Выбор ссылки на трек', () => {
         await searchField().fill('https://example.test/files/route.gpx');
         await options().first().click();
         await expect.element(page.getByRole('button', { name: 'route.gpx' })).toBeVisible();
-        expect(network.requests).toEqual([`${config.corsProxyUrl}https/example.test/files/route.gpx`]);
+        // the card of the loaded track also asks the elevation API for its ascent
+        expect(network.requests.filter((url) => url !== config.elevationsServer)).toEqual([
+            `${config.corsProxyUrl}https/example.test/files/route.gpx`,
+        ]);
     });
 
     test('Ссылка не скачалась', async () => {

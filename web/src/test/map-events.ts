@@ -103,6 +103,18 @@ export function editPanel() {
     return page.getByTestId('edit-panel');
 }
 
+export function trackCard() {
+    return page.getByTestId('track-card');
+}
+
+// An edit starts by «Edit» of the track card: a click on a line only selects the track and its segment (spec
+// route-editing, «Начало и конец редактирования»)
+export async function editTrack(map: MaplibreMap, at: LatLng) {
+    await click(map, at);
+    await trackCard().getByRole('button', { name: 'Edit' }).click();
+    await expect.element(editPanel()).toBeVisible();
+}
+
 // Right click: MapLibre sends the map event contextmenu only after mousedown (BlockableMapEventHandler in
 // ui/handler/map_event.ts: without mousedown it ignores contextmenu, and on Mac it delays contextmenu until mouseup)
 export async function rightClick(map: MaplibreMap, at: LatLng) {

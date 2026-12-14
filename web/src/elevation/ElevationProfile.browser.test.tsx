@@ -9,6 +9,7 @@ import {
     chooseFromMenu,
     drag,
     editPanel,
+    editTrack,
     features,
     fire,
     idle,
@@ -145,13 +146,17 @@ describe('Профиль высот трека и отрезка', () => {
 
     test('Профиль отрезка', async () => {
         const { map, api } = await render(trackLink('Walk', [SOUTH, NORTH]));
+        // the card of the track from the link asked for the elevations of the whole track
+        await expect.poll(() => api.requests).toHaveLength(1);
+        // the menu of a line is the menu of the edited track: «Edit» of the card starts the edit of the segment
+        await editTrack(map, P(41.705, 44.79));
         await rightClick(map, P(41.705, 44.79));
         await chooseFromMenu('Show elevation profile for segment');
         await expect.poll(() => stat('distance')).toBe('1.00 km');
         await expect.element(profilePanel().getByText('Walk, segment 2')).toBeVisible();
-        expect(api.requests).toHaveLength(1);
+        expect(api.requests).toHaveLength(2);
         // the link rounds the coordinates to the nktk grid (≈ 2.4 m)
-        const [lat, lng] = api.requests[0].split('\n')[0].split(' ').map(Number);
+        const [lat, lng] = api.requests[1].split('\n')[0].split(' ').map(Number);
         expect(lat).toBeCloseTo(41.7, 4);
         expect(lng).toBeCloseTo(44.79, 4);
         // the edit continues, and the editor panel is above the profile
@@ -441,8 +446,10 @@ describe('Профиль следует за треком', () => {
 
 describe('Ошибка сервиса высот в профиле', () => {
     test('Сервис недоступен', async () => {
-        const api = elevationApi((_, attempt) => {
-            if (attempt === 1) {
+        // the first request is the one of the track card: the service is down for it and for the profile
+        let down = true;
+        const api = elevationApi(() => {
+            if (down) {
                 throw new TypeError('Failed to fetch');
             }
             return null;
@@ -451,6 +458,7 @@ describe('Ошибка сервиса высот в профиле', () => {
         await trackMenu('Walk', 'Show elevation profile');
         // toHaveTextContent with a string compares the full text, and the banner also contains the Retry button
         await expect.element(profilePanel().getByText('Failed to get elevation data: network error')).toBeVisible();
+        down = false;
         await profilePanel().getByRole('button', { name: 'Retry' }).click();
         await expect.poll(() => stat('distance')).toBe('1.00 km');
         expect(profilePanel().getByRole('alert').query()).toBeNull();

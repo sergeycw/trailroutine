@@ -41,6 +41,11 @@ export interface AppState {
     boundsRequest: { bounds: Bounds; seq: number } | null;
     // the track list from top to bottom (design add-web-tracks, «Стор»)
     tracks: readonly Track[];
+    // the selected track (design selected-track-card): the card shows it and the map marks it. Only a visible track of
+    // the list is selected: a removal or a hide clears the selection
+    selected: SelectedTrack | null;
+    // the autosave writes the tracks to the browser storage: the card and the list say «Saved in this browser»
+    tracksSaved: boolean;
     // the color of the next track without its own color: in a cycle, as _lastTrackColor of the old client
     nextColor: number;
     // how many track loads (files, links, address parameters) run now
@@ -104,6 +109,9 @@ export interface AppState {
         >,
     ): void;
     removeTracks(ids: readonly string[]): void;
+    // segment: the segment that the user clicked on the map, «Edit» starts with it; null clears the selection
+    selectTrack(trackId: string | null, segment?: number | null): void;
+    setTracksSaved(saved: boolean): void;
     // «Undo» of a removal: each track goes back to its old place in the list, with its id (spec tracks, «Undo of a
     // track removal»). A track whose id is in the list is skipped
     restoreTracks(removed: readonly RemovedTrack[]): void;
@@ -171,6 +179,11 @@ export interface MapMenu {
 // A track point is a Waypoint object from the store, not an index: the index is found at the time of the action, a
 // missing point does nothing
 export type PointTool = { kind: 'add'; trackId: string } | { kind: 'move'; trackId: string; point: Waypoint };
+
+export interface SelectedTrack {
+    trackId: string;
+    segment: number | null;
+}
 
 // a removed track with its index in the list at the time of the removal
 export interface RemovedTrack {
@@ -255,6 +268,8 @@ export function createAppStore(init: AppStoreInit): AppStore {
             viewRequest: null,
             boundsRequest: null,
             tracks: [],
+            selected: null,
+            tracksSaved: false,
             nextColor: 0,
             loadingTracks: 0,
             copyFallback: null,
@@ -440,12 +455,34 @@ export function createAppStore(init: AppStoreInit): AppStore {
 
             updateTrack: (id, patch) => {
                 const reset = 'segments' in patch && !('routes' in patch) ? { routes: undefined } : {};
+                const hidden = patch.visible === false && get().selected?.trackId === id;
                 set({
                     tracks: get().tracks.map((track) => (track.id === id ? { ...track, ...reset, ...patch } : track)),
+                    ...(hidden ? { selected: null } : {}),
                 });
             },
 
-            removeTracks: (ids) => set({ tracks: get().tracks.filter((track) => !ids.includes(track.id)) }),
+            removeTracks: (ids) => {
+                const selected = get().selected;
+                set({
+                    tracks: get().tracks.filter((track) => !ids.includes(track.id)),
+                    ...(selected && ids.includes(selected.trackId) ? { selected: null } : {}),
+                });
+            },
+
+            selectTrack: (trackId, segment = null) => {
+                const track = get().tracks.find((item) => item.id === trackId);
+                const selected = track?.visible ? { trackId: track.id, segment } : null;
+                const current = get().selected;
+                if (selected?.trackId !== current?.trackId || selected?.segment !== current?.segment) {
+                    set({ selected });
+                }
+            },
+            setTracksSaved: (tracksSaved) => {
+                if (get().tracksSaved !== tracksSaved) {
+                    set({ tracksSaved });
+                }
+            },
 
             restoreTracks: (removed) => {
                 const tracks = get().tracks.slice();

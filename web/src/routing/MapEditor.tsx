@@ -22,8 +22,9 @@ import { type LinePlace, placePoint, shortcutRemoved, toolOrigin } from './line-
 // and document handlers are attached one time, and the current state is read from the store at the time of the event.
 //
 // - click: on a waypoint (an end waypoint starts drawing from its end, the last placed waypoint ends drawing); while
-//   drawing, a new point (Alt: a straight leg); without drawing, a click on a track line starts editing, a click past
-//   the line ends editing;
+//   drawing, a new point (Alt: a straight leg); without drawing, a click on a track line selects the track (its card
+//   has «Edit»: a click does not start editing, the owner 2026-12-14, design selected-track-card), a click past the
+//   lines ends editing or clears the selection;
 // - a press on a waypoint starts a drag; a press on the line (not while drawing) inserts a point and drags it;
 //   preventDefault on mousedown/touchstart turns off MapLibre map panning for this gesture (ui/handler/map_event.ts);
 // - a double click on a waypoint removes it, preventDefault stops the zoom;
@@ -228,9 +229,10 @@ function bind(
         return leg === null ? null : { leg, latlng: nearTo(latlng, edit.line.waypoints[leg]) };
     }
 
-    // What is under the menu: a waypoint or a leg of the edited line, a track point, a track line (its editing starts).
-    // null: no menu.
-    function menuTarget(point: ScreenPoint, latlng: LatLng): MenuTarget | null {
+    // What is under the menu: a waypoint or a leg of the edited line, a track point, another segment of the edited
+    // track (its editing starts). A line of a track that is not in editing has no menu: the track is selected
+    // ('selected'), and its card has the actions (design selected-track-card). null: nothing under the pointer.
+    function menuTarget(point: ScreenPoint, latlng: LatLng): MenuTarget | 'selected' | null {
         let edit = state().routeEdit;
         const place = edit && placeAt(edit, point, latlng);
         if (place) {
@@ -244,6 +246,10 @@ function bind(
         if (!track) {
             return null;
         }
+        if (track.trackId !== edit?.trackId) {
+            selectOnMap(track);
+            return 'selected';
+        }
         editing.start(track.trackId, track.segment);
         edit = state().routeEdit;
         const leg = edit && legAt(map, edit, point);
@@ -252,10 +258,23 @@ function bind(
             : null;
     }
 
+    // a click, a right click or a long press on a line of a track that is not in editing: the edit of another track
+    // ends, the track is selected
+    function selectOnMap(track: { trackId: string; segment: number }) {
+        if (state().routeEdit) {
+            editing.stop();
+        }
+        state().selectTrack(track.trackId, track.segment);
+    }
+
+    // true: the gesture is taken (a menu is open or a track is selected), the browser menu must not open
     function openMenu(point: ScreenPoint, latlng: LatLng, client: ScreenPoint): boolean {
         const target = menuTarget(point, latlng);
         if (!target) {
             return false;
+        }
+        if (target === 'selected') {
+            return true;
         }
         setPreview(null);
         editing.openMenu(client.x, client.y, target);
@@ -687,13 +706,21 @@ function bind(
             return;
         }
         const track = hitTrack(map, event.point);
-        if (track) {
+        // another segment of the edited track: the edit moves to it
+        if (track && track.trackId === edit?.trackId) {
             editing.start(track.trackId, track.segment);
             return;
         }
+        if (track) {
+            selectOnMap(track);
+            return;
+        }
+        // a click past the lines ends the edit (its track stays selected), and without an edit clears the selection
         if (edit) {
             editing.stop();
+            return;
         }
+        state().selectTrack(null);
     };
 
     // the track point menu opens on a click (onMarkerClick of the old client: both left and right)
@@ -765,6 +792,12 @@ function bind(
             return;
         }
         const edit = state().routeEdit;
+        // Escape without an edit closes the card of the selected track
+        if (!edit && state().selected && editorKey(event, map.getContainer()) === 'escape') {
+            state().selectTrack(null);
+            event.preventDefault();
+            return;
+        }
         // during a drag the keyboard does not change the line: the index of the dragged point must stay correct
         const key = edit && !dragging ? editorKey(event, map.getContainer()) : null;
         if (!key) {

@@ -106,6 +106,12 @@ export function createTrackActions({
             if (bounds) {
                 state().requestBounds(bounds);
             }
+            // the user came for the loaded tracks: the first of them is selected and has the card with its numbers
+            // and actions (spec tracks, «Selected track»); several tracks have one card, the others are one click away
+            const first = added.find((track) => track.visible);
+            if (first) {
+                state().selectTrack(first.id);
+            }
             return added;
         } finally {
             state().changeLoadingTracks(-1);
@@ -247,11 +253,15 @@ export function createTrackActions({
                 state().setCopyFallback({ title: 'Point coordinates', text });
             }
         },
+        // the map goes to the tracks of the files (design selected-track-card): a file of another region gave a new
+        // row in a closed list and nothing on the screen. Not while a line is in editing: the user draws, and the
+        // map stays
         openFiles: (files: readonly File[]) =>
             load(
                 Promise.all(
                     files.map(async (file) => parseGeoFile(file.name, new Uint8Array(await file.arrayBuffer()))),
                 ).then((parsed) => parsed.flat()),
+                state().routeEdit === null,
             ),
         // from the search box: a result selection moves the map, so the view goes to the track
         // (design search-track-links)
@@ -279,7 +289,9 @@ export function createTrackActions({
                 }),
             ]);
         },
+        // a click on the name in the list: the track is selected (a hidden one is not) and the map shows it in full
         showTrack: (track: Track) => {
+            state().selectTrack(track.id);
             const bounds = trackBounds([track]);
             if (bounds) {
                 state().requestBounds(bounds);

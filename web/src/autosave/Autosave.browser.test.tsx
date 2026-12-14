@@ -6,9 +6,9 @@ import '@/index.css';
 import type { SegmentRoute } from '@/routing/line';
 import { bend, type FakeRouter, fakeRouter } from '@/test/fake-router';
 import {
-    click,
     drag,
     editPanel,
+    editTrack,
     features,
     fire,
     idle,
@@ -129,8 +129,7 @@ async function drawABC(map: MaplibreMap) {
 async function expectRoutedABC(map: MaplibreMap) {
     await expect.element(rows()).toHaveLength(1);
     await expect.poll(() => lineFeatures(map)[0]?.geometry.coordinates.length).toBe(5);
-    await click(map, B);
-    await expect.element(editPanel()).toBeVisible();
+    await editTrack(map, B);
     await expect.poll(() => waypoints(map)).toHaveLength(3);
     expect(unrouted(map)).toEqual([false, false]);
 }
@@ -215,7 +214,7 @@ describe('Разметка маршрута переживает перезаг�
         pressEscape();
         const { map } = await reload(db);
         await expect.element(rows()).toHaveLength(1);
-        await click(map, A);
+        await editTrack(map, A);
         await expect.poll(() => waypoints(map)).toHaveLength(3);
         expect(near(waypoints(map)[1], onLine)).toBe(true);
         expect(unrouted(map)).toEqual([false, false]);
@@ -228,7 +227,7 @@ describe('Разметка маршрута переживает перезаг�
         await expect.element(page.getByTestId('routing-badge')).toBeInTheDocument();
         const { map } = await reload(db);
         await expect.element(rows()).toHaveLength(1);
-        await click(map, P((A.lat + C.lat) / 2, (A.lng + C.lng) / 2));
+        await editTrack(map, P((A.lat + C.lat) / 2, (A.lng + C.lng) / 2));
         await expect.poll(() => unrouted(map)).toEqual([true]);
     });
 });
@@ -242,7 +241,7 @@ describe('Разметка маршрута в ссылке, в файлах —
         localStorage.setItem('nakarte-web:routing-activity', 'mtb');
         const { map } = await renderApp(tiles, `${VIEW}&nktk=${nktk}`, { router });
         await expect.element(rows()).toHaveLength(1);
-        await click(map, A);
+        await editTrack(map, A);
         await expect.poll(() => waypoints(map)).toHaveLength(2);
         expect(unrouted(map)).toEqual([false]);
         await drag(map, C, MOVED);
@@ -369,7 +368,7 @@ describe('Сохранённые сессии старого клиента не
         await expect.element(page.getByRole('button', { name: 'Old session', exact: true })).toBeVisible();
         // the route point is hidden: only the ends are waypoints, and the leg is routed with the activity of the
         // session, not with the selected one
-        await click(map, A);
+        await editTrack(map, A);
         await expect.poll(() => waypoints(map)).toHaveLength(2);
         expect(unrouted(map)).toEqual([false]);
         await drag(map, C, MOVED);

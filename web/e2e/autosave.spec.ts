@@ -108,9 +108,11 @@ async function drawRouted(page: Page) {
 // A routed segment is routed again with its own activity: routing in the menu is off, but a drag of the end still
 // goes to the engine (a polyline without markup would not need it) and gives a route, not a straight line
 async function expectRerouted(page: Page, engineLoadsBefore: number, network: { engineLoads: number }) {
-    // a click on the line is caught from the drawn frame: right after the track loads, the frame can be missing
+    // a click on the line selects the track, «Edit» of its card starts the edit; the click is caught from the drawn
+    // frame: right after the track loads, the frame can be missing
     await expect(async () => {
         await clickMap(page, START);
+        await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
         await expect(page.getByTestId('edit-panel')).toBeVisible({ timeout: 1000 });
     }).toPass();
     await dragMap(page, FINISH, MOVED);

@@ -116,6 +116,45 @@ describe('Начало и конец редактирования', () => {
         expect(tracks(ctx)[0].segments).toEqual([[A, B]]);
     });
 
+    test('Начать редактирование: «Edit» берёт отрезок выбора, без него — первый отрезок с линией', () => {
+        const ctx = setup();
+        const [track] = ctx.store.getState().addTracks([geoData('Two', { segments: [[A], [A, B], [B, C]] })]);
+        ctx.editing.edit(track.id);
+        expect(edit(ctx)).toMatchObject({ trackId: track.id, segment: 1 });
+        ctx.editing.stop();
+        ctx.editing.edit(ctx.store.getState().tracks[0].id, 1);
+        expect(edit(ctx)).toMatchObject({ segment: 1 });
+        ctx.editing.stop();
+        ctx.editing.edit('no such track');
+        expect(edit(ctx)).toBeNull();
+    });
+
+    test('«Edit» трека только с точками начинает новый отрезок', () => {
+        const ctx = setup();
+        const [track] = ctx.store.getState().addTracks([geoData('Points', { points: [{ ...A, name: 'Camp' }] })]);
+        ctx.editing.edit(track.id);
+        expect(edit(ctx)).toMatchObject({ trackId: track.id, segment: 0, drawing: 'end' });
+    });
+
+    test('Закончить редактирование: трек остаётся выбранным', () => {
+        const ctx = setup();
+        const [track] = ctx.store.getState().addTracks([geoData('Two', { segments: [[A, B]] })]);
+        ctx.editing.start(track.id, 0);
+        expect(ctx.store.getState().selected).toEqual({ trackId: track.id, segment: 0 });
+        ctx.store.getState().selectTrack(null);
+        ctx.editing.stop();
+        expect(ctx.store.getState().selected).toEqual({ trackId: track.id, segment: 0 });
+    });
+
+    test('Пустой новый трек не остаётся выбранным', () => {
+        const ctx = setup();
+        ctx.editing.newTrack('');
+        ctx.editing.click(A);
+        ctx.editing.stopDrawing();
+        ctx.editing.stop();
+        expect(ctx.store.getState().selected).toBeNull();
+    });
+
     test('трек скрыли во время редактирования — редактирование заканчивается', () => {
         const ctx = setup();
         const [track] = ctx.store.getState().addTracks([geoData('Two', { segments: [[A, B]] })]);

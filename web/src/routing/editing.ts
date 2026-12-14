@@ -177,6 +177,9 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         publish();
         if (finished) {
             cleanUp(finished);
+            // the track stays selected after the edit: its card has the numbers and «Share» (spec tracks, «Selected
+            // track»); a track that the cleanup removed or that is hidden is not selected
+            state().selectTrack(finished.trackId, findSegment(finished)?.index ?? null);
         }
     }
 
@@ -205,6 +208,7 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         }
         current = next;
         drawing = startDrawing;
+        state().selectTrack(trackId, segment);
         publish();
     }
 
@@ -306,6 +310,23 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         start,
         stop,
         addSegment,
+        // «Edit» of the track card (design selected-track-card): the segment that the user clicked on the map, else
+        // the first segment with a line; a track without lines gets a new segment, and the drawing starts
+        edit(trackId: string, segment: number | null = null) {
+            const track = state().tracks.find((item) => item.id === trackId);
+            if (!track) {
+                return;
+            }
+            const index =
+                segment !== null && track.segments[segment]
+                    ? segment
+                    : track.segments.findIndex((points) => points.length > 1);
+            if (index < 0) {
+                addSegment(trackId);
+                return;
+            }
+            start(trackId, index);
+        },
         // «New track»: a track and drawing at once (addTrackAndEdit of the old client); ruler: with distance ticks
         newTrack(name: string, fields: Partial<GeoData> = {}) {
             const [track] = state().addTracks(prepareImport([geoData(name || 'New track', fields)], true).tracks);

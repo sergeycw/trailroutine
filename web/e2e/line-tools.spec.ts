@@ -96,10 +96,13 @@ async function kilometers(page: Page) {
     return Number.parseFloat(text ?? '');
 }
 
-// a click on the line is caught from the drawn frame: right after the track loads, the frame can be missing
+// A click on the line selects the track, «Edit» of its card starts the edit (design selected-track-card). The click
+// is caught from the drawn frame: right after the track loads, the frame can be missing, and the click then clears
+// the selection
 async function startEditing(page: Page, at: MapOffset) {
     await expect(async () => {
         await clickMap(page, at);
+        await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
         await expect(page.getByTestId('edit-panel')).toBeVisible({ timeout: 1000 });
     }).toPass();
 }
@@ -246,20 +249,22 @@ test('Долгое нажатие', async ({ browser, browserName, network }) =>
         await expect(page.getByTestId('map-menu')).toHaveCount(0);
         // the middle point is deleted: the line is straight between the end points
         await expect.poll(() => kilometers(page)).toBeLessThan(before);
-        // outside editing, MapLibre itself detects a long press on the line (contextmenu of the map): the editing
-        // starts, the line menu opens
+        // outside editing, MapLibre itself detects a long press on the line (contextmenu of the map): the track is
+        // selected, no menu opens and no edit starts (design selected-track-card)
         await page.getByRole('button', { name: 'Finish editing' }).tap();
         await expect(page.getByTestId('edit-panel')).toHaveCount(0);
+        await page.getByTestId('track-card').getByRole('button', { name: 'Close' }).tap();
+        await expect(page.getByTestId('track-card')).toHaveCount(0);
         const onLine = { x: 200, y: 520 };
         // a hit on the line comes from the drawn frame: after Finish editing let the map draw again
         await page.waitForTimeout(800);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [onLine] });
-        await expect(page.getByTestId('map-menu')).toBeVisible();
+        await expect(page.getByTestId('track-card')).toBeVisible();
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await page.waitForTimeout(500);
-        await expect(page.getByTestId('map-menu')).toHaveCount(1);
-        await expect(page.getByRole('menuitem', { name: 'Cut', exact: true })).toBeVisible();
-        await expect(page.getByTestId('edit-panel')).toBeVisible();
+        await expect(page.getByTestId('track-card')).toBeVisible();
+        await expect(page.getByTestId('map-menu')).toHaveCount(0);
+        await expect(page.getByTestId('edit-panel')).toHaveCount(0);
     } finally {
         await phone.close();
     }

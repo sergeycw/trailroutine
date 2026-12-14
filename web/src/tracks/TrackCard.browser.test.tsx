@@ -1,0 +1,207 @@
+import type { LineString } from 'geojson';
+import type { Map as MaplibreMap } from 'maplibre-gl';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { cleanup } from 'vitest-browser-react';
+import { config } from '@/config';
+import '@/index.css';
+import { click, editPanel, features, newTrack, P, pressEscape, trackCard } from '@/test/map-events';
+import { memoryAutosave } from '@/test/memory-autosave';
+import { openTracks, renderApp } from '@/test/render-app';
+import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
+import type { LatLng } from './model';
+import { saveNktk } from './nktk';
+import { TRACK_LINES } from './style';
+
+// The selected track and its card in App on a real map (spec tracks: «Selected track», «Loaded track is selected»,
+// «Track card», «Saved in this browser»). Test names are scenarios of the spec.
+
+let tiles: FixtureTiles;
+
+beforeEach(() => {
+    localStorage.clear();
+    tiles = fixtureTiles();
+});
+
+afterEach(async () => {
+    await cleanup();
+    expect(tiles.external, 'запросы мимо localhost и тайлов').toEqual([]);
+});
+
+// Tbilisi, zoom 14 of the old client: a kilometer along the meridian ≈ 330 px; the raster basemap, as in the editor
+// tests (the vector one did not fit into the timeouts)
+const VIEW = '#m=14/41.695/44.785&l=O';
+// 0.009° of latitude ≈ 1 km
+const WEST = [P(41.69, 44.775), P(41.699, 44.775)];
+const EAST = [P(41.69, 44.795), P(41.699, 44.795)];
+const PAST = P(41.705, 44.785);
+const middle = ([a, b]: LatLng[]) => P((a.lat + b.lat) / 2, (a.lng + b.lng) / 2);
+
+const link = (name: string, segments: LatLng[][]) => saveNktk({ name, segments, points: [] });
+
+// the elevation is (latitude − 41.6) × 10 000: WEST and EAST climb 900 → 990 m
+const elevations: typeof fetch = async (input, init) => {
+    if (String(input) !== config.elevationsServer) {
+        throw new TypeError(`no network in tests: ${String(input)}`);
+    }
+    const rows = String(init?.body)
+        .split('\n')
+        .map((row) => ((Number.parseFloat(row) - 41.6) * 10000).toFixed(2));
+    return new Response(rows.join('\n'));
+};
+
+const cardStats = () => page.getByTestId('track-card-stats');
+// the ids of the tracks whose lines have the glow of the selection
+const glowing = (map: MaplibreMap) => [
+    ...new Set(
+        features<LineString>(map, TRACK_LINES)
+            .filter((f) => f.properties?.selected)
+            .map((f) => f.properties?.id),
+    ),
+];
+
+describe('Selected track', () => {
+    test('Select a track on the map', async () => {
+        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}/${link('B', [EAST])}`);
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'A');
+        await click(map, middle(EAST));
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'B');
+        await expect.poll(() => glowing(map)).toHaveLength(1);
+        const b = features<LineString>(map, TRACK_LINES).find((f) => f.properties?.selected);
+        expect(b?.geometry.coordinates[0][0]).toBeCloseTo(EAST[0].lng, 3);
+        await expect.element(editPanel()).not.toBeInTheDocument();
+        // the row of the selected track is marked in the list
+        await expect
+            .element(page.getByRole('list', { name: 'Tracks' }).getByRole('listitem').nth(1))
+            .toHaveAttribute('data-selected');
+    });
+
+    test('Clear the selection', async () => {
+        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+        await expect.element(trackCard()).toBeVisible();
+        await expect.poll(() => glowing(map)).toHaveLength(1);
+        await click(map, PAST);
+        await expect.element(trackCard()).not.toBeInTheDocument();
+        await expect.poll(() => glowing(map)).toHaveLength(0);
+    });
+
+    test('Escape clears the selection', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+        await expect.element(trackCard()).toBeVisible();
+        pressEscape();
+        await expect.element(trackCard()).not.toBeInTheDocument();
+    });
+
+    test('the button «Close» of the card clears the selection', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+        await trackCard().getByRole('button', { name: 'Close' }).click();
+        await expect.element(trackCard()).not.toBeInTheDocument();
+    });
+
+    test('Select from the list', async () => {
+        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}/${link('B', [EAST])}`);
+        await click(map, PAST);
+        await expect.element(trackCard()).not.toBeInTheDocument();
+        await openTracks();
+        await page.getByRole('button', { name: 'B', exact: true }).click();
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'B');
+    });
+
+    test('Hidden track', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+        await expect.element(trackCard()).toBeVisible();
+        await page.getByRole('checkbox', { name: 'Show A' }).click();
+        await expect.element(trackCard()).not.toBeInTheDocument();
+    });
+});
+
+describe('Loaded track is selected', () => {
+    test('Track from a link', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('Kazbek', [WEST])}`);
+        await expect.element(trackCard().getByRole('heading', { name: 'Kazbek' })).toBeVisible();
+        await expect.element(cardStats()).toHaveTextContent('1.00 km');
+    });
+
+    test('Track from a file', async () => {
+        const { map } = await renderApp(tiles, VIEW);
+        const gpx = '<gpx><trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.5" lon="2.5"/></trkseg></trk></gpx>';
+        await userEvent.upload(page.getByTestId('track-file-input'), new File([gpx], 'walk.gpx'));
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'walk.gpx');
+        // spec track-files, «Карта показывает трек из файла»
+        await expect
+            .poll(() => {
+                const bounds = map.getBounds();
+                return bounds.contains([2, 1]) && bounds.contains([2.5, 1.5]);
+            })
+            .toBe(true);
+    });
+
+    test('Restored tracks', async () => {
+        const autosave = memoryAutosave();
+        await renderApp(tiles, `${VIEW}&nktk=${link('Kept', [WEST])}`, { autosave });
+        await expect.element(trackCard()).toBeVisible();
+        await cleanup();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const { map } = await renderApp(tiles, VIEW, { autosave });
+        await expect.poll(() => features<LineString>(map, TRACK_LINES)).toHaveLength(1);
+        await expect.element(page.getByRole('button', { name: 'Kept', exact: true })).toBeVisible();
+        await expect.element(trackCard()).not.toBeInTheDocument();
+    });
+});
+
+describe('Track card', () => {
+    test('Numbers of the card', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('Climb', [WEST])}`, { fetch: elevations });
+        await expect.element(cardStats()).toHaveTextContent('1.00 km · ↑ 90 m · ↓ 0 m');
+    });
+
+    test('No elevation data', async () => {
+        // the default network of the tests rejects each request
+        await renderApp(tiles, `${VIEW}&nktk=${link('Climb', [WEST])}`);
+        await expect.element(cardStats()).toHaveTextContent('1.00 km');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(cardStats().element().textContent).toBe('1.00 km');
+        expect(page.getByRole('alert').query()).toBeNull();
+    });
+
+    test('Actions of the card', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('Climb', [WEST])}`, { fetch: elevations });
+        await trackCard().getByRole('button', { name: 'Share' }).click();
+        const items = page.getByRole('menu').getByRole('menuitem');
+        await expect
+            .poll(() => items.elements().map((item) => item.textContent))
+            .toEqual(['Save as GPX', 'Save as KML', 'Copy link for track']);
+        await userEvent.keyboard('{Escape}');
+        await trackCard().getByRole('button', { name: 'Profile' }).click();
+        await expect.element(page.getByTestId('elevation-profile')).toBeVisible();
+        await expect
+            .element(trackCard().getByRole('button', { name: 'Profile' }))
+            .toHaveAttribute('aria-pressed', 'true');
+        await trackCard().getByRole('button', { name: 'Delete' }).click();
+        await expect.element(page.getByText('Track deleted')).toBeVisible();
+        await expect.element(trackCard()).not.toBeInTheDocument();
+    });
+
+    test('Card after the end of an edit', async () => {
+        const { map } = await renderApp(tiles, VIEW);
+        await newTrack(map, WEST);
+        // no card while the line is in editing: the editor row has the numbers
+        await expect.element(editPanel()).toBeVisible();
+        expect(trackCard().query()).toBeNull();
+        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'New track');
+        await expect.element(cardStats()).toHaveTextContent('1.00 km');
+    });
+});
+
+describe('Saved in this browser', () => {
+    test('Text in the card and in the list', async () => {
+        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+        await expect.element(trackCard().getByText('Saved in this browser')).toBeVisible();
+        // one copy on the screen: the open list does not repeat the text of the card
+        expect(page.getByTestId('tracks-saved').query()).toBeNull();
+        await click(map, PAST);
+        await openTracks();
+        await expect.element(page.getByTestId('tracks-saved')).toHaveTextContent('Saved in this browser');
+    });
+});

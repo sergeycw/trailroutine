@@ -338,3 +338,53 @@ describe('Undo of a track removal', () => {
         expect(ctx.tracks()[0].routes?.[0]?.legs).toEqual([{ state: 'failed', activity: 'hiking' }]);
     });
 });
+
+// Spec tracks, «Loaded track is selected», and track-files, «Импорт файлов треков»
+describe('Loaded track is selected', () => {
+    const gpx = (lat: number) =>
+        new File(
+            [`<gpx><trk><trkseg><trkpt lat="${lat}" lon="2"/><trkpt lat="${lat + 1}" lon="3"/></trkseg></trk></gpx>`],
+            `route-${lat}.gpx`,
+        );
+
+    test('Track from a file', async () => {
+        const { store, actions } = setup();
+        await actions.openFiles([gpx(10), gpx(20)]);
+        const state = store.getState();
+        // the track of setup is hidden and first in the list; the first added track is selected
+        expect(state.tracks.map((track) => track.name)).toEqual(['Walk', 'route-10.gpx', 'route-20.gpx']);
+        expect(state.selected).toEqual({ trackId: state.tracks[1].id, segment: null });
+    });
+
+    test('Карта показывает трек из файла', async () => {
+        const { store, actions } = setup();
+        await actions.openFiles([gpx(10), gpx(20)]);
+        // the bounds of the tracks of both files
+        expect(store.getState().boundsRequest?.bounds).toEqual({ south: 10, west: 2, north: 21, east: 3 });
+    });
+
+    test('a file opened while a line is in editing does not move the map', async () => {
+        const { store, actions, track } = setup();
+        store.getState().setRouteEdit({ trackId: track.id, segment: 0 } as never);
+        await actions.openFiles([gpx(10)]);
+        expect(store.getState().tracks).toHaveLength(2);
+        expect(store.getState().boundsRequest).toBeNull();
+    });
+
+    test('Select from the list: the name click selects the track and asks the map to show it', () => {
+        const { store, actions } = setup();
+        const [walk] = store.getState().addTracks([
+            geoData('Shown', {
+                segments: [
+                    [
+                        { lat: 1, lng: 2 },
+                        { lat: 3, lng: 4 },
+                    ],
+                ],
+            }),
+        ]);
+        actions.showTrack(walk);
+        expect(store.getState().selected?.trackId).toBe(walk.id);
+        expect(store.getState().boundsRequest?.bounds).toEqual({ south: 1, west: 2, north: 3, east: 4 });
+    });
+});

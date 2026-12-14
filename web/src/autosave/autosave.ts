@@ -57,9 +57,17 @@ export function startAutosave(
         }
     }
 
+    // the store says whether the tracks are saved: the card and the list show «Saved in this browser» (design
+    // selected-track-card). A failed write turns the text off until a write passes
     function write() {
         dirty = false;
-        return storage.save(toSaved(store.getState().tracks)).catch(warn);
+        return storage.save(toSaved(store.getState().tracks)).then(
+            () => store.getState().setTracksSaved(true),
+            (error: unknown) => {
+                store.getState().setTracksSaved(false);
+                warn(error);
+            },
+        );
     }
 
     function next() {
@@ -100,6 +108,7 @@ export function startAutosave(
         }
         restoredStores.add(store);
         enabled = true;
+        store.getState().setTracksSaved(true);
         dirty = changed;
         next();
     }
@@ -124,6 +133,7 @@ export function startAutosave(
     let read: Promise<void>;
     if (restoredStores.has(store)) {
         enabled = true;
+        store.getState().setTracksSaved(true);
         read = Promise.resolve();
     } else {
         read = load().catch(warn);

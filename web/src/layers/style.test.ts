@@ -8,6 +8,7 @@ import {
     TRACK_LABELS,
     TRACK_LINES,
     TRACK_POINTS,
+    TRACK_SELECTED,
     TRACK_TICKS,
     TRACK_UNROUTED,
     TRACK_UNROUTED_CASING,
@@ -21,6 +22,7 @@ import { BACKGROUND_LAYER, buildStyle, HILLSHADE_PAINT, layerCodeOfSource, overl
 // the selected section of the elevation profile is under the tracks, the tracks are under the edited line
 const TRACKS = [
     PROFILE_SELECTION,
+    TRACK_SELECTED,
     TRACK_CASING,
     TRACK_LINES,
     TRACK_UNROUTED_CASING,

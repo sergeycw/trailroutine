@@ -77,6 +77,9 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     // The track and editor sources are built separately: a drag and the rubber band change only the editor sources,
     // the tracks rebuild when the tracks or the edited segment change (design add-web-route-editor, «Отрисовка»)
     const editTrackId = routeEdit?.trackId;
+    // the glow of the selected track; in an edit the waypoints mark the line, and the glow would hide the thin editor
+    // line of the next segments
+    const selectedId = useAppStore((state) => (state.routeEdit ? null : (state.selected?.trackId ?? null)));
     const editSegment = routeEdit?.segment;
     const trackData = useMemo(
         () =>
@@ -85,8 +88,9 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 editTrackId === undefined || editSegment === undefined
                     ? null
                     : { trackId: editTrackId, segment: editSegment },
+                selectedId,
             ),
-        [tracks, editTrackId, editSegment],
+        [tracks, editTrackId, editSegment, selectedId],
     );
     const editColor = trackColor(tracks.find((track) => track.id === editTrackId)?.color);
     const editData = useMemo(() => editSources(routeEdit, editColor, routeDrag), [routeEdit, editColor, routeDrag]);
