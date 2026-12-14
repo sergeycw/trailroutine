@@ -1,11 +1,14 @@
 import { CheckIcon, LoaderCircleIcon, Redo2Icon, Share2Icon, Undo2Icon, XIcon } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 import { useAppStore } from '@/state/context';
 import { ColorPicker } from '@/tracks/ColorPicker';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import { TrackExportItems } from '@/tracks/TrackExportItems';
 import { useRouteEditing } from './editing-context';
+import { routePending } from './line';
 import { RoutingButton } from './RoutingButton';
 import { TrackNameInput } from './TrackNameInput';
 
@@ -21,18 +24,30 @@ export function EditPanel() {
     const track = useAppStore((state) => state.tracks.find((item) => item.id === state.routeEdit?.trackId));
     const tool = useAppStore((state) => state.lineTool);
     const loading = useAppStore((state) => state.loadingTracks > 0);
+    const activity = useAppStore((state) => state.routingActivity);
+    const engineStatus = useSyncExternalStore(editing.subscribeEngine, editing.engineStatus);
     if (!edit || !track) {
         return null;
     }
+    // a leg waits for the router: its part of the length is a straight line (change pending-leg-feedback)
+    const approximate = track.routes?.some(routePending) ?? false;
+    // the cold start of the engine in the browser takes 10 to 20 s: without the text, the first route looks hung
+    const engineLoading = activity !== null && engineStatus === 'loading';
     return (
         // data-drawing is the drawing mode for tests: before, tests detected it by the hint text
         <div className="w-full" data-testid="edit-panel" data-drawing={edit.drawing || undefined}>
             <div className="glass pointer-events-auto flex h-11 w-full items-center gap-1 rounded-xl px-2">
                 <ColorPicker track={track} />
                 <TrackNameInput key={track.id} track={track} />
-                {/* the track length while you draw: the track list button is not in the top row at that time */}
-                <span className="shrink-0 text-muted-foreground text-xs tabular-nums" data-testid="edit-length">
-                    {formatLength(tracksLength(track.segments))}
+                {/* the track length while you draw: the track list button is not in the top row at that time. While a
+                    leg waits for the router, the length is dimmed and has the sign ≈ */}
+                <span
+                    className={cn('shrink-0 text-muted-foreground text-xs tabular-nums', approximate && 'opacity-60')}
+                    title={approximate ? 'Straight-line length until the route is ready' : undefined}
+                    data-approximate={approximate || undefined}
+                >
+                    {approximate && <span aria-hidden="true">≈ </span>}
+                    <span data-testid="edit-length">{formatLength(tracksLength(track.segments))}</span>
                 </span>
                 <RoutingButton labeled />
                 <Button
@@ -95,6 +110,15 @@ export function EditPanel() {
                     </Button>
                 )}
             </div>
+            {engineLoading && (
+                <div
+                    role="status"
+                    className="glass pointer-events-auto mt-2 w-fit max-w-full rounded-lg px-2.5 py-1 text-xs"
+                    data-testid="engine-loading-hint"
+                >
+                    Loading routing… The first route takes a few seconds
+                </div>
+            )}
         </div>
     );
 }
