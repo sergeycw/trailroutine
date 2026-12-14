@@ -65,6 +65,23 @@ describe('отрезок трека с разметкой', () => {
         expect(data<LineString>(editing.sources[TRACK_UNROUTED])).toHaveLength(0);
     });
 
+    test('линии выбранного трека несут признак selected, остальные — нет', () => {
+        const track = (id: string): Track => ({
+            id,
+            name: id,
+            color: 0,
+            visible: true,
+            measureTicksShown: false,
+            segments: [[A, B]],
+            points: [],
+        });
+        const { sources } = trackSources([track('a'), track('b')], null, 'b');
+        expect(data<LineString>(sources[TRACK_LINES]).map((f) => [f.properties?.id, f.properties?.selected])).toEqual([
+            ['a', undefined],
+            ['b', true],
+        ]);
+    });
+
     test('отрезок из одной точки не рисуется', () => {
         const track: Track = {
             id: 't',

@@ -10,6 +10,7 @@ import {
     click,
     drag,
     editPanel,
+    editTrack,
     features,
     fire,
     idle,
@@ -24,6 +25,7 @@ import {
     pressEscape,
     rightClick,
     tap,
+    trackCard,
     waypoints,
 } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
@@ -130,11 +132,23 @@ describe('Меню опорной точки и линии', () => {
     });
 
     test('Меню линии вне редактирования', async () => {
-        const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}`);
-        await expect.poll(() => segmentsOnMap(map)).toHaveLength(1);
-        await rightClick(map, P((Z[0].lat + Z[1].lat) / 2, (Z[0].lng + Z[1].lng) / 2));
-        await expect.element(editPanel()).toBeVisible();
+        const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`);
+        await expect.poll(() => segmentsOnMap(map)).toHaveLength(2);
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'Zigzag');
+        await rightClick(map, P((OTHER[0].lat + OTHER[1].lat) / 2, (OTHER[0].lng + OTHER[1].lng) / 2));
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'Other');
+        await expect.element(editPanel()).not.toBeInTheDocument();
+        await expect.element(mapMenu()).not.toBeInTheDocument();
+    });
+
+    test('Меню другого отрезка редактируемого трека', async () => {
+        const { map } = await render(`${VIEW}&nktk=${link('Two', [Z, OTHER])}`);
+        await expect.poll(() => segmentsOnMap(map)).toHaveLength(2);
+        await editTrack(map, Z[1]);
+        await rightClick(map, P((OTHER[0].lat + OTHER[1].lat) / 2, (OTHER[0].lng + OTHER[1].lng) / 2));
         expect(await menuItems()).toEqual(['Cut', 'Reverse', 'Shortcut', ...SEGMENT_MENU]);
+        // the edit moved to that segment
+        expect(waypoints(map)).toHaveLength(3);
     });
 
     test('правый клик мимо линий меню не открывает', async () => {
@@ -217,8 +231,7 @@ describe('Склейка отрезков', () => {
     test('Склеить с отрезком другого трека', async () => {
         const { map, router } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`);
         await expect.element(rows()).toHaveLength(2);
-        await click(map, Z[4]);
-        await expect.element(editPanel()).toBeVisible();
+        await editTrack(map, Z[4]);
         await rightClick(map, Z[4]);
         await chooseFromMenu('Join');
         await expect.element(page.getByText('Click a track line to join it')).toBeVisible();
@@ -244,8 +257,7 @@ describe('Склейка отрезков', () => {
 
     test('Стык без прокладки', async () => {
         const { map, router } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`);
-        await click(map, Z[4]);
-        await expect.element(editPanel()).toBeVisible();
+        await editTrack(map, Z[4]);
         await editPanel()
             .getByRole('button', { name: /^Routing/ })
             .click();
@@ -261,7 +273,7 @@ describe('Склейка отрезков', () => {
     test('Склеить отрезки одного трека', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Two', [Z, OTHER])}`);
         await expect.poll(() => segmentsOnMap(map)).toHaveLength(2);
-        await click(map, Z[0]);
+        await editTrack(map, Z[0]);
         await rightClick(map, Z[0]);
         await chooseFromMenu('Join');
         await click(map, OTHER[0]);
@@ -272,7 +284,7 @@ describe('Склейка отрезков', () => {
 
     test('Отмена выбора', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`);
-        await click(map, Z[4]);
+        await editTrack(map, Z[4]);
         await rightClick(map, Z[4]);
         await chooseFromMenu('Join');
         fire(map, 'mousemove', P(41.684, 44.79));
@@ -280,16 +292,17 @@ describe('Склейка отрезков', () => {
         pressEscape();
         await expect.element(page.getByRole('button', { name: 'Finish editing' })).toBeVisible();
         expect(features<LineString>(map, EDIT_PREVIEW)).toHaveLength(0);
-        // a click on another line now starts its editing, not a join
+        // a click on the line of another track is now not a join: the edit ends, and that track is selected
         await click(map, OTHER[1]);
-        await expect.poll(() => waypoints(map)).toHaveLength(3);
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'Other');
+        expect(waypoints(map)).toHaveLength(0);
     });
 });
 
 describe('Склейка отрезков: отмена', () => {
     test('клик мимо линий отменяет выбор', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`);
-        await click(map, Z[4]);
+        await editTrack(map, Z[4]);
         await rightClick(map, Z[4]);
         await chooseFromMenu('Join');
         await click(map, P(41.684, 44.79));
@@ -312,7 +325,7 @@ describe('Склейка отрезков: отмена', () => {
         await expect.poll(() => states(map)).toEqual(['routed']);
         pressEscape();
         pressEscape();
-        await click(map, A);
+        await editTrack(map, A);
         await rightClick(map, C);
         await chooseFromMenu('Join');
         await click(map, D);
@@ -325,7 +338,7 @@ describe('Склейка отрезков: отмена', () => {
 describe('Срез участка', () => {
     test('Enter отменяет выбор', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}`);
-        await click(map, Z[1]);
+        await editTrack(map, Z[1]);
         await rightClick(map, Z[1]);
         await chooseFromMenu('Shortcut');
         key({ key: 'Enter', code: 'Enter' });
@@ -336,7 +349,7 @@ describe('Срез участка', () => {
 
     test('Срезать петлю', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}`);
-        await click(map, Z[1]);
+        await editTrack(map, Z[1]);
         await rightClick(map, Z[1]);
         await chooseFromMenu('Shortcut');
         await expect.element(page.getByText('Click the line where the shortcut ends')).toBeVisible();
@@ -367,7 +380,7 @@ describe('Срез участка', () => {
 
     test('клик, после которого удалять нечего, выбор не заканчивает; клик мимо — отмена', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}`);
-        await click(map, Z[1]);
+        await editTrack(map, Z[1]);
         await rightClick(map, Z[1]);
         await chooseFromMenu('Shortcut');
         await click(map, Z[2]);
@@ -385,7 +398,7 @@ describe('Подсказка выбора на карте', () => {
         const { map } = await render(
             `#m=15/${Z[4].lat}/${Z[4].lng}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`,
         );
-        await click(map, Z[4]);
+        await editTrack(map, Z[4]);
         await rightClick(map, Z[4]);
         await chooseFromMenu('Join');
         await expect.element(page.getByTestId('tool-hint')).toHaveTextContent('Click a track line to join it');
@@ -398,7 +411,7 @@ describe('Подсказка выбора на карте', () => {
 
     test('Подсказка у места начала', async () => {
         const { map } = await render(`#m=15/${Z[1].lat}/${Z[1].lng}&nktk=${link('Zigzag', [Z])}`);
-        await click(map, Z[1]);
+        await editTrack(map, Z[1]);
         await rightClick(map, Z[1]);
         await chooseFromMenu('Shortcut');
         await expect.element(page.getByTestId('tool-hint')).toHaveTextContent('Click the line where the shortcut ends');
@@ -412,13 +425,13 @@ describe('Подсказка выбора на карте', () => {
 describe('Разворот отрезка', () => {
     test('Развернуть отрезок', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Two', [Z, OTHER])}`);
-        await click(map, Z[1]);
+        await editTrack(map, Z[1]);
         await rightClick(map, Z[1]);
         await chooseFromMenu('Reverse');
         await expect.poll(() => near(waypoints(map)[0], Z[4])).toBe(true);
         await expect.element(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
         await page.getByRole('button', { name: 'Finish editing' }).click();
-        await click(map, OTHER[1]);
+        await editTrack(map, OTHER[1]);
         expect(near(waypoints(map)[0], OTHER[0])).toBe(true);
     });
 
@@ -435,7 +448,7 @@ describe('Разворот отрезка', () => {
 describe('Удаление и вынос отрезка', () => {
     test('Удалить отрезок', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Two', [Z, OTHER])}`);
-        await click(map, Z[1]);
+        await editTrack(map, Z[1]);
         await rightClick(map, Z[1]);
         await chooseFromMenu('Delete segment');
         await expect.element(editPanel()).not.toBeInTheDocument();
@@ -460,7 +473,7 @@ describe('Удаление и вынос отрезка', () => {
         await page.getByRole('button', { name: /^Routing/ }).click();
         await page.getByRole('menuitemradio', { name: 'Off: straight lines' }).click();
         const calls = router.calls.length;
-        await click(map, A);
+        await editTrack(map, A);
         await expect.poll(() => waypoints(map)).toHaveLength(3);
         expect(states(map)).toEqual(['routed', 'routed']);
         await drag(map, A, P(41.6865, 44.779));
@@ -482,7 +495,7 @@ describe('Разметка маршрута после правки линии',
         const { map } = await render(VIEW, fakeRouter({ auto: true }), { autosave });
         await expect.poll(() => segmentsOnMap(map)).toHaveLength(2);
         for (const corner of [bend(A, B)[0], bend(B, C)[0]]) {
-            await click(map, corner);
+            await editTrack(map, corner);
             await expect.poll(() => waypoints(map)).toHaveLength(2);
             expect(states(map)).toEqual(['routed']);
             pressEscape();

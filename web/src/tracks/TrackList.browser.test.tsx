@@ -3,6 +3,7 @@ import type { Map as MaplibreMap } from 'maplibre-gl';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
+import { config } from '@/config';
 import '@/index.css';
 import { renderApp, tracksButton } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
@@ -446,7 +447,8 @@ describe('Импорт', () => {
         await expect.element(page.getByRole('option').getByText('route.gpx')).toBeVisible();
         await userEvent.keyboard('{Enter}');
         await expect.element(page.getByRole('button', { name: 'route.gpx' })).toBeVisible();
-        expect(requested).toEqual([
+        // the card of the loaded track also asks the elevation API for its ascent
+        expect(requested.filter((url) => url !== config.elevationsServer)).toEqual([
             'https://nakarte-cors-proxy.nakarte-routing.workers.dev/https/example.test/files/route.gpx',
         ]);
     });
@@ -485,6 +487,10 @@ describe('Ссылка на треки после ответа хранилищ�
         });
         const posts: { url: string; body: string }[] = [];
         const fetchStub: typeof fetch = async (input, init) => {
+            // the card of the selected track asks the elevation API: it is not the storage
+            if (String(input) === config.elevationsServer) {
+                throw new TypeError('Failed to fetch');
+            }
             posts.push({ url: String(input), body: String(init?.body) });
             await released;
             return response();

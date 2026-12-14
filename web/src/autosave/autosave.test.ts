@@ -305,3 +305,43 @@ describe('сессия старого клиента', () => {
         expect(track.routes?.[0]?.legs).toEqual([{ state: 'routed', activity: 'hiking' }]);
     });
 });
+
+describe('Saved in this browser', () => {
+    test('the flag is set when the autosave is ready, not before', async () => {
+        const store = appStore();
+        const { storage, load } = manualStorage();
+        const autosave = startAutosave(store, storage);
+        expect(store.getState().tracksSaved).toBe(false);
+        load.resolve(undefined);
+        await autosave.restored;
+        expect(store.getState().tracksSaved).toBe(true);
+    });
+
+    test('Storage does not work', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const store = appStore();
+        const { storage, load, saves } = manualStorage();
+        const autosave = startAutosave(store, storage);
+        load.resolve(undefined);
+        await autosave.restored;
+        store.getState().addTracks([geoData('a', { segments: [LINE] })]);
+        saves[0].done.reject(new Error('quota'));
+        await tick();
+        expect(store.getState().tracksSaved).toBe(false);
+        // the next write that passes sets the flag again
+        store.getState().addTracks([geoData('b', { segments: [LINE] })]);
+        saves[1].done.resolve();
+        await tick();
+        expect(store.getState().tracksSaved).toBe(true);
+    });
+
+    test('the storage cannot be read: the flag stays off', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const store = appStore();
+        const { storage, load } = manualStorage();
+        const autosave = startAutosave(store, storage);
+        load.reject(new Error('denied'));
+        await autosave.restored;
+        expect(store.getState().tracksSaved).toBe(false);
+    });
+});

@@ -238,3 +238,43 @@ describe('Ошибка сервиса высот в профиле', () => {
         expect(state().profileData).toMatchObject({ error: 'HTTP 500', values });
     });
 });
+
+describe('Track card', () => {
+    test('Numbers of the card: one request for the card and the track profile', async () => {
+        const { profile, track, bodies } = setup();
+        const stats = profile.stats(track.segments);
+        profile.open(track.id);
+        await vi.runAllTimersAsync();
+        // each segment climbs 0.009° of latitude × 100 = 0.9 m; the gap between the segments is not a climb
+        const value = await stats;
+        expect(value?.ascent).toBeCloseTo(1.8, 5);
+        expect(value?.descent).toBe(0);
+        expect(bodies).toHaveLength(1);
+        // the same lines again: from the cache
+        await profile.stats(track.segments);
+        expect(bodies).toHaveLength(1);
+    });
+
+    test('No elevation data', async () => {
+        let down = true;
+        const { profile, track, bodies, messages } = setup((body) =>
+            down ? new Response('', { status: 500 }) : heights(body),
+        );
+        const failed = profile.stats(track.segments);
+        await vi.runAllTimersAsync();
+        expect(await failed).toBeNull();
+        expect(messages).toEqual([]);
+        // a failed request does not stay in the cache
+        down = false;
+        const again = profile.stats(track.segments);
+        await vi.runAllTimersAsync();
+        expect((await again)?.ascent).toBeCloseTo(1.8, 5);
+        expect(bodies).toHaveLength(2);
+    });
+
+    test('a track without lines: no request', async () => {
+        const { profile, bodies } = setup();
+        expect(await profile.stats([[{ lat: 1, lng: 1 }]])).toBeNull();
+        expect(bodies).toEqual([]);
+    });
+});

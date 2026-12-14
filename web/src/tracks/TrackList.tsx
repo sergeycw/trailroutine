@@ -6,15 +6,12 @@ import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     DropdownMenu,
-    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useElevationProfile } from '@/elevation/context';
 import { cn } from '@/lib/utils';
-import { useRouteEditing } from '@/routing/editing-context';
 import { tracksRouting } from '@/routing/line';
 import { RouteThread } from '@/routing/RouteThread';
 import { RoutingButton } from '@/routing/RoutingButton';
@@ -23,8 +20,9 @@ import { useTrackActions } from './actions-context';
 import { ColorPicker } from './ColorPicker';
 import { formatLength, tracksLength } from './geometry';
 import type { Track } from './model';
+import { SAVED_HINT, SAVED_TEXT } from './TrackCard';
 import { RenameTrackDialog } from './TrackDialogs';
-import { TrackExportItems } from './TrackExportItems';
+import { TrackMenuItems } from './TrackMenuItems';
 
 // Track list (design add-web-tracks, «Список треков»; layout: mock-up 4a, design polish-web-ui): a header with the
 // list menu, track rows with the track menu; a track link goes into the search box (design search-track-links). The
@@ -32,15 +30,15 @@ import { TrackExportItems } from './TrackExportItems';
 
 function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) => void }) {
     const actions = useTrackActions();
-    const editing = useRouteEditing();
-    const profile = useElevationProfile();
     const edited = useAppStore((state) => state.routeEdit?.trackId === track.id);
+    const selected = useAppStore((state) => state.selected?.trackId === track.id);
     return (
-        // the track in editing is highlighted (the edit class of a row in the old client)
+        // the track in editing and the selected track are highlighted (the edit class of a row in the old client)
         <li
-            className={`-mx-1 flex min-h-6 items-center gap-1 rounded-md px-1 ${edited ? 'bg-muted' : ''}`}
+            className={`-mx-1 flex min-h-6 items-center gap-1 rounded-md px-1 ${edited || selected ? 'bg-muted' : ''}`}
             data-track={track.name}
             data-editing={edited || undefined}
+            data-selected={selected || undefined}
         >
             <Checkbox
                 aria-label={`Show ${track.name}`}
@@ -68,28 +66,7 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
                     <EllipsisVerticalIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto">
-                    <DropdownMenuItem onClick={() => editing.addSegment(track.id)}>Add segment</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => actions.startAddPoint(track)}>Add point</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onRename(track)}>Rename</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => actions.duplicate(track)}>Duplicate</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => actions.reverse(track)}>Reverse</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => profile.open(track.id)}>Show elevation profile</DropdownMenuItem>
-                    {/* a Base UI checkbox item does not close the menu by itself (as RadioItem) */}
-                    <DropdownMenuCheckboxItem
-                        closeOnClick
-                        checked={track.measureTicksShown}
-                        onCheckedChange={(checked) => actions.setMeasureTicks(track, checked)}
-                    >
-                        Show distance marks
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuSeparator />
-                    <TrackExportItems track={track} />
-                    {/* the removal is the last item, apart from the others and red (design undo-track-delete): it was
-                        between Reverse and the profile, one row from a miss */}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onClick={() => actions.remove(track)}>
-                        Delete
-                    </DropdownMenuItem>
+                    <TrackMenuItems track={track} onRename={onRename} />
                 </DropdownMenuContent>
             </DropdownMenu>
         </li>
@@ -140,6 +117,10 @@ export function TracksButton({ open, onToggle }: { open: boolean; onToggle: () =
 export function TrackList() {
     const actions = useTrackActions();
     const tracks = useAppStore((state) => state.tracks);
+    // the track card under the top bar has the same text: one of the two is enough on the screen (TopBar)
+    const saved = useAppStore(
+        (state) => state.tracksSaved && !(state.selected && !state.routeEdit && !state.pointTool),
+    );
     const [renaming, setRenaming] = useState<Track | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
 
@@ -211,6 +192,17 @@ export function TrackList() {
             ) : (
                 <p className="border-border/60 border-t px-3 pt-2 pb-1 text-muted-foreground text-xs">
                     No tracks yet: open or drop a file, paste a link into search or draw a new one
+                </p>
+            )}
+            {/* nothing else says where the tracks live: they do not go to another browser or device by themselves
+                (design selected-track-card) */}
+            {saved && (
+                <p
+                    className="px-3 pt-0.5 pb-0.5 text-muted-foreground text-xs"
+                    title={SAVED_HINT}
+                    data-testid="tracks-saved"
+                >
+                    {SAVED_TEXT}
                 </p>
             )}
             {renaming && <RenameTrackDialog track={renaming} onClose={() => setRenaming(null)} />}

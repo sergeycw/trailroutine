@@ -9,6 +9,7 @@ import { useRouteEditing } from '@/routing/editing-context';
 import { SearchBox } from '@/search/SearchBox';
 import { useAppStore } from '@/state/context';
 import { PointPanel } from '@/tracks/PointPanel';
+import { TrackCard } from '@/tracks/TrackCard';
 import { TrackList, TracksButton } from '@/tracks/TrackList';
 
 // «Measure distance»: a track Ruler with distance ticks, and the drawing starts at once (control-ruler.js of the old
@@ -99,6 +100,9 @@ export function TopBar({ fetch }: { fetch: typeof window.fetch }) {
             data-testid="top-bar"
         >
             {bar}
+            {/* the card of the selected track is always right under the bar, also with the list open: the editor
+                and the point panel have their own row for the same track */}
+            {!lineEdited && !pointMode && <TrackCard />}
             {tracksOpen && <TrackList />}
         </div>
     );

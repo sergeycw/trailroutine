@@ -3,6 +3,7 @@ import { buildCatalog } from '@/layers/catalog';
 import type { CustomLayerFields } from '@/layers/custom';
 import { QUICK_BASE_GROUPS, QUICK_OVERLAY_GROUPS, quickTarget } from '@/layers/quick-layers';
 import { EMPTY_SETTINGS } from '@/layers/settings';
+import { geoData } from '@/tracks/model';
 import { createAppStore, savedSelection } from './store';
 
 const catalog = buildCatalog({ pixelRatio: 1, language: 'en', corsProxyUrl: 'https://proxy.test/' });
@@ -230,5 +231,47 @@ describe('Меню слоёв столбца', () => {
         // a layer not from the group: nothing changes
         s.getState().setQuickOverlay(heatmaps, 'Hs');
         expect(s.getState().selection.overlays).toEqual(['Hs']);
+    });
+});
+
+describe('Selected track', () => {
+    const LINE = [
+        { lat: 41.69, lng: 44.78 },
+        { lat: 41.7, lng: 44.79 },
+    ];
+
+    test('a visible track of the list is selected with its segment; an unknown or hidden track is not', () => {
+        const s = store();
+        const [shown, hidden] = s
+            .getState()
+            .addTracks([geoData('Shown', { segments: [LINE] }), geoData('Hidden', { segments: [LINE], hidden: true })]);
+        s.getState().selectTrack(shown.id, 0);
+        expect(s.getState().selected).toEqual({ trackId: shown.id, segment: 0 });
+        s.getState().selectTrack(hidden.id);
+        expect(s.getState().selected).toBeNull();
+        s.getState().selectTrack(shown.id);
+        expect(s.getState().selected).toEqual({ trackId: shown.id, segment: null });
+        s.getState().selectTrack('no such track');
+        expect(s.getState().selected).toBeNull();
+    });
+
+    test('Hidden track', () => {
+        const s = store();
+        const [track] = s.getState().addTracks([geoData('Walk', { segments: [LINE] })]);
+        s.getState().selectTrack(track.id);
+        s.getState().updateTrack(track.id, { name: 'Renamed' });
+        expect(s.getState().selected?.trackId).toBe(track.id);
+        s.getState().updateTrack(track.id, { visible: false });
+        expect(s.getState().selected).toBeNull();
+    });
+
+    test('a removed track is not selected, the removal of another track keeps the selection', () => {
+        const s = store();
+        const [a, b] = s.getState().addTracks([geoData('A', { segments: [LINE] }), geoData('B', { segments: [LINE] })]);
+        s.getState().selectTrack(a.id);
+        s.getState().removeTracks([b.id]);
+        expect(s.getState().selected?.trackId).toBe(a.id);
+        s.getState().removeTracks([a.id]);
+        expect(s.getState().selected).toBeNull();
     });
 });

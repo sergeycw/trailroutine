@@ -21,6 +21,9 @@ import { type LatLng, type Track, trackColor } from './model';
 // The editor draws the segment in editing (routing/edit-style.ts), it is not here.
 
 export const TRACK_LINES = 'tracks';
+// the glow of the selected track under its casing (design selected-track-card): the track color, half-transparent,
+// so it shows on a light map (where the white casing is lost) and on satellite imagery
+export const TRACK_SELECTED = 'tracks-selected';
 // line casing: the same source, a layer under the lines; clicks look only for TRACK_LINES (MapEditor)
 export const TRACK_CASING = 'tracks-casing';
 export const TRACK_UNROUTED = 'tracks-unrouted';
@@ -91,10 +94,12 @@ function line(coordinates: readonly LatLng[], properties: Record<string, unknown
     return { type: 'Feature', properties, geometry: { type: 'LineString', coordinates: toCoordinates(coordinates) } };
 }
 
-// Track sources. skip is the segment in editing: the editor draws it.
+// Track sources. skip is the segment in editing: the editor draws it. selected is the id of the selected track: its
+// lines have the property selected (the other lines do not have the property at all).
 export function trackSources(
     tracks: readonly Track[],
     skip: SegmentRef | null = null,
+    selected: string | null = null,
 ): { sources: Record<string, GeoJSONSourceSpecification> } {
     const visible = tracks.filter((track) => track.visible);
     const lines: Feature<LineString>[] = [];
@@ -108,7 +113,9 @@ export function trackSources(
             }
             for (const piece of pieces.lines) {
                 if (piece.length > 1) {
-                    lines.push(line(piece, { id: track.id, segment, color }));
+                    lines.push(
+                        line(piece, { id: track.id, segment, color, ...(track.id === selected && { selected: true }) }),
+                    );
                 }
             }
             for (const pair of pieces.unrouted) {
@@ -177,6 +184,19 @@ export const UNROUTED_CASING_PAINT: LineLayerSpecification['paint'] = {
 const LINE_LAYOUT: LineLayerSpecification['layout'] = { 'line-cap': 'round', 'line-join': 'round' };
 
 export const TRACK_LAYERS: LayerSpecification[] = [
+    {
+        id: TRACK_SELECTED,
+        type: 'line',
+        source: TRACK_LINES,
+        filter: ['==', ['get', 'selected'], true],
+        layout: LINE_LAYOUT,
+        paint: {
+            'line-color': ['get', 'color'],
+            'line-opacity': 0.4,
+            'line-width': 16,
+            'line-offset': TRACK_LINE_OFFSET,
+        },
+    },
     {
         id: TRACK_CASING,
         type: 'line',

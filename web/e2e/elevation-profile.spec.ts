@@ -71,8 +71,10 @@ test('Сохранить с высотами', async ({ page, network }) => {
     const file = await download;
     expect(file.suggestedFilename()).toBe('Mtatsminda.gpx');
     const content = readFileSync(await file.path(), 'utf8');
-    expect(network.elevationRequests).toHaveLength(1);
-    expect(network.elevationRequests[0].split('\n')).toHaveLength(3);
+    // the GPX asks for its three points; the card of the track from the link asks for the samples of the line
+    const rows = network.elevationRequests.map((body) => body.split('\n').length);
+    expect(rows.filter((count) => count === 3)).toHaveLength(1);
+    expect(rows.length).toBeLessThanOrEqual(2);
     // the track point and both points of the segment have the <ele> of the stub
     expect(content.match(/<ele>\d+\.\d<\/ele>/g)).toHaveLength(3);
     expect(content).toMatch(/<trkpt lat="41\.69\d{4}" lon="44\.7[89]\d{4}"><ele>9\d\d\.\d<\/ele><time>/);
