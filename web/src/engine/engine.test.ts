@@ -208,8 +208,10 @@ describe('Ошибки в браузере пользователей', () => {
 });
 
 describe('Таймаут расчёта', () => {
-    // a short timeout instead of 60 s: the fake backend «calculates» until the test answers
-    const TIMEOUT = 30;
+    // a short timeout instead of 60 s: the fake backend «calculates» until the test answers. Not shorter: the tests
+    // answer after TIMEOUT / 2 on real timers, and with 30 ms a loaded CI runner was late by more than the other
+    // half (the check of PR 231, 2026-12-14: «Очередь за зависшим расчётом» got a second timeout)
+    const TIMEOUT = 200;
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
     test('Движок не ответил вовремя', async () => {
