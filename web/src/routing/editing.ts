@@ -2,7 +2,7 @@ import type { RoutingEngine } from '@/config';
 import type { AppStore, MenuTarget } from '@/state/store';
 import { prepareImport } from '@/tracks/import-result';
 import { type GeoData, geoData, type LatLng, type Track } from '@/tracks/model';
-import { saveActivity } from './activity';
+import { saveActivity, savedActivity } from './activity';
 import { getActivity, RoutingError } from './brouter';
 import { createRouteEditor, type End, type RouteEditor } from './editor';
 import { fromSegment, type RouteLine, type SegmentRoute, settledRoute, toSegment } from './line';
@@ -180,12 +180,21 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         }
     }
 
+    // the engine start is idempotent: a second call returns the same start
+    function prepare() {
+        if (state().routingActivity) {
+            router.warmUp();
+        }
+    }
+
     function start(trackId: string, segment: number, startDrawing: End | null = null) {
         const track = state().tracks.find((item) => item.id === trackId);
         const points = track?.segments[segment];
         if (!track || !points) {
             return;
         }
+        // a line edit without a hover on «New track» before it (a touch, a click on a track line)
+        prepare();
         const next = session(trackId, points, track.routes?.[segment] ?? null);
         if (current && current !== next) {
             stop();
@@ -445,12 +454,17 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
                 router.warmUp();
             }
         },
-        // on a page load with a selected activity, the engine warms up immediately (spec browser-routing-engine)
+        // at a page load the engine warms up only for an activity that the user selected: the default activity of a
+        // first visit does not load the runtime for a visitor who only looks at the map (spec
+        // browser-routing-engine, «Запуск движка при выборе активности»)
         warmUp() {
-            if (state().routingActivity) {
+            if (state().routingActivity && savedActivity(storage)) {
                 router.warmUp();
             }
         },
+        // the user is about to draw (the pointer or the focus is on «New track»): the engine loads before the first
+        // map click
+        prepare,
         // the mode and the engine state for the routing button (useSyncExternalStore)
         engine,
         engineStatus: () => router.status(),

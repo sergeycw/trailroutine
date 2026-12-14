@@ -30,10 +30,16 @@ interface RenderOptions {
     // Street View: by default, a fake one without panoramas, because the tests do not go to Google
     streetView?: ComponentProps<typeof App>['streetView'];
     notice?: ComponentProps<typeof App>['notice'];
+    // the state of a first visit: no saved routing selection, so the default activity is on. By default the tests
+    // start with routing «Off» (straight lines without a router), unless the test saved an activity itself
+    firstVisit?: boolean;
     // the track list is open after the load (by default, yes): in the app it is closed until the Tracks button
     // (mock-up 4a, design polish-web-ui), but the tests of the list and the editor need it open
     tracksOpen?: boolean;
 }
+
+// the key of routing/activity.ts: an empty string is «Off»
+const ROUTING_ACTIVITY_KEY = 'nakarte-web:routing-activity';
 
 // The track list button of the top bar: «Tracks» and the number of tracks
 export const tracksButton = () => page.getByRole('button', { name: /^Tracks( \d+)?$/ });
@@ -58,6 +64,9 @@ export async function fixtureContours(tiles: FixtureTiles) {
 // App with replaced tiles and a ready map. hash is the page address before the app starts (m=, l= …).
 export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderOptions = {}) {
     history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
+    if (!options.firstVisit && localStorage.getItem(ROUTING_ACTIVITY_KEY) === null) {
+        localStorage.setItem(ROUTING_ACTIVITY_KEY, '');
+    }
     await fixtureContours(tiles);
     const mapRef = createRef<MapRef>();
     const screen = await render(

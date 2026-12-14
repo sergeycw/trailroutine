@@ -26,7 +26,7 @@ interface Call {
     reject(error: Error): void;
 }
 
-function setup(activity: string | null = 'hiking') {
+function setup(activity: string | null = 'hiking', saved: Record<string, string> = {}) {
     const store = createAppStore({
         catalog: buildCatalog({ pixelRatio: 1, language: 'en', corsProxyUrl: 'https://proxy.test/' }),
         corsProxyUrl: 'https://proxy.test/',
@@ -51,7 +51,7 @@ function setup(activity: string | null = 'hiking') {
         subscribe: () => () => {},
     };
     const messages: string[] = [];
-    const storage = memoryStorage();
+    const storage = memoryStorage(saved);
     const editing = createRouteEditing({
         store,
         router,
@@ -270,8 +270,39 @@ describe('Выбор активности', () => {
         expect(ctx.storage.getItem('nakarte-web:routing-activity')).toBe('gravel');
         expect(ctx.warmUps()).toBe(1);
         ctx.editing.setActivity(null);
-        expect(ctx.storage.getItem('nakarte-web:routing-activity')).toBeNull();
+        expect(ctx.storage.getItem('nakarte-web:routing-activity')).toBe('');
         expect(ctx.warmUps()).toBe(1);
+    });
+
+    // spec browser-routing-engine, «Запуск движка при выборе активности»
+    test('Первый визит: загрузка страницы не запускает движок', () => {
+        const ctx = setup('hiking');
+        ctx.editing.warmUp();
+        expect(ctx.warmUps()).toBe(0);
+    });
+
+    test('выбранная раньше активность запускает движок при загрузке страницы', () => {
+        const ctx = setup('mtb', { 'nakarte-web:routing-activity': 'mtb' });
+        ctx.editing.warmUp();
+        expect(ctx.warmUps()).toBe(1);
+    });
+
+    test('Наведение на «New track»', () => {
+        const ctx = setup('hiking');
+        ctx.editing.prepare();
+        expect(ctx.warmUps()).toBe(1);
+        const off = setup(null);
+        off.editing.prepare();
+        expect(off.warmUps()).toBe(0);
+    });
+
+    test('Начало правки без наведения', () => {
+        const ctx = setup('hiking');
+        ctx.editing.newTrack('');
+        expect(ctx.warmUps()).toBe(1);
+        const off = setup(null);
+        off.editing.newTrack('');
+        expect(off.warmUps()).toBe(0);
     });
 
     test('Прокладка выключена: новые отрезки прямые', () => {
