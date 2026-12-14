@@ -50,6 +50,7 @@ afterEach(() => {
 // the shared load of the browser tests (change openfreemap-default-basemap)
 const VIEW = '#m=15/41.69/44.785&l=O';
 const badge = () => page.getByTestId('routing-badge');
+const pendingLeg = () => page.getByTestId('pending-leg');
 const A = P(41.687, 44.78);
 const B = P(41.69, 44.785);
 const C = P(41.693, 44.79);
@@ -249,19 +250,56 @@ describe('Клик при рисовании', () => {
     test('Ожидание маршрута', async () => {
         const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
-        // a gap between the waypoints, the badge at the pointer shows the wait
+        // running dots between the waypoints, no line of the leg yet, the badge at the pointer shows the wait
         await expect.element(badge()).toBeInTheDocument();
+        await expect.element(pendingLeg()).toBeInTheDocument();
         expect(legs(map)).toHaveLength(0);
-        // the end of the edit does not cancel the request: the badge waits until the leg is routed
+        // the dots go from the first waypoint to the second: the ends are on the straight line between them
+        const from = map.project([A.lng, A.lat]);
+        const to = map.project([B.lng, B.lat]);
+        const dots = pendingLeg().element().querySelector('line') as SVGLineElement;
+        const start = { x: dots.x1.baseVal.value, y: dots.y1.baseVal.value };
+        const end = { x: dots.x2.baseVal.value, y: dots.y2.baseVal.value };
+        expect(Math.hypot(start.x - from.x, start.y - from.y)).toBeLessThan(12);
+        expect(Math.hypot(end.x - to.x, end.y - to.y)).toBeLessThan(12);
+        // the end of the edit does not cancel the request: the dots and the badge wait until the leg is routed
         await page.getByRole('button', { name: 'Finish editing' }).click();
         await expect.poll(() => page.getByRole('button', { name: 'Finish editing' }).query()).toBeNull();
         fire(map, 'mousemove', C);
         await expect.element(badge()).toBeInTheDocument();
+        await expect.element(pendingLeg()).toBeInTheDocument();
         expect(features(map, TRACK_LINES)).toHaveLength(0);
         router.live()[0].resolve([]);
         // the response came after the edit: the track layer draws the leg now
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
         await expect.element(badge()).not.toBeInTheDocument();
+        await expect.element(pendingLeg()).not.toBeInTheDocument();
+    });
+
+    test('Клик по пунктиру', async () => {
+        const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
+        await newTrack(map, [A, B]);
+        pressEscape();
+        await expect.element(editPanel()).not.toHaveAttribute('data-drawing');
+        await expect.element(pendingLeg()).toBeInTheDocument();
+        // the middle of the waiting leg is a click past the line: it ends the edit, as a click on the gap did. No
+        // point is inserted, and the request stays
+        await click(map, P((A.lat + B.lat) / 2, (A.lng + B.lng) / 2));
+        await expect.element(editPanel()).not.toBeInTheDocument();
+        expect(router.calls).toHaveLength(1);
+        expect(router.live()).toHaveLength(1);
+        await expect.element(pendingLeg()).toBeInTheDocument();
+    });
+
+    test('Length while a leg waits', async () => {
+        const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
+        await newTrack(map, [A, B]);
+        const length = page.getByTestId('edit-length');
+        await expect.element(page.getByText('≈')).toBeInTheDocument();
+        await expect.element(length.element().parentElement as HTMLElement).toHaveAttribute('data-approximate');
+        router.live()[0].resolve([]);
+        await expect.element(page.getByText('≈')).not.toBeInTheDocument();
+        await expect.element(length.element().parentElement as HTMLElement).not.toHaveAttribute('data-approximate');
     });
 
     test('Курсор рисования во время ожидания', async () => {
@@ -299,6 +337,7 @@ describe('Ошибка прокладки', () => {
         await expect.element(page.getByText('Routing failed: no route found')).toBeVisible();
         await expect.poll(() => legs(map).map((f) => f.properties?.unrouted)).toEqual([true]);
         await expect.element(badge()).not.toBeInTheDocument();
+        await expect.element(pendingLeg()).not.toBeInTheDocument();
     });
 });
 
@@ -379,6 +418,24 @@ describe('Ожидание прокладки в верхней строке', (
         await expect.element(routingButton()).toHaveAttribute('title', 'Routing: Hiking. BRouter engine is loading');
     });
 
+    test('Engine loads during an edit', async () => {
+        const router = fakeRouter({ status: 'loading' });
+        const { map } = await render(VIEW, router, 'hiking');
+        await newTrack(map, [A]);
+        await expect
+            .element(page.getByRole('status'))
+            .toHaveTextContent('Loading routing… The first route takes a few seconds');
+        router.setStatus('ready');
+        await expect.element(page.getByTestId('engine-loading-hint')).not.toBeInTheDocument();
+    });
+
+    test('Routing is off while the engine loads', async () => {
+        const { map } = await render(VIEW, fakeRouter({ status: 'loading' }));
+        await newTrack(map, [A]);
+        await expect.element(editPanel()).toBeVisible();
+        await expect.element(page.getByTestId('engine-loading-hint')).not.toBeInTheDocument();
+    });
+
     test('Прокладку выключили во время ожидания', async () => {
         const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
@@ -455,6 +512,9 @@ describe('Вид ожидания прокладки', () => {
             expect(stroke().strokeDashoffset).toBe('-270px');
             const onBadge = badge().element().querySelector('path');
             expect(onBadge && getComputedStyle(onBadge).animationName).toBe('none');
+            // the dots of the waiting leg stand
+            const dots = pendingLeg().element().querySelector('line');
+            expect(dots && getComputedStyle(dots).animationName).toBe('none');
         } finally {
             await reduce('');
         }

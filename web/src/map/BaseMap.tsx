@@ -9,6 +9,7 @@ import { providePoiIcon } from '@/layers/poi-icons';
 import { buildStyle, layerCodeOfSource } from '@/layers/style';
 import { editSources } from '@/routing/edit-style';
 import { MapEditor } from '@/routing/MapEditor';
+import { PendingLegsOnMap } from '@/routing/PendingLegsOnMap';
 import { RoutingBadgeOnMap } from '@/routing/RoutingBadgeOnMap';
 import { ToolHintOnMap } from '@/routing/ToolHintOnMap';
 import { PlacemarkOnMap } from '@/search/PlacemarkOnMap';
@@ -192,6 +193,7 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
             >
                 {children}
                 <MapEditor />
+                <PendingLegsOnMap />
                 <ToolHintOnMap />
                 <RoutingBadgeOnMap />
                 <ProfileOnMap />

@@ -322,3 +322,22 @@
         animation: none;
     }
 }
+
+/* A leg that waits for the router (routing/PendingLegsOnMap.tsx, change pending-leg-feedback): round dots run from the
+   start of the leg to its end. A dash of length 0 with a round cap is a dot of the stroke width; the period is 12 px,
+   and one cycle moves the pattern by one period, so the loop has no jump. With prefers-reduced-motion the dots stand */
+@keyframes pending-leg {
+    to {
+        stroke-dashoffset: -12;
+    }
+}
+.pending-leg {
+    stroke-linecap: round;
+    stroke-dasharray: 0 12;
+    animation: pending-leg 0.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pending-leg {
+        animation: none;
+    }
+}
