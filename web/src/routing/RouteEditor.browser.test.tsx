@@ -675,6 +675,33 @@ describe('Меню активностей', () => {
         await expect.element(page.getByRole('menuitemradio', { name: 'Gravel bike' })).toBeChecked();
     });
 
+    // spec routing, «Выбор активности сохраняется», and spec browser-routing-engine, «Запуск движка при выборе
+    // активности»
+    test('Первый визит', async () => {
+        const router = fakeRouter({ auto: true });
+        const { map } = await renderApp(tiles, VIEW, { router, firstVisit: true });
+        await expect.element(page.getByRole('button', { name: 'Routing: Hiking', exact: true })).toBeVisible();
+        // nothing is saved, and the engine does not load at the page load
+        expect(localStorage.getItem('nakarte-web:routing-activity')).toBeNull();
+        expect(router.warmUps).toBe(0);
+        // Наведение на «New track»
+        await page.getByRole('button', { name: 'New track' }).hover();
+        expect(router.warmUps).toBe(1);
+        await newTrack(map, [A, B]);
+        await expect.poll(() => router.calls).toHaveLength(1);
+        expect(router.calls[0].activity.id).toBe('hiking');
+    });
+
+    test('«Off» после перезагрузки', async () => {
+        await renderApp(tiles, VIEW, { router: fakeRouter(), firstVisit: true });
+        await chooseActivity('Off: straight lines');
+        await expect.element(page.getByRole('button', { name: 'Routing is off: lines are straight' })).toBeVisible();
+        // a "reload": a new render of App with the same localStorage
+        await cleanup();
+        await renderApp(tiles, VIEW, { router: fakeRouter(), firstVisit: true });
+        await expect.element(page.getByRole('button', { name: 'Routing is off: lines are straight' })).toBeVisible();
+    });
+
     test('Прокладка выключена', async () => {
         const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
         await chooseActivity('Off: straight lines');

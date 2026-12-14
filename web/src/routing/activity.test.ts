@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { memoryStorage } from '@/test/memory-storage';
-import { loadActivity, saveActivity } from './activity';
+import { loadActivity, saveActivity, savedActivity } from './activity';
 
 // Scenarios of the spec routing, «Выбор активности сохраняется»
 
@@ -26,20 +26,30 @@ describe('Выбор активности сохраняется', () => {
         expect(storage.getItem('trackListRoutingActivity')).toBe('gravel');
     });
 
-    test('«Off» удаляет выбор и не возвращает выбор старого клиента', () => {
+    test('«Off» после перезагрузки', () => {
         const own = memoryStorage();
         saveActivity(own, 'mtb');
         saveActivity(own, null);
-        expect(own.getItem('nakarte-web:routing-activity')).toBeNull();
         expect(loadActivity(own)).toBeNull();
+        expect(savedActivity(own)).toBeNull();
 
         const legacy = memoryStorage({ trackListRoutingActivity: 'gravel' });
         saveActivity(legacy, null);
         expect(loadActivity(legacy)).toBeNull();
+        expect(legacy.getItem('trackListRoutingActivity')).toBe('gravel');
     });
 
-    test('без хранилища — прокладка выключена', () => {
-        expect(loadActivity(null)).toBeNull();
+    test('Первый визит', () => {
+        const storage = memoryStorage();
+        expect(loadActivity(storage)).toBe('hiking');
+        expect(savedActivity(storage)).toBeUndefined();
+        // a blocked storage is a first visit on each load
+        expect(loadActivity(null)).toBe('hiking');
         saveActivity(null, 'mtb');
+    });
+
+    test('сохранённый выбор отличается от активности по умолчанию', () => {
+        expect(savedActivity(memoryStorage({ 'nakarte-web:routing-activity': 'hiking' }))).toBe('hiking');
+        expect(savedActivity(memoryStorage({ trackListRoutingActivity: 'gravel' }))).toBe('gravel');
     });
 });

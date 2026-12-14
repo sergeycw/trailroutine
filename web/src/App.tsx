@@ -234,7 +234,7 @@ export function App({
         () => bindAppStore(store, window, localStorageOrNull(), trackActions.openTrackParams),
         [store, trackActions],
     );
-    // if an activity is already selected, the engine warms up at the page load (spec browser-routing-engine); the
+    // if the user selected an activity before, the engine warms up at the page load (spec browser-routing-engine); the
     // engine is a singleton, so a second call in Strict Mode does not create it again
     useEffect(() => routeEditing.warmUp(), [routeEditing]);
 

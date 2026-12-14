@@ -22,6 +22,8 @@ function RulerButton() {
             className={ROUND_BUTTON}
             aria-label="Measure distance"
             title="Measure distance"
+            onPointerEnter={editing.prepare}
+            onFocus={editing.prepare}
             onClick={() => editing.newTrack('Ruler', { measureTicksShown: true })}
         >
             <RulerIcon />
@@ -73,6 +75,9 @@ export function TopBar({ fetch }: { fetch: typeof window.fetch }) {
                 className={cn(ROUND_BUTTON, 'text-primary hover:text-primary')}
                 aria-label="New track"
                 title="New track"
+                // the routing engine loads while the pointer goes to the map (spec browser-routing-engine)
+                onPointerEnter={editing.prepare}
+                onFocus={editing.prepare}
                 onClick={() => editing.newTrack('')}
             >
                 <PlusIcon />

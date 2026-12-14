@@ -17,7 +17,8 @@ const LAYERS = JSON.stringify({
     quickLayers: {},
 });
 
-test.use({ tracksOpen: false });
+// firstVisit: the saved routing «Off» of the fixture is a setting that moves, and the old address must be clean here
+test.use({ tracksOpen: false, firstVisit: true });
 
 // WebKit and Firefox stop all loads of the old address when location.replace starts the move. The dynamic import of
 // maplibre-gl (src/map/maplibre.ts) that is still loading then fails, and Sentry reports it from the old address:

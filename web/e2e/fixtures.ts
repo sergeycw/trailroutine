@@ -265,9 +265,13 @@ export async function copiedLink(page: Page, network: Network) {
     return url.href;
 }
 
-export const test = base.extend<{ network: Network; tracksOpen: boolean }>({
+export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVisit: boolean }>({
     // false: the list does not open itself after goto and reload (the test opens it with openTracks where necessary)
     tracksOpen: [true, { option: true }],
+    // true: the state of a first visit, without a saved routing selection, so the default activity is on. By default the
+    // tests start with routing «Off» (routing/activity.ts: an empty string), so that lines are straight and the engine
+    // does not load, unless the test or the app saved a selection
+    firstVisit: [false, { option: true }],
     page: async ({ page, tracksOpen }, use) => {
         if (!tracksOpen) {
             await use(page);
@@ -295,7 +299,18 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean }>({
     // without interception, into the real network (this was so before 2026-10-09 for tests of the form
     // `async ({ page }) =>`)
     network: [
-        async ({ context }, use) => {
+        async ({ context, firstVisit }, use) => {
+            if (!firstVisit) {
+                await context.addInitScript(() => {
+                    try {
+                        if (localStorage.getItem('nakarte-web:routing-activity') === null) {
+                            localStorage.setItem('nakarte-web:routing-activity', '');
+                        }
+                    } catch {
+                        // a page without storage (about:blank)
+                    }
+                });
+            }
             const failing = new Set<string>();
             let customCors = true;
             let externalAllowed = false;
