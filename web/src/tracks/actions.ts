@@ -14,7 +14,13 @@ import type { TrackSources } from './sources';
 
 // Track list actions without React: components call them, tests give the network, the clipboard and notices.
 
-export type Notify = (title: string, type?: 'error' | 'success') => void;
+// a button in the notice («Undo» of a removal): a notice with it stays longer (App.tsx)
+export interface NoticeAction {
+    label: string;
+    run: () => void;
+}
+
+export type Notify = (title: string, type?: 'error' | 'success', action?: NoticeAction) => void;
 
 export interface TrackActionsDeps {
     store: AppStore;
@@ -148,6 +154,28 @@ export function createTrackActions({
     }
 
     // track copy with route markup: the waypoint indexes are correct for the copy too (lines are not simplified)
+    // A removal from the list with «Undo» in the notice (spec tracks, «Undo of a track removal»). The restored track
+    // is the same object with the same segment arrays, so a line editor that still lives finds it again (editing.ts);
+    // a pending leg becomes unrouted, as in a copy: the editor of a removed track can be gone, and then no response
+    // comes for the leg.
+    function removeWithUndo(ids: readonly string[]) {
+        const removed = state().tracks.flatMap((track, index) => (ids.includes(track.id) ? [{ track, index }] : []));
+        if (removed.length === 0) {
+            return;
+        }
+        state().removeTracks(ids);
+        notify(removed.length === 1 ? 'Track deleted' : `${removed.length} tracks deleted`, undefined, {
+            label: 'Undo',
+            run: () =>
+                state().restoreTracks(
+                    removed.map(({ track, index }) => ({
+                        index,
+                        track: track.routes ? { ...track, routes: track.routes.map(settledRoute) } : track,
+                    })),
+                ),
+        });
+    }
+
     function copyOf(track: Track): GeoData {
         return geoData(track.name, {
             segments: track.segments.map((line) => line.map((p) => ({ ...p }))),
@@ -270,10 +298,10 @@ export function createTrackActions({
                 segments: track.segments.map((line) => [...line].reverse()),
                 routes: track.segments.map((line, i) => reverseRoute(track.routes?.[i], line.length)),
             }),
-        remove: (track: Track) => state().removeTracks([track.id]),
-        removeAll: () => state().removeTracks(state().tracks.map((track) => track.id)),
+        remove: (track: Track) => removeWithUndo([track.id]),
+        removeAll: () => removeWithUndo(state().tracks.map((track) => track.id)),
         removeHidden: () =>
-            state().removeTracks(
+            removeWithUndo(
                 state()
                     .tracks.filter((t) => !t.visible)
                     .map((t) => t.id),

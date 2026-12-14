@@ -73,7 +73,6 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
                     <DropdownMenuItem onClick={() => onRename(track)}>Rename</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => actions.duplicate(track)}>Duplicate</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => actions.reverse(track)}>Reverse</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => actions.remove(track)}>Delete</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => profile.open(track.id)}>Show elevation profile</DropdownMenuItem>
                     {/* a Base UI checkbox item does not close the menu by itself (as RadioItem) */}
                     <DropdownMenuCheckboxItem
@@ -85,6 +84,12 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
                     </DropdownMenuCheckboxItem>
                     <DropdownMenuSeparator />
                     <TrackExportItems track={track} />
+                    {/* the removal is the last item, apart from the others and red (design undo-track-delete): it was
+                        between Reverse and the profile, one row from a miss */}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onClick={() => actions.remove(track)}>
+                        Delete
+                    </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
         </li>
@@ -185,8 +190,12 @@ export function TrackList() {
                             Create new track from all visible tracks
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={actions.removeAll}>Delete all tracks</DropdownMenuItem>
-                        <DropdownMenuItem onClick={actions.removeHidden}>Delete hidden tracks</DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" onClick={actions.removeHidden}>
+                            Delete hidden tracks
+                        </DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" onClick={actions.removeAll}>
+                            Delete all tracks
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>

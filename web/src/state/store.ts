@@ -104,6 +104,9 @@ export interface AppState {
         >,
     ): void;
     removeTracks(ids: readonly string[]): void;
+    // «Undo» of a removal: each track goes back to its old place in the list, with its id (spec tracks, «Undo of a
+    // track removal»). A track whose id is in the list is skipped
+    restoreTracks(removed: readonly RemovedTrack[]): void;
     changeLoadingTracks(delta: number): void;
     setCopyFallback(fallback: CopyFallback | null): void;
     setRoutingActivity(id: string | null): void;
@@ -168,6 +171,12 @@ export interface MapMenu {
 // A track point is a Waypoint object from the store, not an index: the index is found at the time of the action, a
 // missing point does nothing
 export type PointTool = { kind: 'add'; trackId: string } | { kind: 'move'; trackId: string; point: Waypoint };
+
+// a removed track with its index in the list at the time of the removal
+export interface RemovedTrack {
+    track: Track;
+    index: number;
+}
 
 export interface CopyFallback {
     title: string;
@@ -437,6 +446,17 @@ export function createAppStore(init: AppStoreInit): AppStore {
             },
 
             removeTracks: (ids) => set({ tracks: get().tracks.filter((track) => !ids.includes(track.id)) }),
+
+            restoreTracks: (removed) => {
+                const tracks = get().tracks.slice();
+                // from the lowest old index: the tracks before a track are in place when it goes back
+                for (const { track, index } of [...removed].sort((a, b) => a.index - b.index)) {
+                    if (!tracks.some((item) => item.id === track.id)) {
+                        tracks.splice(Math.min(index, tracks.length), 0, track);
+                    }
+                }
+                set({ tracks });
+            },
 
             changeLoadingTracks: (delta) => set({ loadingTracks: get().loadingTracks + delta }),
             setCopyFallback: (copyFallback) => set({ copyFallback }),

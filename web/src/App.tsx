@@ -29,7 +29,7 @@ import { createStreetView } from '@/streetview/controller';
 import { COVERAGE_CODE, COVERAGE_TITLE } from '@/streetview/coverage';
 import { googleStreetView } from '@/streetview/google';
 import { panoramaHeight, StreetViewPanel } from '@/streetview/StreetViewPanel';
-import { createTrackActions, type TrackActionsDeps } from '@/tracks/actions';
+import { createTrackActions, type NoticeAction, type TrackActionsDeps } from '@/tracks/actions';
 import { TrackActionsContext } from '@/tracks/actions-context';
 import { isTrackParam } from '@/tracks/links';
 import { CopyFallbackDialog, PointNameDialog } from '@/tracks/TrackDialogs';
@@ -113,8 +113,28 @@ function BottomInset() {
     return null;
 }
 
-function notify(title: string, type?: 'error' | 'success') {
-    toast.add({ title, type });
+// a notice with an action («Undo» of a track removal) stays 7 s: the default 5 s is short to read it and to decide
+// (the design audit of 2026-12-14 asks for 6 to 8 s)
+const ACTION_TOAST_MS = 7000;
+
+function notify(title: string, type?: 'error' | 'success', action?: NoticeAction) {
+    if (!action) {
+        toast.add({ title, type });
+        return;
+    }
+    // Base UI does not close a toast on its action button
+    const id = toast.add({
+        title,
+        type,
+        timeout: ACTION_TOAST_MS,
+        actionProps: {
+            children: action.label,
+            onClick: () => {
+                toast.close(id);
+                action.run();
+            },
+        },
+    });
 }
 
 function deferred() {
