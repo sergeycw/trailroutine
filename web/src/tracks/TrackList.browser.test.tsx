@@ -342,6 +342,42 @@ describe('Действия с треком', () => {
     });
 });
 
+describe('Undo of a track removal', () => {
+    const undo = () => page.getByRole('button', { name: 'Undo' });
+
+    test('Undo of one track', async () => {
+        const { map } = await renderApp(tiles, `#m=12/41.69/44.8&nktk=${track('A')}/${track('B')}`);
+        await expect.poll(() => lines(map)).toHaveLength(2);
+        await trackMenu('A', 'Delete');
+        await expect.element(rows()).toHaveLength(1);
+        await expect.element(page.getByText('Track deleted')).toBeVisible();
+        await undo().click();
+        // the track is back at its place in the list and on the map, the notice is closed
+        await expect.element(rows()).toHaveLength(2);
+        await expect.element(rows().first().getByRole('button', { name: 'A', exact: true })).toBeVisible();
+        await expect.poll(() => lines(map)).toHaveLength(2);
+        await expect.element(page.getByText('Track deleted')).not.toBeInTheDocument();
+    });
+
+    test('Undo of all tracks', async () => {
+        await renderApp(tiles, `#nktk=${track('A')}/${track('B')}/${track('C')}`);
+        await expect.element(rows()).toHaveLength(3);
+        await listMenu('Delete all tracks');
+        await expect.element(page.getByRole('list', { name: 'Tracks' })).not.toBeInTheDocument();
+        await expect.element(page.getByText('3 tracks deleted')).toBeVisible();
+        await undo().click();
+        await expect.element(rows()).toHaveLength(3);
+    });
+
+    test('Delete is the last item', async () => {
+        await renderApp(tiles, `#nktk=${track('A')}`);
+        await page.getByRole('button', { name: 'Actions for A' }).click();
+        const items = page.getByRole('menu').getByRole('menuitem');
+        await expect.element(items.last()).toHaveAttribute('data-variant', 'destructive');
+        expect(items.last().element().textContent).toBe('Delete');
+    });
+});
+
 describe('Действия со списком', () => {
     test('Удалить скрытые', async () => {
         await renderApp(tiles, `#nktk=${track('A')}/${track('B', { hidden: true })}/${track('C')}`);

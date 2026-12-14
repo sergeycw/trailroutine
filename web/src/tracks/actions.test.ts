@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { buildCatalog } from '@/layers/catalog';
 import { EMPTY_SETTINGS } from '@/layers/settings';
 import { createAppStore } from '@/state/store';
-import { createTrackActions, nextPointName, pointCoordinates } from './actions';
+import { createTrackActions, type NoticeAction, nextPointName, pointCoordinates } from './actions';
 import type { ExportedFile } from './export';
 import { geoData, type Waypoint } from './model';
 
@@ -242,5 +242,99 @@ describe('GPX с высотами', () => {
         expect(messages).toEqual(['Track is empty, nothing to save']);
         expect(requests).toBe(0);
         expect(saved).toEqual([]);
+    });
+});
+
+// Spec tracks, «Undo of a track removal»: the list actions without a map and without the toast
+describe('Undo of a track removal', () => {
+    const A = { lat: 41.69, lng: 44.78 };
+    const B = { lat: 41.7, lng: 44.79 };
+
+    function list(...names: string[]) {
+        const store = createAppStore({
+            catalog: buildCatalog({ pixelRatio: 1, language: 'en', corsProxyUrl: 'https://proxy.test/' }),
+            corsProxyUrl: 'https://proxy.test/',
+            settings: EMPTY_SETTINGS,
+            selection: { base: 'O', overlays: [] },
+            view: { lat: 0, lng: 0, zoom: 1 },
+        });
+        const notices: { title: string; action?: NoticeAction }[] = [];
+        const actions = createTrackActions({
+            store,
+            sources: { fetch: globalThis.fetch, corsProxyUrl: '', tracksStorageServer: '', elevationsServer: '' },
+            notify: (title, _type, action) => notices.push({ title, action }),
+            location: () => ({ origin: '', pathname: '', hash: '' }),
+        });
+        store.getState().addTracks(names.map((name) => geoData(name, { segments: [[A, B]] })));
+        const tracks = () => store.getState().tracks;
+        return { store, actions, notices, tracks, names: () => tracks().map((track) => track.name) };
+    }
+
+    test('Undo of one track', () => {
+        const ctx = list('A', 'B', 'C');
+        const removed = ctx.tracks()[1];
+        ctx.actions.remove(removed);
+        expect(ctx.names()).toEqual(['A', 'C']);
+        expect(ctx.notices.map((notice) => notice.title)).toEqual(['Track deleted']);
+        expect(ctx.notices[0].action?.label).toBe('Undo');
+        ctx.notices[0].action?.run();
+        // the same track at its old place: the id, the color and the segment arrays are the same
+        expect(ctx.names()).toEqual(['A', 'B', 'C']);
+        expect(ctx.tracks()[1]).toBe(removed);
+    });
+
+    test('Undo of all tracks', () => {
+        const ctx = list('A', 'B', 'C');
+        ctx.actions.removeAll();
+        expect(ctx.names()).toEqual([]);
+        expect(ctx.notices.map((notice) => notice.title)).toEqual(['3 tracks deleted']);
+        ctx.notices[0].action?.run();
+        expect(ctx.names()).toEqual(['A', 'B', 'C']);
+    });
+
+    test('Undo of hidden tracks', () => {
+        const ctx = list('A', 'B', 'C');
+        ctx.store.getState().updateTrack(ctx.tracks()[0].id, { visible: false });
+        ctx.store.getState().updateTrack(ctx.tracks()[2].id, { visible: false });
+        ctx.actions.removeHidden();
+        expect(ctx.names()).toEqual(['B']);
+        expect(ctx.notices.map((notice) => notice.title)).toEqual(['2 tracks deleted']);
+        ctx.notices[0].action?.run();
+        expect(ctx.names()).toEqual(['A', 'B', 'C']);
+        expect(ctx.tracks().map((track) => track.visible)).toEqual([false, true, false]);
+    });
+
+    test('Undo after the list changed', () => {
+        const ctx = list('A', 'B', 'C');
+        ctx.actions.remove(ctx.tracks()[2]);
+        ctx.actions.remove(ctx.tracks()[0]);
+        ctx.store.getState().addTracks([geoData('D')]);
+        // the older removal first: C goes to the end of the shorter list, then A goes to the start
+        ctx.notices[0].action?.run();
+        expect(ctx.names()).toEqual(['B', 'D', 'C']);
+        ctx.notices[1].action?.run();
+        expect(ctx.names()).toEqual(['A', 'B', 'D', 'C']);
+        // a second press of the same «Undo» adds nothing
+        ctx.notices[1].action?.run();
+        expect(ctx.names()).toEqual(['A', 'B', 'D', 'C']);
+    });
+
+    test('Nothing to delete', () => {
+        const ctx = list();
+        ctx.actions.removeAll();
+        ctx.actions.removeHidden();
+        expect(ctx.notices).toEqual([]);
+    });
+
+    test('a pending leg of a restored track becomes unrouted', () => {
+        const ctx = list('A');
+        const [track] = ctx.tracks();
+        ctx.store.getState().updateTrack(track.id, {
+            segments: track.segments,
+            routes: [{ waypoints: [0, 1], legs: [{ state: 'pending', activity: 'hiking' }] }],
+        });
+        ctx.actions.remove(ctx.tracks()[0]);
+        ctx.notices[0].action?.run();
+        expect(ctx.tracks()[0].routes?.[0]?.legs).toEqual([{ state: 'failed', activity: 'hiking' }]);
     });
 });
