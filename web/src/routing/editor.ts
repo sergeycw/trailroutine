@@ -1,4 +1,5 @@
 import type { LatLng } from '@/tracks/model';
+import type { Route } from './brouter';
 import { hasActivity, type Leg, type RouteLine, STRAIGHT } from './line';
 import { type LinePlace, reverseLine, shortcutLine, splitLeg } from './line-tools';
 import { trimSpur } from './spur';
@@ -12,7 +13,7 @@ import { trimSpur } from './spur';
 
 export type End = 'start' | 'end';
 
-export type RouteFn = (from: LatLng, to: LatLng, activity: string, signal: AbortSignal) => Promise<LatLng[]>;
+export type RouteFn = (from: LatLng, to: LatLng, activity: string, signal: AbortSignal) => Promise<Route>;
 
 export interface RouteEditorOptions {
     route: RouteFn;
@@ -138,13 +139,13 @@ export function createRouteEditor(initial: RouteLine, options: RouteEditorOption
         const controller = new AbortController();
         requests.set(id, controller);
         options.route(from, to, activity, controller.signal).then(
-            (points) => {
+            ({ points, stats }) => {
                 if (controller.signal.aborted) {
                     return;
                 }
                 requests.delete(id);
                 options.onRouted?.();
-                applyResponse(id, { state: 'routed', activity, points });
+                applyResponse(id, { state: 'routed', activity, points, ...(stats ? { stats } : {}) });
             },
             (error: unknown) => {
                 if (controller.signal.aborted) {

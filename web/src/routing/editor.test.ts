@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { LatLng } from '@/tracks/model';
 import { createRouteEditor, HISTORY_LIMIT, type RouteFn } from './editor';
-import { fromSegment, type Leg, type RouteLine, toSegment } from './line';
+import { fromSegment, type Leg, type LegStats, type RouteLine, toSegment } from './line';
 
 // Scenarios of the specs route-editing and routing on the model without a map: the router is fake, each request waits
 // until the test itself answers (resolve) or refuses (reject).
@@ -11,7 +11,7 @@ interface Call {
     to: LatLng;
     activity: string;
     signal: AbortSignal;
-    resolve(points: LatLng[]): void;
+    resolve(points: LatLng[], stats?: LegStats): void;
     reject(error: Error): void;
 }
 
@@ -25,9 +25,9 @@ function fakeRouter() {
                 to,
                 activity,
                 signal,
-                resolve: (points) => {
+                resolve: (points, stats) => {
                     settled.add(call);
-                    resolve(points);
+                    resolve(stats ? { points, stats } : { points });
                 },
                 reject: (error) => {
                     settled.add(call);
@@ -512,5 +512,43 @@ describe('Опорная точка у поворота', () => {
         // the click is undone, not the shift: the point W is the line end again
         expect(editor.line().waypoints).toEqual([WEST, W]);
         expect(states(editor.line())).toEqual(['routed:hiking']);
+    });
+});
+
+// Spec route-editing, «Route numbers in the markup»: the numbers of a response stay on its leg until the leg is
+// routed again or split
+describe('Route numbers in the markup', () => {
+    const STATS = { ascent: 356, descent: 431, time: 8504 };
+
+    test('the numbers of the response are on the routed leg', async () => {
+        const { editor, router } = setup();
+        editor.addWaypoint('end', A, 'hiking');
+        editor.addWaypoint('end', B, 'hiking');
+        router.calls[0].resolve(road(A, B), STATS);
+        await flush();
+        expect(editor.line().legs).toEqual([{ state: 'routed', activity: 'hiking', points: road(A, B), stats: STATS }]);
+        expect(toSegment(editor.line()).route?.legs).toEqual([{ state: 'routed', activity: 'hiking', stats: STATS }]);
+    });
+
+    test('a response without numbers gives a leg without them', async () => {
+        const { editor, router } = setup();
+        editor.addWaypoint('end', A, 'hiking');
+        editor.addWaypoint('end', B, 'hiking');
+        router.calls[0].resolve(road(A, B));
+        await flush();
+        expect(editor.line().legs).toEqual([{ state: 'routed', activity: 'hiking', points: road(A, B) }]);
+    });
+
+    test('a moved waypoint routes its legs again: the new numbers replace the old ones', async () => {
+        const { editor, router } = setup();
+        editor.addWaypoint('end', A, 'hiking');
+        editor.addWaypoint('end', B, 'hiking');
+        router.calls[0].resolve(road(A, B), STATS);
+        await flush();
+        editor.moveWaypoint(1, C);
+        const next = { ascent: 10, descent: 20, time: 300 };
+        router.calls[1].resolve(road(A, C), next);
+        await flush();
+        expect(editor.line().legs).toEqual([{ state: 'routed', activity: 'hiking', points: road(A, C), stats: next }]);
     });
 });

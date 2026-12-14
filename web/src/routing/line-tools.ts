@@ -1,7 +1,7 @@
 import type { LineTool } from '@/state/store';
 import type { LatLng } from '@/tracks/model';
 import type { End } from './editor';
-import { type Leg, legPath, type RouteLine, STRAIGHT } from './line';
+import { type Leg, legPath, type RouteLine, STRAIGHT, withoutStats } from './line';
 
 // Line tools without a map and a store (design add-web-line-tools, «Операции — функции над линией редактора»): Cut,
 // Join, Shortcut, segment reverse. They work on an immutable RouteLine, so the route markup (which legs are routed and
@@ -54,8 +54,10 @@ function splitAt(line: RouteLine, leg: number, link: number, point: LatLng): { l
     if (source.state === 'routed') {
         // the link path[link]–path[link + 1]; the inner route points are path[1..n−2]
         const path = legPath(line, leg);
-        left = { ...source, points: path.slice(1, link + 1) };
-        right = { ...source, points: path.slice(link + 1, -1) };
+        // the numbers of the router are of the whole leg, not of its halves
+        const plain = withoutStats(source);
+        left = { ...plain, points: path.slice(1, link + 1) };
+        right = { ...plain, points: path.slice(link + 1, -1) };
     }
     const index = leg + 1;
     return {
@@ -101,7 +103,7 @@ export function cutLine(line: RouteLine, place: LinePlace): [RouteLine, RouteLin
 }
 
 function reverseLeg(leg: Leg): Leg {
-    return leg.state === 'routed' ? { ...leg, points: leg.points.slice().reverse() } : leg;
+    return leg.state === 'routed' ? { ...withoutStats(leg), points: leg.points.slice().reverse() } : leg;
 }
 
 export function reverseLine(line: RouteLine): RouteLine {

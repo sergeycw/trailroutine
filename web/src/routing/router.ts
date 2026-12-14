@@ -1,7 +1,7 @@
 import type { RoutingEngine } from '@/config';
 import { type Engine, EngineStartError, type EngineStatus } from '@/engine/engine';
 import type { LatLng } from '@/tracks/model';
-import { type Activity, parseRoute, RoutingError, routeQuery } from './brouter';
+import { type Activity, parseRoute, type Route, RoutingError, routeQuery } from './brouter';
 
 // The app router: the in-browser engine (the clone) or the server BRouter (locally, docker-compose.yml) behind one
 // interface; the editor gets the same result: leg points or RoutingError (spec browser-routing-engine,
@@ -11,7 +11,7 @@ import { type Activity, parseRoute, RoutingError, routeQuery } from './brouter';
 export interface Router {
     // kind 'preview': a route for the drag preview, not for the line (MapEditor); the routers handle it as any route,
     // the fake router of the tests keeps it apart
-    route(from: LatLng, to: LatLng, activity: Activity, signal?: AbortSignal, kind?: 'preview'): Promise<LatLng[]>;
+    route(from: LatLng, to: LatLng, activity: Activity, signal?: AbortSignal, kind?: 'preview'): Promise<Route>;
     // warm-up on activity selection: the engine runtime loads before the first click (spec browser-routing-engine)
     warmUp(): void;
     // is the router alive: a new check when the routing menu opens (spec routing, «Недоступный роутер»)

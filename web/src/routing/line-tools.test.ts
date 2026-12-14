@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import type { LatLng } from '@/tracks/model';
-import { fromSegment, type Leg, linePoints, type RouteLine, routeFits, simplifyRouted, toSegment } from './line';
+import {
+    fromSegment,
+    type Leg,
+    type LegStats,
+    linePoints,
+    type RouteLine,
+    routeFits,
+    simplifyRouted,
+    toSegment,
+} from './line';
 import { cutLine, joinLines, reverseLine, shortcutLine, shortcutRemoved, splitLeg } from './line-tools';
 
 // Line tool operations on the model without a map (spec route-editing: «Разрез отрезка», «Склейка отрезков»,
@@ -15,7 +24,12 @@ const C = P(41.71, 44.8);
 const D = P(41.72, 44.79);
 const E = P(41.73, 44.8);
 
-const hiking = (points: LatLng[]): Leg => ({ state: 'routed', activity: 'hiking', points });
+const hiking = (points: LatLng[], stats?: LegStats): Leg => ({
+    state: 'routed',
+    activity: 'hiking',
+    points,
+    ...(stats ? { stats } : {}),
+});
 const STRAIGHT: Leg = { state: 'straight' };
 
 // A ─(hiking: R1, R2)─ B ── C ─(mtb, not routed)─ D
@@ -95,6 +109,28 @@ describe('Разворот отрезка', () => {
         expect(line.legs).toEqual([LINE.legs[2], STRAIGHT, hiking([R2, R1])]);
         expect(linePoints(line)).toEqual(linePoints(LINE).reverse());
         expectSound(line);
+    });
+});
+
+// Spec route-editing, «Route numbers in the markup»: the numbers of the router are of the whole leg in its direction
+describe('Route numbers in the markup', () => {
+    const stats = { ascent: 356, descent: 431, time: 8504 };
+    const line: RouteLine = { waypoints: [A, B], legs: [hiking([R1, R2], stats)] };
+
+    test('Reverse drops the numbers', () => {
+        expect(reverseLine(line).legs).toEqual([hiking([R2, R1])]);
+    });
+
+    test('a new waypoint on a routed leg drops the numbers of the leg', () => {
+        const split = splitLeg(line, 0, R1);
+        expect(split?.line.legs.every((leg) => leg.state === 'routed' && leg.stats === undefined)).toBe(true);
+    });
+
+    test('a cut at a waypoint keeps the numbers of the whole legs', () => {
+        const two: RouteLine = { waypoints: [A, B, C], legs: [line.legs[0], hiking([], stats)] };
+        const [head, tail] = cutLine(two, { waypoint: 1 }) ?? [];
+        expect(head?.legs).toEqual([line.legs[0]]);
+        expect(tail?.legs).toEqual([hiking([], stats)]);
     });
 });
 

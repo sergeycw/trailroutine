@@ -197,6 +197,55 @@ describe('разметка маршрута в строке', () => {
         expect(parsed.routes).toEqual([route, null]);
     });
 
+    // spec route-editing, «Route numbers in the markup»
+    test('Numbers in a link', () => {
+        const numbered: SegmentRoute = {
+            waypoints: [0, 3, 4],
+            legs: [
+                { state: 'routed', activity: 'hiking', stats: { ascent: 356, descent: 431, time: 8504 } },
+                { state: 'failed', activity: 'mtb' },
+            ],
+        };
+        const [parsed] = parseNktk(saveNktk({ name: 'R', segments: [routed], points: [], routes: [numbered] }));
+        expect(parsed.routes).toEqual([numbered]);
+        // the numbers are whole meters and seconds in the string
+        const rough: SegmentRoute = {
+            waypoints: [0, 3, 4],
+            legs: [
+                { state: 'routed', activity: 'hiking', stats: { ascent: 355.6, descent: 431.2, time: 8504.4 } },
+                { state: 'failed', activity: 'mtb' },
+            ],
+        };
+        const [rounded] = parseNktk(saveNktk({ name: 'R', segments: [routed], points: [], routes: [rough] }));
+        expect(rounded.routes).toEqual([numbered]);
+    });
+
+    test('Link without numbers', () => {
+        // one routed leg with numbers and one without: the numbers of a part of the legs are not written
+        const two: SegmentRoute = {
+            waypoints: [0, 3, 4],
+            legs: [
+                { state: 'routed', activity: 'hiking', stats: { ascent: 1, descent: 2, time: 3 } },
+                { state: 'routed', activity: 'hiking' },
+            ],
+        };
+        const bare: SegmentRoute = {
+            waypoints: [0, 3, 4],
+            legs: [
+                { state: 'routed', activity: 'hiking' },
+                { state: 'routed', activity: 'hiking' },
+            ],
+        };
+        const save = (routes: SegmentRoute) =>
+            saveNktk({ name: 'R', segments: [routed], points: [], routes: [routes] });
+        expect(save(two)).toBe(save(bare));
+        expect(parseNktk(save(two))[0].routes).toEqual([bare]);
+        // with numbers the string is longer: the field is there only then
+        const numbers = { ascent: 1, descent: 2, time: 3 };
+        const full: SegmentRoute = { ...bare, legs: bare.legs.map((leg) => ({ ...leg, stats: numbers })) };
+        expect(save(full).length).toBeGreaterThan(save(bare).length);
+    });
+
     test('Ссылка без маршрута: та же строка, что без разметки', () => {
         const base = { name: 'R', segments: [routed], points: [] };
         expect(saveNktk({ ...base, routes: [null] })).toBe(saveNktk(base));

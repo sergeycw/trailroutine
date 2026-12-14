@@ -1,5 +1,6 @@
 import { distance, SIMPLIFY_TOLERANCE, simplify, wrapLng } from '@/tracks/geometry';
 import type { LatLng } from '@/tracks/model';
+import type { LegStats } from './line';
 
 // The BRouter request and the parse of the response into leg points (spec routing). Translation of
 // src/lib/brouter/index.js of the old client: the same profiles, parameters, simplification and end point removal, the
@@ -67,13 +68,38 @@ export function routeQuery(from: LatLng, to: LatLng, activity: Activity): string
     return params.toString();
 }
 
+// A router response for one leg: the points between its waypoints, and the numbers of the route when the response has
+// them
+export interface Route {
+    points: LatLng[];
+    stats?: LegStats;
+}
+
+// The numbers of the route from the properties of the response. BRouter writes them as strings: «filtered ascend» is
+// the sum of the climbs in meters, «plain-ascend» is the height of the finish above the start, so their difference is
+// the sum of the descents; «total-time» is in seconds. No ascent or no time in the response: no numbers.
+function parseStats(properties: unknown): LegStats | undefined {
+    const values = properties as Record<string, unknown> | null | undefined;
+    const read = (name: string) => (values?.[name] === undefined ? Number.NaN : Number(values[name]));
+    const ascent = read('filtered ascend');
+    const plain = read('plain-ascend');
+    const time = read('total-time');
+    if (![ascent, plain, time].every(Number.isFinite) || ascent < 0 || time <= 0) {
+        return undefined;
+    }
+    return { ascent, descent: Math.max(0, ascent - plain), time };
+}
+
 // Leg points between the waypoints from and to (without them): the response moves to the world copy of from, is
 // simplified with the import tolerance (≈ 2.4 m) and loses the end points nearer than 20 m to the waypoints
 // (buildSegmentNodes of the old client).
-export function parseRoute(geojson: string, from: LatLng, to: LatLng): LatLng[] {
+export function parseRoute(geojson: string, from: LatLng, to: LatLng): Route {
     let coordinates: unknown;
+    let properties: unknown;
     try {
-        coordinates = JSON.parse(geojson)?.features?.[0]?.geometry?.coordinates;
+        const feature = JSON.parse(geojson)?.features?.[0];
+        coordinates = feature?.geometry?.coordinates;
+        properties = feature?.properties;
     } catch {
         throw new RoutingError('invalid router response');
     }
@@ -94,5 +120,6 @@ export function parseRoute(geojson: string, from: LatLng, to: LatLng): LatLng[] 
     if (nodes.length && distance(to, nodes[nodes.length - 1]) < SNAP_DISTANCE) {
         nodes.pop();
     }
-    return nodes;
+    const stats = parseStats(properties);
+    return stats ? { points: nodes, stats } : { points: nodes };
 }

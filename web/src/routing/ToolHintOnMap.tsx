@@ -12,10 +12,10 @@ import { nearTo } from './MapEditor';
 
 // the gap between the point and the hint, px
 const GAP = 12;
-// margins of the visible part: at the top, the editor row (top-3 in TopBar.tsx + h-11 in EditPanel.tsx; over the full
+// margins of the visible part: at the top, the editor row (top-3 in TopBar.tsx + h-13 in EditPanel.tsx; over the full
 // width, although the row is only on the left), at the right, the control column, at the bottom, the profile button and
 // the scale bar above the bottom panels (--bottom-inset)
-const INSET = { top: 64, right: 56, bottom: 60, left: 8 };
+const INSET = { top: 72, right: 56, bottom: 60, left: 8 };
 
 export function ToolHintOnMap() {
     const { current } = useMap();

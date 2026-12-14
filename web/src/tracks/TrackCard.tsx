@@ -5,8 +5,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { useElevationProfile } from '@/elevation/context';
 import type { TrackStats } from '@/elevation/controller';
 import { meters } from '@/elevation/format';
+import { getActivity } from '@/routing/brouter';
 import { useRouteEditing } from '@/routing/editing-context';
-import { routePending } from '@/routing/line';
+import { formatDuration } from '@/routing/format';
+import { routeActivity, routePending, routeStats } from '@/routing/line';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from './actions-context';
 import { formatLength, tracksLength } from './geometry';
@@ -25,14 +27,15 @@ export const SAVED_TEXT = 'Saved in this browser';
 export const SAVED_HINT = 'Tracks stay in this browser. To take a track to another device, share a link or save a file';
 
 // The ascent and the descent come from the elevation API, one request per set of lines (controller.stats). A leg
-// that waits for the router is a straight placeholder: the request waits for the route.
-function useTrackStats(track: Track): TrackStats | null {
+// that waits for the router is a straight placeholder: the request waits for the route. A track with the numbers of
+// the router does not ask (skip).
+function useTrackStats(track: Track, skip: boolean): TrackStats | null {
     const profile = useElevationProfile();
     const { segments } = track;
     const pending = track.routes?.some(routePending) ?? false;
     const [stats, setStats] = useState<{ segments: Track['segments']; value: TrackStats | null } | null>(null);
     useEffect(() => {
-        if (pending) {
+        if (pending || skip) {
             return;
         }
         let stale = false;
@@ -44,7 +47,7 @@ function useTrackStats(track: Track): TrackStats | null {
         return () => {
             stale = true;
         };
-    }, [profile, segments, pending]);
+    }, [profile, segments, pending, skip]);
     return stats?.segments === segments ? stats.value : null;
 }
 
@@ -55,7 +58,14 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
     const select = useAppStore((state) => state.selectTrack);
     const saved = useAppStore((state) => state.tracksSaved);
     const profileOpen = useAppStore((state) => state.profile?.trackId === track.id && state.profile.segment === null);
-    const stats = useTrackStats(track);
+    // the numbers of the router come with the route and have the travel time; a track from a file, or with a straight
+    // leg, has the ascent and the descent of the elevation API (design live-route-stats)
+    const routed = routeStats(track.segments, track.routes);
+    // one ascent on the screen: with the open profile of the track, the card shows the numbers of the profile (the
+    // same request)
+    const sampled = useTrackStats(track, routed !== null && !profileOpen);
+    const stats = (profileOpen ? sampled : null) ?? routed ?? sampled;
+    const activity = routed ? getActivity(routeActivity(track.routes)) : null;
     const [renaming, setRenaming] = useState(false);
     const hasLines = track.segments.some((points) => points.length > 1);
     const pending = track.routes?.some(routePending) ?? false;
@@ -83,6 +93,8 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                 {pending && <span aria-hidden="true">≈ </span>}
                 {formatLength(tracksLength(track.segments))}
                 {stats && ` · ↑ ${meters(stats.ascent)} · ↓ ${meters(stats.descent)}`}
+                {routed && ` · ${formatDuration(routed.time)}`}
+                {activity && ` · ${activity.title}`}
                 {track.points.length > 0 &&
                     ` · ${track.points.length} ${track.points.length === 1 ? 'point' : 'points'}`}
             </p>

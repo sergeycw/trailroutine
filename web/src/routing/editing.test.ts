@@ -4,10 +4,11 @@ import { EMPTY_SETTINGS } from '@/layers/settings';
 import { createAppStore } from '@/state/store';
 import { memoryStorage } from '@/test/memory-storage';
 import { createTrackActions } from '@/tracks/actions';
+import { type Place, SETTLEMENT_REACH } from '@/tracks/auto-name';
 import { geoData, type LatLng } from '@/tracks/model';
 import { RoutingError } from './brouter';
 import { createRouteEditing } from './editing';
-import { fromSegment } from './line';
+import { fromSegment, type LegStats } from './line';
 import type { Router } from './router';
 
 // Scenarios of the specs route-editing, routing and tracks on the connection between the editor and the store: the
@@ -22,11 +23,18 @@ const C = P(41.71, 44.8);
 interface Call {
     from: LatLng;
     to: LatLng;
-    resolve(points: LatLng[]): void;
+    resolve(points: LatLng[], stats?: LegStats): void;
     reject(error: Error): void;
 }
 
-function setup(activity: string | null = 'hiking', saved: Record<string, string> = {}) {
+// the date of the name of a new track without places: «Dec 14»
+const TODAY = new Date(2026, 11, 14);
+
+function setup(
+    activity: string | null = 'hiking',
+    saved: Record<string, string> = {},
+    places: Place[] | (() => Place[]) = [],
+) {
     const store = createAppStore({
         catalog: buildCatalog({ pixelRatio: 1, language: 'en', corsProxyUrl: 'https://proxy.test/' }),
         corsProxyUrl: 'https://proxy.test/',
@@ -40,7 +48,12 @@ function setup(activity: string | null = 'hiking', saved: Record<string, string>
     const router: Router = {
         route: (from, to, _activity, signal) =>
             new Promise((resolve, reject) => {
-                calls.push({ from, to, resolve, reject });
+                calls.push({
+                    from,
+                    to,
+                    resolve: (points, stats) => resolve(stats ? { points, stats } : { points }),
+                    reject,
+                });
                 signal?.addEventListener('abort', () => reject(signal.reason));
             }),
         warmUp: () => {
@@ -58,6 +71,8 @@ function setup(activity: string | null = 'hiking', saved: Record<string, string>
         engine: 'server',
         notify: (title) => messages.push(title),
         storage,
+        places: typeof places === 'function' ? places : () => places,
+        now: () => TODAY,
     });
     const actions = createTrackActions({
         store,
@@ -83,7 +98,7 @@ describe('Действия со списком', () => {
         ctx.editing.stopDrawing();
         ctx.editing.stop();
         expect(tracks(ctx)).toHaveLength(1);
-        expect(tracks(ctx)[0].name).toBe('New track');
+        expect(tracks(ctx)[0].name).toBe('Dec 14, 1.39 km');
         expect(tracks(ctx)[0].segments).toEqual([[A, P(41.695, 44.785), B]]);
         expect(edit(ctx)).toBeNull();
     });
@@ -566,5 +581,124 @@ describe('инструменты линии', () => {
         expect(edit(ctx)).toBeNull();
         ctx.editing.start(track.id, 0);
         expect(ctx.store.getState().pointTool).toBeNull();
+    });
+});
+
+// Scenarios of the spec tracks, «Name of a new track»: the places come from the map in the app, here from a list
+describe('Name of a new track', () => {
+    const place = (name: string, at: LatLng): Place => ({ name, ...at, reach: SETTLEMENT_REACH });
+    const OMALO = place('Omalo', A);
+    const DOCHU = place('Dochu', B);
+    const SHENAKO = place('Shenako', C);
+    const FAR = P(43, 46);
+    const name = (ctx: ReturnType<typeof setup>) => tracks(ctx)[0].name;
+
+    test('Two places', () => {
+        const ctx = setup(null, {}, [OMALO, DOCHU]);
+        ctx.editing.newTrack('');
+        expect(name(ctx)).toBe('New track');
+        ctx.editing.click(A);
+        // one point is not a line yet
+        expect(name(ctx)).toBe('New track');
+        ctx.editing.click(B);
+        expect(name(ctx)).toBe('Omalo → Dochu');
+        ctx.editing.stop();
+        expect(name(ctx)).toBe('Omalo → Dochu');
+    });
+
+    test('One place', () => {
+        const ctx = setup(null, {}, [OMALO]);
+        ctx.editing.newTrack('');
+        ctx.editing.click(A);
+        ctx.editing.click(FAR);
+        expect(name(ctx)).toMatch(/^Omalo, \d+ km$/);
+        // a loop back to the village
+        ctx.editing.click(A);
+        expect(name(ctx)).toMatch(/^Omalo, \d+ km$/);
+    });
+
+    test('No places', () => {
+        const ctx = setup(null);
+        ctx.editing.newTrack('');
+        ctx.editing.click(A);
+        ctx.editing.click(B);
+        expect(name(ctx)).toBe('Dec 14, 1.39 km');
+    });
+
+    test('Name follows the line', async () => {
+        const ctx = setup('hiking', {}, [OMALO, DOCHU, SHENAKO]);
+        ctx.editing.newTrack('');
+        ctx.editing.click(A);
+        ctx.editing.click(B);
+        expect(name(ctx)).toBe('Omalo → Dochu');
+        ctx.editing.click(C);
+        expect(name(ctx)).toBe('Omalo → Shenako');
+        // a router response after the end of the edit writes the line again: the name is the same
+        ctx.editing.stop();
+        ctx.calls[0].resolve([P(41.695, 44.785)]);
+        await flush();
+        expect(name(ctx)).toBe('Omalo → Shenako');
+        // undo takes the last point away
+        ctx.editing.edit(tracks(ctx)[0].id);
+        ctx.editing.undo();
+        expect(name(ctx)).toBe('Omalo → Dochu');
+    });
+
+    test('the length in the name follows the router response', async () => {
+        const ctx = setup('hiking');
+        ctx.editing.newTrack('');
+        ctx.editing.click(A);
+        ctx.editing.click(B);
+        expect(name(ctx)).toBe('Dec 14, 1.39 km');
+        ctx.calls[0].resolve([P(41.69, 44.79)]);
+        await flush();
+        expect(name(ctx)).toBe('Dec 14, 1.94 km');
+    });
+
+    test('The user gave a name', () => {
+        const ctx = setup(null, {}, [OMALO, DOCHU, SHENAKO]);
+        ctx.editing.newTrack('');
+        ctx.editing.click(A);
+        ctx.editing.click(B);
+        ctx.actions.rename(tracks(ctx)[0], 'Kazbek');
+        ctx.editing.click(C);
+        expect(name(ctx)).toBe('Kazbek');
+        // the old name back by hand does not turn the automatic name on again
+        ctx.actions.rename(tracks(ctx)[0], 'Omalo → Dochu');
+        ctx.editing.click(A);
+        expect(name(ctx)).toBe('Omalo → Dochu');
+    });
+
+    test('Ruler', () => {
+        const ctx = setup(null, {}, [OMALO, DOCHU]);
+        ctx.editing.newTrack('Ruler', { measureTicksShown: true });
+        ctx.editing.click(A);
+        ctx.editing.click(B);
+        expect(name(ctx)).toBe('Ruler');
+    });
+
+    test('a track from a file keeps its name in an edit', () => {
+        const ctx = setup(null, {}, [OMALO, DOCHU]);
+        const [track] = ctx.store.getState().addTracks([geoData('From file', { segments: [[A, C]] })]);
+        ctx.editing.edit(track.id);
+        ctx.editing.startDrawing('end');
+        ctx.editing.click(B);
+        expect(name(ctx)).toBe('From file');
+    });
+
+    test('the place of an end is found one time for a point', () => {
+        let lookups = 0;
+        const ctx = setup(null, {}, () => {
+            lookups += 1;
+            return [OMALO, DOCHU, SHENAKO];
+        });
+        ctx.editing.newTrack('');
+        ctx.editing.click(A);
+        ctx.editing.click(B);
+        expect(lookups).toBe(2);
+        // the start is the same point: one lookup, for the new finish
+        ctx.editing.click(C);
+        expect(lookups).toBe(3);
+        expect(name(ctx)).toBe('Omalo → Shenako');
     });
 });

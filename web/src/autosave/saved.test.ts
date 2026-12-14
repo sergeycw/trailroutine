@@ -63,6 +63,19 @@ describe('трек → запись → трек', () => {
         expect(fromSaved(old)?.[0].color).toBe(4);
     });
 
+    // spec route-editing, «Route numbers in the markup»
+    test('Numbers after a reload', () => {
+        const numbered: SegmentRoute = {
+            waypoints: [0, 2, 3],
+            legs: [
+                { state: 'routed', activity: 'hiking', stats: { ascent: 356, descent: 431, time: 8504 } },
+                { state: 'routed', activity: 'hiking', stats: { ascent: 244, descent: 0, time: 3600 } },
+            ],
+        };
+        const saved = toSaved([track({ segments: [[A, R, B, C]], routes: [numbered] })]);
+        expect(fromSaved(structuredClone(saved))?.[0].routes).toEqual([numbered]);
+    });
+
     test('без разметки — без routes', () => {
         expect(fromSaved(toSaved([track({ segments: [[A, C]] })]))?.[0].routes).toBeUndefined();
     });

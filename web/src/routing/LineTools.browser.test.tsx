@@ -29,7 +29,7 @@ import {
     waypoints,
 } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
-import { renderApp } from '@/test/render-app';
+import { AUTO_ACTIONS, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import type { LatLng } from '@/tracks/model';
 import { saveNktk } from '@/tracks/nktk';
@@ -318,7 +318,7 @@ describe('Склейка отрезков: отмена', () => {
         const D = P(41.686, 44.786);
         const E = P(41.684, 44.79);
         await page.getByRole('button', { name: 'Finish editing' }).click();
-        await page.getByRole('button', { name: 'Actions for New track' }).click();
+        await page.getByRole('button', { name: AUTO_ACTIONS }).click();
         await page.getByRole('menuitem', { name: 'Add segment' }).click();
         await click(map, D);
         await click(map, E);
@@ -467,7 +467,7 @@ describe('Удаление и вынос отрезка', () => {
         await page.getByRole('button', { name: 'Finish editing' }).click();
         // the source track is removed, routing is off: a drag of a waypoint of the copy routes its leg again with its
         // own activity, so the markup is copied
-        await page.getByRole('button', { name: 'Actions for New track' }).first().click();
+        await page.getByRole('button', { name: AUTO_ACTIONS }).click();
         await page.getByRole('menuitem', { name: 'Delete' }).click();
         await expect.element(rows()).toHaveLength(1);
         await page.getByRole('button', { name: /^Routing/ }).click();

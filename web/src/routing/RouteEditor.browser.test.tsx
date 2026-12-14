@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
-import { type FakeRouter, fakeRouter } from '@/test/fake-router';
+import { loadedPlaces } from '@/map/places';
+import { bend, type FakeRouter, fakeRouter } from '@/test/fake-router';
 import {
     click,
     dblclick,
@@ -22,8 +23,9 @@ import {
     trackCard,
     waypoints,
 } from '@/test/map-events';
-import { openTracks, renderApp, tracksButton } from '@/test/render-app';
+import { AUTO_COLOR, AUTO_NAME, openTracks, renderApp, tracksButton } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
+import { type Place, SETTLEMENT_REACH } from '@/tracks/auto-name';
 import { type LatLng, TRACK_COLORS } from '@/tracks/model';
 import { saveNktk } from '@/tracks/nktk';
 import { TRACK_LINES } from '@/tracks/style';
@@ -204,7 +206,7 @@ describe('Цвет трека в панели редактирования', () 
         const { map } = await render(VIEW);
         await newTrack(map, [A, B]);
         await expect.poll(() => legs(map).map((leg) => leg.properties?.color)).toEqual([TRACK_COLORS[0]]);
-        await editPanel().getByRole('button', { name: 'Color of New track' }).click();
+        await editPanel().getByRole('button', { name: AUTO_COLOR }).click();
         await page.getByRole('button', { name: 'Color 3' }).click();
         await expect.poll(() => legs(map).map((leg) => leg.properties?.color)).toEqual([TRACK_COLORS[2]]);
         // drawing continues: the next click places a third point of the same color
@@ -219,7 +221,7 @@ describe('Цвет трека в панели редактирования', () 
         await expect
             .poll(() =>
                 page
-                    .getByRole('button', { name: 'Color of New track' })
+                    .getByRole('button', { name: AUTO_COLOR })
                     .element()
                     .querySelector('[data-color]')
                     ?.getAttribute('data-color'),
@@ -230,7 +232,7 @@ describe('Цвет трека в панели редактирования', () 
     test('Свой цвет во время правки', async () => {
         const { map } = await render(VIEW);
         await newTrack(map, [A, B]);
-        await editPanel().getByRole('button', { name: 'Color of New track' }).click();
+        await editPanel().getByRole('button', { name: AUTO_COLOR }).click();
         await page.getByRole('textbox', { name: 'Hex color' }).fill('#14b8a6');
         await userEvent.keyboard('{Enter}');
         await expect.poll(() => legs(map).map((leg) => leg.properties?.color)).toEqual(['#14b8a6']);
@@ -861,5 +863,133 @@ describe('Действия с треком', () => {
         await click(map, D);
         await page.getByRole('button', { name: 'Finish editing' }).click();
         await expect.poll(() => features(map, TRACK_LINES).map((f) => f.properties?.segment)).toEqual([0, 1]);
+    });
+});
+
+// Spec route-editing, «Route numbers in the editor row»: the router is fake, the test gives the numbers of each leg
+describe('Route numbers in the editor row', () => {
+    const numbers = () => page.getByTestId('edit-stats').query()?.textContent ?? null;
+    const length = () => page.getByTestId('edit-length');
+    const FIRST = { ascent: 356, descent: 431, time: 8504 };
+    const SECOND = { ascent: 244, descent: 0, time: 3600 };
+
+    test('All legs are routed', async () => {
+        const router = fakeRouter();
+        const { map } = await render(VIEW, router, 'hiking');
+        await newTrack(map, [A, B, C]);
+        await expect.poll(() => router.calls).toHaveLength(2);
+        router.calls[0].resolve(bend(A, B), FIRST);
+        router.calls[1].resolve(bend(B, C), SECOND);
+        await expect.poll(numbers).toBe(' · ↑ 600 m · ~3 h 20 min');
+        await expect.element(length()).toBeVisible();
+    });
+
+    test('A leg in calculation', async () => {
+        const router = fakeRouter();
+        const { map } = await render(VIEW, router, 'hiking');
+        await newTrack(map, [A, B, C]);
+        await expect.poll(() => router.calls).toHaveLength(2);
+        router.calls[0].resolve(bend(A, B), FIRST);
+        await expect.poll(() => legs(map).filter((leg) => !leg.properties?.pending)).toHaveLength(1);
+        // the numbers of one leg are not the numbers of the track
+        expect(numbers()).toBeNull();
+        router.calls[1].resolve(bend(B, C), SECOND);
+        await expect.poll(numbers).toBe(' · ↑ 600 m · ~3 h 20 min');
+    });
+
+    test('A straight leg', async () => {
+        const router = fakeRouter();
+        const { map } = await render(VIEW, router, 'hiking');
+        await newTrack(map, [A, B]);
+        await expect.poll(() => router.calls).toHaveLength(1);
+        router.calls[0].resolve(bend(A, B), FIRST);
+        await expect.poll(numbers).toBe(' · ↑ 356 m · ~2 h 20 min');
+        await editPanel()
+            .getByRole('button', { name: /^Routing/ })
+            .click();
+        await page.getByRole('menuitemradio', { name: 'Off: straight lines', exact: true }).click();
+        await click(map, C);
+        await expect.poll(() => waypoints(map)).toHaveLength(3);
+        expect(numbers()).toBeNull();
+    });
+
+    test('a response without numbers: the length only', async () => {
+        const { map } = await render(VIEW, fakeRouter({ auto: true }), 'hiking');
+        await newTrack(map, [A, B]);
+        await expect.poll(() => legs(map).filter((leg) => !leg.properties?.pending)).toHaveLength(1);
+        expect(numbers()).toBeNull();
+    });
+});
+
+// Spec tracks, «Name of a new track»: the list of places is in the unit tests of editing.ts; here the name field of
+// the editor and the places of the real map
+describe('Name of a new track', () => {
+    const nameField = () => page.getByRole('textbox', { name: 'Track name' }).element() as HTMLInputElement;
+    const village = (name: string, at: LatLng): Place => ({ name, ...at, reach: SETTLEMENT_REACH });
+
+    test('Two places', async () => {
+        const { map } = await renderApp(tiles, VIEW, {
+            router: fakeRouter({ auto: true }),
+            places: () => [village('Omalo', A), village('Dochu', C)],
+        });
+        await newTrack(map, [A]);
+        expect(nameField().value).toBe('New track');
+        await click(map, C);
+        await expect.poll(() => nameField().value).toBe('Omalo → Dochu');
+        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'Omalo → Dochu');
+    });
+
+    test('No places', async () => {
+        const { map } = await render(VIEW);
+        await newTrack(map, [A, C]);
+        await expect.poll(() => nameField().value).toMatch(AUTO_NAME);
+    });
+
+    test('The user gave a name', async () => {
+        const { map } = await renderApp(tiles, VIEW, {
+            router: fakeRouter({ auto: true }),
+            places: () => [village('Omalo', A), village('Dochu', C)],
+        });
+        await newTrack(map, [A, B]);
+        await expect.poll(() => nameField().value).toBe('Omalo → Dochu');
+        // a focus and a blur without a change is not a rename: the name still follows the line
+        await page.getByRole('textbox', { name: 'Track name' }).click();
+        await userEvent.keyboard('{Enter}');
+        await click(map, D);
+        await expect.poll(() => waypoints(map)).toHaveLength(3);
+        await expect.poll(() => nameField().value).toMatch(/^Omalo, /);
+        await page.getByRole('textbox', { name: 'Track name' }).fill('Kazbek');
+        await userEvent.keyboard('{Enter}');
+        await click(map, C);
+        await expect.poll(() => waypoints(map)).toHaveLength(4);
+        expect(nameField().value).toBe('Kazbek');
+    });
+
+    test('Ruler', async () => {
+        const { map } = await renderApp(tiles, VIEW, {
+            router: fakeRouter({ auto: true }),
+            places: () => [village('Omalo', A), village('Dochu', C)],
+        });
+        await page.getByRole('button', { name: 'Measure distance' }).click();
+        await click(map, A);
+        await click(map, C);
+        await expect.poll(() => waypoints(map)).toHaveLength(2);
+        expect(nameField().value).toBe('Ruler');
+    });
+
+    // the vector basemap with the tile fixture: each tile has the peak Kazbegi of the fixture
+    test('Places of the map', async () => {
+        const { map } = await renderApp(tiles, '#m=13/42.66/44.6&l=Of', {
+            router: fakeRouter({ auto: true }),
+            places: 'map',
+        });
+        const peaks = () => loadedPlaces(map, 'en').filter((place) => place.name === 'Kazbegi');
+        await expect.poll(() => peaks().length, { timeout: 20_000 }).toBeGreaterThan(0);
+        const center = map.getCenter();
+        const far = (place: LatLng) => Math.hypot(place.lat - center.lat, place.lng - center.lng);
+        const [peak] = peaks().sort((a, b) => far(a) - far(b));
+        await newTrack(map, [peak, P(peak.lat + 0.002, peak.lng + 0.002)]);
+        await expect.poll(() => nameField().value).toMatch(/^Kazbegi, /);
     });
 });

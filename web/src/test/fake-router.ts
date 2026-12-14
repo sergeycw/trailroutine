@@ -1,5 +1,6 @@
 import type { EngineStatus } from '@/engine/engine';
 import type { Activity } from '@/routing/brouter';
+import type { LegStats } from '@/routing/line';
 import type { Router } from '@/routing/router';
 import type { LatLng } from '@/tracks/model';
 
@@ -12,7 +13,7 @@ export interface FakeCall {
     to: LatLng;
     activity: Activity;
     signal?: AbortSignal;
-    resolve(points: LatLng[]): void;
+    resolve(points: LatLng[], stats?: LegStats): void;
     reject(error: Error): void;
 }
 
@@ -53,9 +54,9 @@ export function fakeRouter({ auto = false, status = 'ready' as EngineStatus } = 
                     to,
                     activity,
                     signal,
-                    resolve: (points) => {
+                    resolve: (points, stats) => {
                         settled.add(call);
-                        resolve(points);
+                        resolve(stats ? { points, stats } : { points });
                     },
                     reject: (error) => {
                         settled.add(call);
