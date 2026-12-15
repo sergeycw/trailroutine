@@ -5,7 +5,8 @@ import type {
     FormattedSpecification,
     LayerSpecification,
 } from 'maplibre-gl';
-import { poiFilter, poiIcon } from './poi-icons';
+// with the extension: scripts/layer-thumbnails.mjs loads this module in Node, which does not add it
+import { poiFilter, poiIcon } from './poi-icons.ts';
 
 // The outdoor vector style of the basemap OpenFreeMap Outdoor (design add-vector-outdoor-style): the layers of the
 // OpenMapTiles schema (https://openmaptiles.org/schema/) from the OpenFreeMap tiles. The style is a custom one, not

@@ -156,10 +156,10 @@ test('атрибуция — в источниках, MapLibre собирает 
 });
 
 test('серый фон старого клиента — первым слоем, под подложкой', () => {
-    const style = buildStyle(pick('E'));
+    const style = buildStyle(pick('L'));
     expect(style.layers[0]).toEqual(BACKGROUND_LAYER);
     expect(BACKGROUND_LAYER.paint['background-color']).toBe('#ddd');
-    expect(style.layers.map((layer) => layer.id)).toEqual(['background', 'E', ...TRACKS]);
+    expect(style.layers.map((layer) => layer.id)).toEqual(['background', 'L', ...TRACKS]);
 });
 
 test('Трек над слоями: линии и точки треков — последними слоями, скрытый трек не рисуется', () => {

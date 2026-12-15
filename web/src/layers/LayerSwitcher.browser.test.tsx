@@ -39,28 +39,28 @@ describe('Подложка и оверлеи', () => {
     test('Сменить подложку', async () => {
         const { map } = await renderApp(tiles);
         // the catalog basemaps are in the column circles (design custom-bases-in-list)
-        await page.getByRole('button', { name: 'ESRI Satellite', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['E']);
+        await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['L']);
         tiles.requested.length = 0;
         map.jumpTo({ zoom: 9 });
         await expect.poll(() => map.loaded(), { timeout: 10_000 }).toBe(true);
-        expect(tiles.requested.some((url) => url.includes('arcgisonline.com'))).toBe(true);
+        expect(tiles.requested.some((url) => url.includes('google.com/vt/lyrs=s'))).toBe(true);
         expect(tiles.requested.some((url) => url.includes('tile.openstreetmap.org'))).toBe(false);
-        expect(location.hash).toContain('l=E');
+        expect(location.hash).toContain('l=L');
     });
 
     test('Серый фон под слоями', async () => {
-        // the ESRI tiles never come (404): so under the new basemap the background shows, not the previous map
-        tiles.respond(/arcgisonline\.com/, new URL('/__status__/404/tile.png', location.href).href);
+        // the satellite tiles never come (404): so under the new basemap the background shows, not the previous map
+        tiles.respond(/google\.com\/vt\/lyrs=s/, new URL('/__status__/404/tile.png', location.href).href);
         const { map } = await renderApp(tiles);
         expect(map.getStyle().layers[0]).toMatchObject({
             id: 'background',
             type: 'background',
             paint: { 'background-color': '#ddd' },
         });
-        await page.getByRole('button', { name: 'ESRI Satellite', exact: true }).click();
+        await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
         // the previous basemap goes away at once, without a wait for the load of the new one
-        await expect.poll(() => mapLayerIds(map), { timeout: 1000 }).toEqual(['E']);
+        await expect.poll(() => mapLayerIds(map), { timeout: 1000 }).toEqual(['L']);
         expect(map.getStyle().layers[0].id).toBe('background');
     });
 
@@ -116,7 +116,7 @@ describe('Полный список слоёв', () => {
         const switcher = await openSwitcher();
         // without custom layers, the panel has no basemaps
         await expect.element(switcher.getByRole('button', { name: 'Configure layers' })).toBeVisible();
-        expect(switcher.getByText('ESRI Satellite').elements()).toHaveLength(0);
+        expect(switcher.getByText('Google Satellite').elements()).toHaveLength(0);
         expect(switcher.getByRole('radiogroup').elements()).toHaveLength(0);
         // the overlays are visible at once, the section is a heading, not a button
         await expect.element(switcher.getByRole('group', { name: 'Overlays' })).toBeVisible();
@@ -144,12 +144,12 @@ describe('Полный список слоёв', () => {
             isTop: false,
         });
         const { map } = await renderApp(tiles, `#m=8/46/8&l=${code}`);
-        await page.getByRole('button', { name: 'ESRI Satellite', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['E']);
+        await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['L']);
         const switcher = await openSwitcher();
         const radio = switcher.getByRole('radio', { name: 'My winter map' });
         await expect.element(radio).not.toBeChecked();
-        expect(switcher.getByText('ESRI Satellite').elements()).toHaveLength(0);
+        expect(switcher.getByText('Google Satellite').elements()).toHaveLength(0);
         await switcher.getByText('My winter map').click();
         await expect.poll(() => mapLayerIds(map)).toEqual([code]);
     });
@@ -237,27 +237,27 @@ const checkedItems = (menu: ReturnType<typeof page.getByRole>) =>
 describe('Превью подложек справа', () => {
     test('Превью без настроек', async () => {
         await renderApp(tiles);
-        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'ESRI Satellite']);
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
         expect(pressed()).toEqual(['true', 'false', 'false']);
         // each of the three basemaps has an image from the build, not an empty circle
         expect(circles().map((button) => button.querySelector('img')?.getAttribute('src'))).toEqual([
             expect.stringMatching(/thumbnails\/Of\.webp/),
             expect.stringMatching(/thumbnails\/G\.webp/),
-            expect.stringMatching(/thumbnails\/E\.webp/),
+            expect.stringMatching(/thumbnails\/L\.webp/),
         ]);
     });
 
     test('Подложка по превью', async () => {
         const { map } = await renderApp(tiles);
-        await page.getByRole('button', { name: 'ESRI Satellite', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['E']);
-        expect(location.hash).toMatch(/l=E(&|$)/);
+        await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['L']);
+        expect(location.hash).toMatch(/l=L(&|$)/);
         expect(pressed()).toEqual(['false', 'false', 'true']);
     });
 
     test('Подложка группы отмечает круг', async () => {
         await renderApp(tiles, '#m=8/46/8&l=P');
-        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Terrain', 'ESRI Satellite']);
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Terrain', 'Google Satellite']);
         expect(pressed()).toEqual(['false', 'true', 'false']);
     });
 
@@ -272,7 +272,7 @@ describe('Превью подложек справа', () => {
             isTop: false,
         });
         await renderApp(tiles, `#m=8/46/8&l=${code}`);
-        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'ESRI Satellite']);
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
         expect(pressed()).toEqual(['false', 'false', 'false']);
     });
 
@@ -282,15 +282,13 @@ describe('Превью подложек справа', () => {
         expect(circles()).toHaveLength(3);
         expect(tiles.requested.some((url) => url.includes('tile.openstreetmap.org'))).toBe(true);
         // the preview images are from the build: there are no tiles of the three column basemaps
-        expect(
-            tiles.requested.filter((url) => /openfreemap|tracestrack|google\.com|arcgisonline\.com/u.test(url)),
-        ).toEqual([]);
+        expect(tiles.requested.filter((url) => /openfreemap|tracestrack|google\.com/u.test(url))).toEqual([]);
     });
 
     test('Скрытая подложка в превью', async () => {
         storedListed({ G: false });
         const { map } = await renderApp(tiles);
-        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'ESRI Satellite']);
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
         await page.getByRole('button', { name: 'Google Map', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['G']);
     });
@@ -353,7 +351,7 @@ describe('Переключатели оверлеев справа', () => {
             .toEqual([
                 'OpenFreeMap Outdoor',
                 'Google Map',
-                'ESRI Satellite',
+                'Google Satellite',
                 'Strava heatmap (all)',
                 'Satellite by date',
             ]);
@@ -379,7 +377,7 @@ describe('Меню слоёв столбца', () => {
                 ['OpenFreeMap Outdoor'],
             ],
             ['Map layers', ['Google Map', 'OpenStreetMap', 'Google Terrain'], []],
-            ['Satellite layers', ['ESRI Satellite', 'Google Satellite', 'Bing Satellite', 'Sentinel-2 cloudless'], []],
+            ['Satellite layers', ['Google Satellite', 'Sentinel-2 cloudless'], []],
             [
                 'Strava heatmaps',
                 ['Strava heatmap (all)', 'Strava heatmap (run)', 'Strava heatmap (ride)', 'Strava heatmap (winter)'],
@@ -398,9 +396,9 @@ describe('Меню слоёв столбца', () => {
     test('Подложка из меню', async () => {
         const { map } = await renderApp(tiles);
         const menu = await openMenu('Satellite layers');
-        await menu.getByRole('menuitemradio', { name: 'Bing Satellite' }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['I']);
-        expect(location.hash).toMatch(/l=I(&|$)/);
+        await menu.getByRole('menuitemradio', { name: 'Sentinel-2 cloudless' }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
+        expect(location.hash).toMatch(/l=S2(&|$)/);
         await expect.element(menu).not.toBeInTheDocument();
         expect(pressed()).toEqual(['false', 'false', 'true']);
     });
@@ -449,28 +447,28 @@ describe('Меню слоёв столбца: перезагрузка', () => {
         await cleanup();
         const { map } = await renderApp(tiles, hash);
         await expect.poll(() => mapLayerIds(map)).toEqual(['Otm']);
-        await page.getByRole('button', { name: 'ESRI Satellite', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['E']);
+        await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['L']);
         // the own address of the previous visit does not bring back the removed check mark
         expect(itemNames(await openMenu('Topo layers'))).not.toContain('OpenTopoMap');
     });
 });
 
 describe('Круг помнит выбор типа', () => {
-    async function pickBing(map: Awaited<ReturnType<typeof renderApp>>['map']) {
+    async function pickSentinel(map: Awaited<ReturnType<typeof renderApp>>['map']) {
         const menu = await openMenu('Satellite layers');
-        await menu.getByRole('menuitemradio', { name: 'Bing Satellite' }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['I']);
+        await menu.getByRole('menuitemradio', { name: 'Sentinel-2 cloudless' }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
         await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
     }
 
     test('Круг возвращает выбор', async () => {
         const { map } = await renderApp(tiles);
-        await pickBing(map);
-        expect(names()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Bing Satellite']);
-        await page.getByRole('button', { name: 'Bing Satellite', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['I']);
+        await pickSentinel(map);
+        expect(names()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Sentinel-2 cloudless']);
+        await page.getByRole('button', { name: 'Sentinel-2 cloudless', exact: true }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
     });
 
     test('Кнопка хитмэпа помнит выбор', async () => {
@@ -487,12 +485,12 @@ describe('Круг помнит выбор типа', () => {
 
     test('Память после перезагрузки', async () => {
         const first = await renderApp(tiles);
-        await pickBing(first.map);
+        await pickSentinel(first.map);
         await cleanup();
         const { map } = await renderApp(tiles);
-        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Bing Satellite']);
-        await page.getByRole('button', { name: 'Bing Satellite', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['I']);
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Sentinel-2 cloudless']);
+        await page.getByRole('button', { name: 'Sentinel-2 cloudless', exact: true }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
     });
 
     test('Откат не меняет память', async () => {
@@ -503,10 +501,10 @@ describe('Круг помнит выбор типа', () => {
         const { map } = await renderApp(tiles);
         await expect.poll(() => mapLayerIds(map)).toEqual(['O']);
         // OpenStreetMap is on the map, so the standard map circle is marked
-        expect(names()).toEqual(['OpenFreeMap Outdoor', 'OpenStreetMap', 'ESRI Satellite']);
+        expect(names()).toEqual(['OpenFreeMap Outdoor', 'OpenStreetMap', 'Google Satellite']);
         expect(pressed()).toEqual(['false', 'true', 'false']);
-        await page.getByRole('button', { name: 'ESRI Satellite', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['E']);
+        await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['L']);
         await page.getByRole('button', { name: 'Google Map', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['G']);
     });
@@ -521,7 +519,7 @@ describe('Круг помнит выбор типа', () => {
         // OpenFreeMap
         await expect.poll(() => mapLayerIds(map)).toEqual(['Tt']);
         expect(pressed()).toEqual(['true', 'false', 'false']);
-        expect(names()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'ESRI Satellite']);
+        expect(names()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
         await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
         // the click tries OpenFreeMap again; Tracestrack does not become the selection, neither in the address nor in
         // the circle memory
@@ -586,7 +584,7 @@ describe('Настройка списка слоёв: кнопки столбц�
         for (const name of [
             'OpenFreeMap Outdoor',
             'Google Map',
-            'ESRI Satellite',
+            'Google Satellite',
             'Strava heatmap (all)',
             'Satellite by date',
         ]) {

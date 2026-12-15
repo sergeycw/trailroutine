@@ -1,24 +1,27 @@
-import { DATE_TOKEN, type LayerDef, type LayerSource, YEAR_TOKEN } from './catalog';
+import { DATE_TOKEN, HLS_MAX_ZOOM, type LayerDef, type LayerSource, YEAR_TOKEN } from './catalog';
 
-// Dated imagery (design add-dated-imagery): the date in the address, the capture dates over a point from STAC Earth
-// Search and the default date. The module has no React and no store: the network is the given fetch, "today" is the
-// given date (tests).
+// Dated imagery (design add-dated-imagery): the date in the address, the dates with imagery over a point from the HLS
+// granule list of NASA CMR and the default date. The module has no React and no store: the network is the given
+// fetch, "today" is the given date (tests).
 
 // d=YYYY-MM-DD: neither the old client nor the upstream use the key d (enableHashState in src/ of the old client)
 export const DATE_PARAM = 'd';
 
-// STAC API of Element 84 (https://earth-search.aws.element84.com/v1): CORS *, no key; it declares fields and sort of
-// item-search
-export const EARTH_SEARCH_URL = 'https://earth-search.aws.element84.com/v1/search';
-// In 90 days, Kazbegi has 65 scenes of both collections, Tromsø 195, Svalbard 266 (the orbits overlap near the pole):
-// one page up to 500; with more, only old dates are lost, because the sort is by date, descending
+// Granule search of NASA CMR (https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html): CORS *, no key. GIBS
+// draws its HLS layers from the products HLSS30 and HLSL30, so a day is in the list only if GIBS has imagery for it.
+// Before, the list came from the scenes of Earth Search, and GIBS had no imagery for 6 of the last 16 of those days over
+// Kazbegi on 2026-12-15, the clearest day too: the map stayed gray (design satellite-imagery-gaps)
+export const HLS_GRANULES_URL = 'https://cmr.earthdata.nasa.gov/search/granules.json';
+const HLS_PRODUCTS = ['HLSS30', 'HLSL30'];
+// In 90 days, Kazbegi has 53 granules of both products; near the pole the MGRS squares overlap and a day has many
+// granules: one page up to 500 (CMR allows 2000); with more, only old dates are lost, because the sort is by date,
+// descending
 const SEARCH_LIMIT = 500;
 export const DATES_DAYS = 90;
-// HLS comes out 2–3 days after the capture (https://www.earthdata.nasa.gov/data/projects/hls): a newer Earth Search
-// date can still be missing in GIBS, and then the tiles are transparent
+// HLS comes out 2–3 days after the capture (https://www.earthdata.nasa.gov/data/projects/hls), and GIBS draws a new
+// granule some hours later: a date this young can still have transparent tiles
 export const HLS_LATENCY_DAYS = 3;
-// the scene cloud cover (eo:cloud_cover, for a 110 km square or a 185 km Landsat scene) at which the date counts as
-// clear
+// the granule cloud cover (cloud_cover, for a 110 km MGRS square) at which the date counts as clear
 export const CLEAR_CLOUD_COVER = 20;
 // the first L30 date in the GIBS WMTSCapabilities: there are no HLS images before it
 export const FIRST_DATE = '2013-03-22';
@@ -77,54 +80,58 @@ export function withDate(layer: LayerDef, date: string): LayerDef {
 }
 
 // Scenes of both collections whose footprints contain the point, for DATES_DAYS days. A point, not the screen bbox: the
-// cloud cover is a property of the scene, and the bbox of a small zoom touches about ten MGRS squares with different
-// dates
+// cloud cover is a property of the granule, and the bbox of a small zoom touches about ten MGRS squares with different
+// dates: the list is for the point of the map center
 export function datesUrl(center: Point, today: Date): string {
     const from = isoDay(new Date(today.getTime() - DATES_DAYS * DAY_MS));
     const params = new URLSearchParams({
-        collections: 'sentinel-2-l2a,landsat-c2-l2',
-        intersects: JSON.stringify({ type: 'Point', coordinates: [center.lng, center.lat] }),
-        datetime: `${from}T00:00:00Z/..`,
-        limit: String(SEARCH_LIMIT),
-        sortby: '-properties.datetime',
-        fields: 'properties.datetime,properties.eo:cloud_cover,properties.platform,-assets,-links,-geometry,-bbox',
+        point: `${center.lng},${center.lat}`,
+        temporal: `${from}T00:00:00Z,`,
+        page_size: String(SEARCH_LIMIT),
+        sort_key: '-start_date',
     });
-    return `${EARTH_SEARCH_URL}?${params}`;
+    for (const product of HLS_PRODUCTS) {
+        params.append('short_name', product);
+    }
+    return `${HLS_GRANULES_URL}?${params}`;
 }
 
-interface SceneProperties {
-    datetime?: unknown;
-    platform?: unknown;
-    'eo:cloud_cover'?: unknown;
+interface Granule {
+    title?: unknown;
+    time_start?: unknown;
+    cloud_cover?: unknown;
 }
 
-// L30 is built only from Landsat 8 and 9, and landsat-c2-l2 has the full Landsat archive
-function satelliteOf(platform: unknown): Satellite | null {
-    if (typeof platform !== 'string') {
+// the product in the granule name: HLS.S30.T38TMN.2026345T075321.v2.0 (Sentinel-2), HLS.L30.… (Landsat 8 and 9)
+function satelliteOf(title: unknown): Satellite | null {
+    const product = typeof title === 'string' ? /^HLS\.([SL])30\./u.exec(title)?.[1] : undefined;
+    if (!product) {
         return null;
     }
-    if (/^sentinel-2[a-z]$/u.test(platform)) {
-        return 'Sentinel-2';
-    }
-    return platform === 'landsat-8' || platform === 'landsat-9' ? 'Landsat' : null;
+    return product === 'S' ? 'Sentinel-2' : 'Landsat';
 }
 
-// The /search answer → dates from the newest to the oldest: the scenes of one UTC day (S2A and S2B on one day,
-// Sentinel-2 and Landsat) give one date with the smallest cloud cover
+// CMR gives the cloud cover as a string of a whole percent
+function cloudCoverOf(value: unknown): number | null {
+    const cloud = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+    return typeof cloud === 'number' && Number.isFinite(cloud) ? cloud : null;
+}
+
+// The granule list → dates from the newest to the oldest: the granules of one UTC day (two Sentinel-2 passes, Sentinel-2
+// and Landsat) give one date with the smallest cloud cover
 export function parseDates(body: unknown): ImageryDate[] {
-    const features = (body as { features?: { properties?: SceneProperties }[] } | null)?.features;
-    if (!Array.isArray(features)) {
-        throw new Error('Earth Search: no features');
+    const granules = (body as { feed?: { entry?: Granule[] } } | null)?.feed?.entry;
+    if (!Array.isArray(granules)) {
+        throw new Error('HLS granules: no entries');
     }
     const byDate = new Map<string, ImageryDate>();
-    for (const { properties = {} } of features) {
-        const satellite = satelliteOf(properties.platform);
-        const date = typeof properties.datetime === 'string' ? properties.datetime.slice(0, 10) : '';
+    for (const granule of granules) {
+        const satellite = satelliteOf(granule.title);
+        const date = typeof granule.time_start === 'string' ? granule.time_start.slice(0, 10) : '';
         if (!satellite || !isDate(date)) {
             continue;
         }
-        const cloud = properties['eo:cloud_cover'];
-        const cloudCover = typeof cloud === 'number' ? cloud : null;
+        const cloudCover = cloudCoverOf(granule.cloud_cover);
         const day = byDate.get(date) ?? { date, cloudCover: null, satellites: [] };
         if (cloudCover !== null && (day.cloudCover === null || cloudCover < day.cloudCover)) {
             day.cloudCover = cloudCover;
@@ -162,7 +169,43 @@ export async function fetchDates(
 ): Promise<ImageryDate[]> {
     const response = await fetchImpl(datesUrl(center, today), { signal });
     if (!response.ok) {
-        throw new Error(`Earth Search: HTTP ${response.status}`);
+        throw new Error(`HLS granules: HTTP ${response.status}`);
     }
     return parseDates(await response.json());
+}
+
+// the addresses of the tiles that the map shows at its center: one tile for each GIBS template. MapLibre takes 256 px
+// tiles of the zoom round(zoom + 1), and above HLS_MAX_ZOOM it stretches the tiles of that zoom
+export function centerTiles(templates: readonly string[], view: Point & { zoom: number }): string[] {
+    const z = Math.min(HLS_MAX_ZOOM, Math.max(0, Math.round(view.zoom + 1)));
+    const n = 2 ** z;
+    const rad = (view.lat * Math.PI) / 180;
+    const x = Math.floor(((view.lng + 180) / 360) * n);
+    const y = Math.floor(((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n);
+    return templates.map((template) =>
+        template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)),
+    );
+}
+
+async function isTransparent(tile: Blob): Promise<boolean> {
+    const bitmap = await createImageBitmap(tile);
+    const context = new OffscreenCanvas(16, 16).getContext('2d');
+    if (!context) {
+        return false;
+    }
+    context.drawImage(bitmap, 0, 0, 16, 16);
+    return context.getImageData(0, 0, 16, 16).data.every((value, index) => index % 4 !== 3 || value === 0);
+}
+
+// Whether the map has imagery at its center for the chosen date. GIBS answers with a transparent PNG (200), 404 or 500
+// where the satellites did not pass on that day. The check reads the tiles, not the granule list: the list misses some
+// granules that GIBS draws (Landsat of 2026-11-25 over Tbilisi). A network failure throws: the answer is not known
+export async function hasImagery(fetchImpl: typeof fetch, urls: readonly string[], signal?: AbortSignal) {
+    const found = await Promise.all(
+        urls.map(async (url) => {
+            const response = await fetchImpl(url, { signal });
+            return response.ok && !(await isTransparent(await response.blob()));
+        }),
+    );
+    return found.includes(true);
 }

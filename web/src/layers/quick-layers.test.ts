@@ -34,29 +34,29 @@ describe('Меню слоёв столбца', () => {
     });
 
     test('круги — первые подложки групп, у них есть превью', () => {
-        expect(QUICK_BASES).toEqual(['Of', 'G', 'E']);
+        expect(QUICK_BASES).toEqual(['Of', 'G', 'L']);
     });
 });
 
 describe('Круг помнит выбор типа', () => {
     test('выбор запоминается за первым кодом группы, вне групп — тот же объект', () => {
-        const memory = rememberQuickLayer({}, 'I');
-        expect(memory).toEqual({ E: 'I' });
-        expect(rememberQuickLayer(memory, 'I')).toBe(memory);
+        const memory = rememberQuickLayer({}, 'S2');
+        expect(memory).toEqual({ L: 'S2' });
+        expect(rememberQuickLayer(memory, 'S2')).toBe(memory);
         expect(rememberQuickLayer(memory, 'Hls')).toBe(memory);
         expect(rememberQuickLayer(memory, 'Hs')).toBe(memory);
-        expect(rememberQuickLayer(memory, 'Sr')).toEqual({ E: 'I', Sa: 'Sr' });
+        expect(rememberQuickLayer(memory, 'Sr')).toEqual({ L: 'S2', Sa: 'Sr' });
     });
 
     test('цель нажатия: слой на карте, иначе запомненный из меню, иначе первый', () => {
         const menu = satellite.codes;
-        expect(quickTarget(satellite, {}, undefined, menu)).toBe('E');
-        expect(quickTarget(satellite, { E: 'I' }, undefined, menu)).toBe('I');
+        expect(quickTarget(satellite, {}, undefined, menu)).toBe('L');
+        expect(quickTarget(satellite, { L: 'S2' }, undefined, menu)).toBe('S2');
         // the marked circle stays on the current layer, even if another layer is remembered
-        expect(quickTarget(satellite, { E: 'I' }, 'L', menu)).toBe('L');
+        expect(quickTarget(satellite, { L: 'S2' }, 'L', menu)).toBe('L');
         // the remembered layer is not in the menu (unchecked in Configure layers): the first layer of the group
-        expect(quickTarget(satellite, { E: 'I' }, undefined, ['E', 'L', 'S2'])).toBe('E');
-        expect(quickTarget(topo, { E: 'I' }, undefined, topo.codes)).toBe('Of');
+        expect(quickTarget(satellite, { L: 'S2' }, undefined, ['L'])).toBe('L');
+        expect(quickTarget(topo, { L: 'S2' }, undefined, topo.codes)).toBe('Of');
         expect(quickTarget(maps, { G: 'P' }, undefined, maps.codes)).toBe('P');
     });
 });

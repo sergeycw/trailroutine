@@ -78,12 +78,12 @@ describe('старт', () => {
     test('Перезагрузка без l=: последний выбор из localStorage', () => {
         const storage = memoryStorage();
         const first = start('', storage);
-        first.store.getState().selectBase('E');
+        first.store.getState().selectBase('L');
         first.store.getState().toggleOverlay('Hs');
         first.unbind();
         const second = start('', storage);
-        expect(second.store.getState().selection).toEqual({ base: 'E', overlays: ['Hs'] });
-        expect(second.win.location.hash).toBe('#m=8/49.73868/33.45886&l=E/Hs');
+        expect(second.store.getState().selection).toEqual({ base: 'L', overlays: ['Hs'] });
+        expect(second.win.location.hash).toBe('#m=8/49.73868/33.45886&l=L/Hs');
     });
 
     test('Старая ссылка с OpenStreetMap: l=O важнее подложки по умолчанию', () => {
@@ -136,14 +136,14 @@ describe('старт', () => {
         const storage = memoryStorage();
         const first = start('', storage);
         first.store.getState().fallBackBase('Of');
-        first.store.getState().selectBase('E');
+        first.store.getState().selectBase('L');
         first.unbind();
-        expect(start('', storage).store.getState().selection.base).toBe('E');
+        expect(start('', storage).store.getState().selection.base).toBe('L');
     });
 
     test('годный l= важнее сохранённого выбора и сам становится последним, негодный — нет', () => {
         const storage = memoryStorage();
-        start('', storage).store.getState().selectBase('E');
+        start('', storage).store.getState().selectBase('L');
         expect(start('l=Otm', storage).store.getState().selection.base).toBe('Otm');
         expect(start('l=F', storage).store.getState().selection.base).toBe('Otm');
     });

@@ -59,9 +59,9 @@ describe('Настройки старого клиента', () => {
     test('битые свои настройки — пробуются старые', () => {
         const storage = memoryStorage({
             [STORAGE_KEY]: '{oops',
-            [LEGACY_STORAGE_KEY]: JSON.stringify({ layers: [{ code: 'E', enabled: false }] }),
+            [LEGACY_STORAGE_KEY]: JSON.stringify({ layers: [{ code: 'O', enabled: false }] }),
         });
-        expect(loadSettings(storage, catalog).listed).toEqual({ E: false });
+        expect(loadSettings(storage, catalog).listed).toEqual({ O: false });
     });
 
     test('без хранилища и с хранилищем, которое бросает, — умолчания', () => {
@@ -86,8 +86,8 @@ describe('Выбор переживает перезагрузку', () => {
         const settings = {
             listed: { Co: false },
             custom: [OLD_CUSTOM],
-            selection: { base: 'E', overlays: ['Hs'] },
-            quickLayers: { E: 'I', Sa: 'Sr' },
+            selection: { base: 'L', overlays: ['Hs'] },
+            quickLayers: { L: 'S2', Sa: 'Sr' },
         };
         saveSettings(storage, settings);
         expect(JSON.parse(storage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ version: 1, groupDefaults: true });
@@ -119,16 +119,16 @@ describe('Круг помнит выбор типа', () => {
                 [STORAGE_KEY]: JSON.stringify({ version: 1, listed: {}, custom: [], selection: null, quickLayers }),
             });
         expect(loadSettings(stored(), catalog).quickLayers).toEqual({});
-        expect(loadSettings(stored(['I']), catalog).quickLayers).toEqual({});
-        expect(loadSettings(stored({ E: 'I', Tt: 5, G: null }), catalog).quickLayers).toEqual({ E: 'I' });
+        expect(loadSettings(stored(['S2']), catalog).quickLayers).toEqual({});
+        expect(loadSettings(stored({ L: 'S2', Tt: 5, G: null }), catalog).quickLayers).toEqual({ L: 'S2' });
     });
 
-    test('память круга топокарты из-под прежнего первого кода Tt переезжает под Of', () => {
+    test('память кругов из-под прежних первых кодов Tt и E переезжает под Of и L', () => {
         const stored = (quickLayers: unknown) =>
             memoryStorage({
                 [STORAGE_KEY]: JSON.stringify({ version: 1, listed: {}, custom: [], selection: null, quickLayers }),
             });
-        expect(loadSettings(stored({ Tt: 'Otm', E: 'I' }), catalog).quickLayers).toEqual({ Of: 'Otm', E: 'I' });
+        expect(loadSettings(stored({ Tt: 'Otm', E: 'S2' }), catalog).quickLayers).toEqual({ Of: 'Otm', L: 'S2' });
         // the new memory has priority over the old one
         expect(loadSettings(stored({ Tt: 'Otm', Of: 'Co' }), catalog).quickLayers).toEqual({ Of: 'Co' });
     });
