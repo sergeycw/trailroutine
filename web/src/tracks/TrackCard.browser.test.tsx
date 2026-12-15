@@ -5,12 +5,13 @@ import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
+import type { SegmentRoute } from '@/routing/line';
 import { click, editPanel, features, newTrack, P, pressEscape, trackCard } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
 import { openTracks, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import type { LatLng } from './model';
-import { saveNktk } from './nktk';
+import { parseNktk, saveNktk } from './nktk';
 import { TRACK_LINES } from './style';
 
 // The selected track and its card in App on a real map (spec tracks: «Selected track», «Loaded track is selected»,
@@ -189,7 +190,7 @@ describe('Track card', () => {
         await expect.element(editPanel()).toBeVisible();
         expect(trackCard().query()).toBeNull();
         await page.getByRole('button', { name: 'Finish editing' }).click();
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'New track');
+        await expect.element(trackCard()).toHaveAttribute('data-track', 'Oct 9, 1.00 km');
         await expect.element(cardStats()).toHaveTextContent('1.00 km');
     });
 });
@@ -203,5 +204,80 @@ describe('Saved in this browser', () => {
         await click(map, PAST);
         await openTracks();
         await expect.element(page.getByTestId('tracks-saved')).toHaveTextContent('Saved in this browser');
+    });
+});
+
+// Spec tracks, «Source of the card numbers», and spec route-editing, «Route numbers in the markup»
+describe('Source of the card numbers', () => {
+    // a line with a bend (the simplification of the link keeps it): 0.5 km up, then 0.5 km up
+    const BEND = [P(41.69, 44.775), P(41.6945, 44.776), P(41.699, 44.775)];
+    const STATS = { ascent: 600, descent: 431, time: 12104 };
+    const numbered: SegmentRoute = { waypoints: [0, 2], legs: [{ state: 'routed', activity: 'hiking', stats: STATS }] };
+    const routedLink = (route: SegmentRoute) =>
+        saveNktk({ name: 'Routed', segments: [BEND], points: [], routes: [route] });
+    // each request to the elevation service is counted
+    function countingElevations() {
+        let requests = 0;
+        const fetchFn: typeof fetch = async (input, init) => {
+            if (String(input) === config.elevationsServer) {
+                requests += 1;
+            }
+            return elevations(input, init);
+        };
+        return { fetchFn, requests: () => requests };
+    }
+
+    test('Numbers of a routed track', async () => {
+        const network = countingElevations();
+        await renderApp(tiles, `${VIEW}&nktk=${routedLink(numbered)}`, { fetch: network.fetchFn });
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 600 m · ↓ 431 m · ~3 h 20 min · Hiking');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(network.requests()).toBe(0);
+    });
+
+    // the link keeps the numbers of the router: the card of the receiver shows them
+    test('Numbers in a link', async () => {
+        const [parsed] = parseNktk(routedLink(numbered));
+        expect(parsed.routes?.[0]?.legs).toEqual(numbered.legs);
+        await renderApp(tiles, `${VIEW}&nktk=${routedLink(numbered)}`, { fetch: elevations });
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 600 m · ↓ 431 m · ~3 h 20 min · Hiking');
+    });
+
+    test('Numbers after a reload', async () => {
+        const db = memoryAutosave();
+        await renderApp(tiles, `${VIEW}&nktk=${routedLink(numbered)}`, { fetch: elevations, autosave: db });
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 600 m · ↓ 431 m · ~3 h 20 min · Hiking');
+        await expect.element(page.getByText('Saved in this browser')).toBeVisible();
+        await cleanup();
+        const { map } = await renderApp(tiles, VIEW, { fetch: elevations, autosave: db });
+        await click(map, BEND[1]);
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 600 m · ↓ 431 m · ~3 h 20 min · Hiking');
+    });
+
+    test('Track with a straight leg', async () => {
+        const mixed: SegmentRoute = { waypoints: [0, 1, 2], legs: [numbered.legs[0], { state: 'straight' }] };
+        await renderApp(tiles, `${VIEW}&nktk=${routedLink(mixed)}`, { fetch: elevations });
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 90 m · ↓ 0 m');
+        expect(cardStats().element().textContent).not.toContain('~');
+    });
+
+    test('Open profile', async () => {
+        const network = countingElevations();
+        await renderApp(tiles, `${VIEW}&nktk=${routedLink(numbered)}`, { fetch: network.fetchFn });
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 600 m · ↓ 431 m · ~3 h 20 min · Hiking');
+        await trackCard().getByRole('button', { name: 'Profile' }).click();
+        // the numbers of the profile, the time of the router; one request for the profile and the card
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 90 m · ↓ 0 m · ~3 h 20 min · Hiking');
+        expect(network.requests()).toBe(1);
+    });
+
+    test('Reverse drops the numbers', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${routedLink(numbered)}`, { fetch: elevations });
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 600 m · ↓ 431 m · ~3 h 20 min · Hiking');
+        await trackCard().getByRole('button', { name: 'More' }).click();
+        await page.getByRole('menuitem', { name: 'Reverse' }).click();
+        // the time uphill is not the time downhill: the numbers of the elevation API, now downhill
+        await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 0 m · ↓ 90 m');
+        expect(cardStats().element().textContent).not.toContain('~');
     });
 });

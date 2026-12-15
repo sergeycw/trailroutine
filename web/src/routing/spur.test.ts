@@ -52,7 +52,10 @@ describe('Опорная точка у поворота', () => {
         const { A, W, B, junction } = STRELNA;
         const before = line(
             [A, W, B],
-            [routed(parseRoute(geojson(STRELNA.toW), A, W)), routed(parseRoute(geojson(STRELNA.fromW), W, B))],
+            [
+                routed(parseRoute(geojson(STRELNA.toW), A, W).points),
+                routed(parseRoute(geojson(STRELNA.fromW), W, B).points),
+            ],
         );
         // without the trim, the line goes crossroads → W → crossroads
         expect(linePoints(before).filter((p) => distance(p, junction) < 0.5)).toHaveLength(2);
@@ -100,7 +103,7 @@ describe('Опорная точка у поворота', () => {
 
     test('Прямой соседний отрезок', () => {
         const { A, W, B } = STRELNA;
-        const straight = line([A, W, B], [routed(parseRoute(geojson(STRELNA.toW), A, W)), STRAIGHT]);
+        const straight = line([A, W, B], [routed(parseRoute(geojson(STRELNA.toW), A, W).points), STRAIGHT]);
 
         expect(trimSpur(straight, 1)).toBeNull();
         expect(trimSpur(straight, 0)).toBeNull();
@@ -126,7 +129,7 @@ describe('Опорная точка у поворота', () => {
         const { A, W, B } = STRELNA;
         const failed = line(
             [A, W, B],
-            [routed(parseRoute(geojson(STRELNA.toW), A, W)), { state: 'failed', activity: 'hiking' }],
+            [routed(parseRoute(geojson(STRELNA.toW), A, W).points), { state: 'failed', activity: 'hiking' }],
         );
 
         expect(trimSpur(failed, 1)).toBeNull();

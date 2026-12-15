@@ -6,7 +6,7 @@ import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
 import { click, features, P, pressEscape } from '@/test/map-events';
-import { renderApp } from '@/test/render-app';
+import { AUTO_ACTIONS, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { distance } from './geometry';
 import { parseNktkSequence } from './nktk';
@@ -35,8 +35,8 @@ const B = P(41.685, 44.765 + 2300 / distance(A, P(41.685, 45.765)));
 const tickLabels = (map: MaplibreMap) =>
     features<Point>(map, TRACK_TICKS).map((feature) => feature.properties?.label as string);
 
-async function trackMenu(name: string, item: string) {
-    await page.getByRole('button', { name: `Actions for ${name}` }).click();
+async function trackMenu(name: string | RegExp, item: string) {
+    await page.getByRole('button', { name: typeof name === 'string' ? `Actions for ${name}` : name }).click();
     await page.getByRole('menuitemcheckbox', { name: item }).click();
 }
 
@@ -53,17 +53,17 @@ describe('Отметки расстояния', () => {
         const { map } = await renderApp(tiles, VIEW, { router: fakeRouter({ auto: true }) });
         await drawTrack(map, [A, B]);
         expect(tickLabels(map)).toEqual([]);
-        await trackMenu('New track', 'Show distance marks');
+        await trackMenu(AUTO_ACTIONS, 'Show distance marks');
         // z14 MapLibre at latitude 41.7: 15 mm ≈ 170 m, so the step is 0.5 km
         await expect.poll(() => tickLabels(map)).toEqual(['0.5 km', '1 km', '1.5 km', '2 km', '0 km', '2.3 km']);
-        await trackMenu('New track', 'Show distance marks');
+        await trackMenu(AUTO_ACTIONS, 'Show distance marks');
         await expect.poll(() => tickLabels(map)).toEqual([]);
     });
 
     test('Зум меняет шаг', async () => {
         const { map } = await renderApp(tiles, VIEW, { router: fakeRouter({ auto: true }) });
         await drawTrack(map, [A, B]);
-        await trackMenu('New track', 'Show distance marks');
+        await trackMenu(AUTO_ACTIONS, 'Show distance marks');
         await expect.poll(() => tickLabels(map)).toHaveLength(6);
         // z11: 15 mm ≈ 1.6 km, so the step is 2 km, and the 2 km tick is nearer than 0.8 km to the end and goes away
         map.jumpTo({ zoom: 11 });
@@ -84,8 +84,8 @@ describe('Отметки расстояния', () => {
             },
         });
         await drawTrack(map, [A, B]);
-        await trackMenu('New track', 'Show distance marks');
-        await page.getByRole('button', { name: 'Actions for New track' }).click();
+        await trackMenu(AUTO_ACTIONS, 'Show distance marks');
+        await page.getByRole('button', { name: AUTO_ACTIONS }).click();
         await page.getByRole('menuitem', { name: 'Copy link for track', exact: true }).click();
         await expect.poll(() => stored).toHaveLength(1);
         expect(parseNktkSequence(stored[0])[0].measureTicksShown).toBe(true);

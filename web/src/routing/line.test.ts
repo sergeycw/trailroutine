@@ -4,7 +4,17 @@ import { EMPTY_SETTINGS } from '@/layers/settings';
 import { createAppStore } from '@/state/store';
 import { createTrackActions } from '@/tracks/actions';
 import { geoData } from '@/tracks/model';
-import { fromSegment, type RouteLine, reverseRoute, simplifyRouted, toSegment } from './line';
+import {
+    fromSegment,
+    isRouteShape,
+    type RouteLine,
+    reverseRoute,
+    routeActivity,
+    routeStats,
+    type SegmentRoute,
+    simplifyRouted,
+    toSegment,
+} from './line';
 
 const A = { lat: 41.69, lng: 44.78 };
 const R1 = { lat: 41.692, lng: 44.782 };
@@ -164,5 +174,81 @@ describe('разметка в сторе треков', () => {
         const [, copy, , merged] = store.getState().tracks;
         expect(fromSegment(copy.segments[0], copy.routes?.[0])).toEqual(LINE);
         expect(merged.routes).toEqual([toSegment(LINE).route, toSegment(LINE).route, null]);
+    });
+});
+
+// Scenarios of the spec route-editing, «Route numbers in the markup», and the sum for the editor row and the card
+describe('Route numbers in the markup', () => {
+    const STATS = { ascent: 356, descent: 431, time: 8504 };
+    const routed: RouteLine = {
+        waypoints: [A, B, C],
+        legs: [
+            { state: 'routed', activity: 'hiking', points: [R1, R2], stats: STATS },
+            { state: 'routed', activity: 'hiking', points: [], stats: { ascent: 244, descent: 0, time: 3600 } },
+        ],
+    };
+
+    test('the numbers go to the markup and back to the leg', () => {
+        const { points, route } = toSegment(routed);
+        expect(route?.legs[0]).toEqual({ state: 'routed', activity: 'hiking', stats: STATS });
+        expect(fromSegment(points, route)).toEqual(routed);
+        expect(isRouteShape(route)).toBe(true);
+    });
+
+    test('a markup with broken numbers is not a markup', () => {
+        const broken = { waypoints: [0, 1], legs: [{ state: 'routed', activity: 'hiking', stats: { ascent: 'x' } }] };
+        expect(isRouteShape(broken)).toBe(false);
+        const negative = { ascent: -1, descent: 0, time: 10 };
+        expect(
+            isRouteShape({ waypoints: [0, 1], legs: [{ state: 'routed', activity: 'hiking', stats: negative }] }),
+        ).toBe(false);
+    });
+
+    test('All legs are routed: the numbers of the track are the sums', () => {
+        const { points, route } = toSegment(routed);
+        expect(routeStats([points], [route])).toEqual({ ascent: 600, descent: 431, time: 12104 });
+        expect(routeActivity([route])).toBe('hiking');
+        // a segment of track points only does not count
+        expect(routeStats([points, []], [route, null])).toEqual({ ascent: 600, descent: 431, time: 12104 });
+    });
+
+    test('A straight leg: no numbers of the track', () => {
+        const { points, route } = toSegment({ waypoints: [A, B, C], legs: [routed.legs[0], { state: 'straight' }] });
+        expect(routeStats([points], [route])).toBeNull();
+        // a second line without markup, and a routed leg without numbers
+        expect(routeStats([points, [A, C]], [toSegment(routed).route, null])).toBeNull();
+        const bare: SegmentRoute = { waypoints: [0, 1], legs: [{ state: 'routed', activity: 'hiking' }] };
+        expect(routeStats([[A, B]], [bare])).toBeNull();
+        expect(routeStats([], undefined)).toBeNull();
+    });
+
+    test('A leg in calculation: no numbers of the track', () => {
+        const { points, route } = toSegment({
+            waypoints: [A, B, C],
+            legs: [routed.legs[0], { state: 'pending', activity: 'hiking', request: 1 }],
+        });
+        expect(routeStats([points], [route])).toBeNull();
+    });
+
+    test('legs of two activities have no one activity', () => {
+        const mixed: SegmentRoute = {
+            waypoints: [0, 1, 2],
+            legs: [
+                { state: 'routed', activity: 'hiking' },
+                { state: 'routed', activity: 'mtb' },
+            ],
+        };
+        expect(routeActivity([mixed])).toBeNull();
+        expect(routeActivity(undefined)).toBeNull();
+    });
+
+    test('Reverse drops the numbers', () => {
+        const { points, route } = toSegment(routed);
+        const reversed = reverseRoute(route, points.length);
+        expect(reversed?.legs).toEqual([
+            { state: 'routed', activity: 'hiking' },
+            { state: 'routed', activity: 'hiking' },
+        ]);
+        expect(routeStats([points.slice().reverse()], [reversed])).toBeNull();
     });
 });

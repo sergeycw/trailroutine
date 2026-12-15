@@ -20,6 +20,9 @@ message SegmentRoute {
     repeated uint32 legs = 2;
     // activity ids (routing/brouter.ts) without repeats
     repeated string activities = 3;
+    // the numbers of the router for each routed leg, in the order of the legs: ascent (m), descent (m), time (s). No
+    // field means no numbers (design live-route-stats)
+    repeated uint32 stats = 4;
 }
 
 message Waypoint {

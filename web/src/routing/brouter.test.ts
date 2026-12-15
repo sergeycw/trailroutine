@@ -59,7 +59,7 @@ describe('Форма полученного отрезка', () => {
         const from = { lat: 41.69 + 5 / DEG, lng: 44.78 };
         const to = { lat: 41.69 + 5 / DEG, lng: 44.79 };
         expect(distance(from, { lat: 41.69, lng: 44.78 })).toBeLessThan(20);
-        const nodes = parseRoute(geojson(ROAD), from, to);
+        const nodes = parseRoute(geojson(ROAD), from, to).points;
         // both road ends are nearer than 20 m to their waypoints: the line goes from the waypoint directly to the bend
         expect(nodes).toEqual([{ lat: 41.692, lng: 44.785 }]);
     });
@@ -67,7 +67,7 @@ describe('Форма полученного отрезка', () => {
     test('Опорная точка далеко от дороги', () => {
         const from = { lat: 41.69 + 200 / DEG, lng: 44.78 };
         const to = { lat: 41.69, lng: 44.79 };
-        const nodes = parseRoute(geojson(ROAD), from, to);
+        const nodes = parseRoute(geojson(ROAD), from, to).points;
         // from a far waypoint to the road a straight piece stays: the first road point is in its place
         expect(nodes[0]).toEqual({ lat: 41.69, lng: 44.78 });
         expect(nodes).toHaveLength(2);
@@ -81,7 +81,7 @@ describe('Форма полученного отрезка', () => {
             [44.7875, 41.69],
             [44.79, 41.69],
         ];
-        const nodes = parseRoute(geojson(straight), { lat: 41.7, lng: 44.78 }, { lat: 41.7, lng: 44.79 });
+        const nodes = parseRoute(geojson(straight), { lat: 41.7, lng: 44.78 }, { lat: 41.7, lng: 44.79 }).points;
         expect(nodes).toEqual([
             { lat: 41.69, lng: 44.78 },
             { lat: 41.69, lng: 44.79 },
@@ -90,7 +90,7 @@ describe('Форма полученного отрезка', () => {
 
     test('ответ сдвигается в копию мира опорной точки', () => {
         const from = { lat: 41.7, lng: 44.78 + 360 };
-        const nodes = parseRoute(geojson(ROAD), from, { lat: 41.7, lng: 44.79 + 360 });
+        const nodes = parseRoute(geojson(ROAD), from, { lat: 41.7, lng: 44.79 + 360 }).points;
         expect(nodes.map((point) => point.lng)).toEqual([44.78 + 360, 44.785 + 360, 44.79 + 360]);
     });
 });
@@ -111,5 +111,40 @@ describe('Ошибка прокладки', () => {
 
     test('не JSON', () => {
         expect(() => parseRoute('<html>', { lat: 0, lng: 0 }, { lat: 0, lng: 0 })).toThrow(RoutingError);
+    });
+});
+
+// Scenarios of the spec routing, «Route numbers of a leg»: BRouter writes the numbers as strings in the properties
+describe('Route numbers of a leg', () => {
+    const from = { lat: 41.69, lng: 44.78 };
+    const to = { lat: 41.69, lng: 44.79 };
+    const response = (properties: Record<string, string>) =>
+        JSON.stringify({
+            type: 'FeatureCollection',
+            features: [{ properties, geometry: { type: 'LineString', coordinates: ROAD } }],
+        });
+
+    test('Numbers in the response', () => {
+        const route = parseRoute(
+            response({ 'track-length': '9879', 'filtered ascend': '356', 'plain-ascend': '-75', 'total-time': '8504' }),
+            from,
+            to,
+        );
+        expect(route.stats).toEqual({ ascent: 356, descent: 431, time: 8504 });
+        expect(route.points).toHaveLength(1);
+    });
+
+    test('Response without numbers', () => {
+        const route = parseRoute(response({ 'filtered ascend': '356', 'plain-ascend': '-75' }), from, to);
+        expect(route.stats).toBeUndefined();
+        expect(route.points).toHaveLength(1);
+        expect(parseRoute(geojson(ROAD), from, to).stats).toBeUndefined();
+    });
+
+    test('a climb to a higher finish has no descent below zero, a time of 0 gives no numbers', () => {
+        const up = { 'filtered ascend': '100', 'plain-ascend': '120', 'total-time': '600' };
+        expect(parseRoute(response(up), from, to).stats).toEqual({ ascent: 100, descent: 0, time: 600 });
+        expect(parseRoute(response({ ...up, 'total-time': '0' }), from, to).stats).toBeUndefined();
+        expect(parseRoute(response({ ...up, 'filtered ascend': 'x' }), from, to).stats).toBeUndefined();
     });
 });

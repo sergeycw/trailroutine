@@ -30,6 +30,10 @@ interface RenderOptions {
     // Street View: by default, a fake one without panoramas, because the tests do not go to Google
     streetView?: ComponentProps<typeof App>['streetView'];
     notice?: ComponentProps<typeof App>['notice'];
+    // the named places for the name of a new track; by default none, and the name is the date NAME_DATE and the
+    // length. Without this the name would depend on the tiles that the map has loaded at the time of a click.
+    // 'map': the places of the map, as in the app
+    places?: ComponentProps<typeof App>['places'] | 'map';
     // the state of a first visit: no saved routing selection, so the default activity is on. By default the tests
     // start with routing «Off» (straight lines without a router), unless the test saved an activity itself
     firstVisit?: boolean;
@@ -37,6 +41,13 @@ interface RenderOptions {
     // (mock-up 4a, design polish-web-ui), but the tests of the list and the editor need it open
     tracksOpen?: boolean;
 }
+
+// The date in the name of a new track without places («Oct 9, 1.57 km»); AUTO_NAME matches such a name
+export const NAME_DATE = new Date(2026, 9, 9);
+export const AUTO_NAME = /^Oct 9, [\d.]+ km$/;
+// the menu button and the color button of the list row of such a track
+export const AUTO_ACTIONS = /^Actions for Oct 9, [\d.]+ km$/;
+export const AUTO_COLOR = /^Color of Oct 9, [\d.]+ km$/;
 
 // the key of routing/activity.ts: an empty string is «Off»
 const ROUTING_ACTIVITY_KEY = 'nakarte-web:routing-activity';
@@ -79,6 +90,8 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
             autosave={options.autosave === undefined ? memoryAutosave() : options.autosave}
             streetView={options.streetView ?? fakeStreetView([]).api}
             notice={options.notice}
+            places={options.places === 'map' ? undefined : (options.places ?? (() => []))}
+            now={() => NAME_DATE}
         />,
     );
     await expect.poll(() => mapRef.current?.getMap().loaded(), { timeout: 10_000 }).toBe(true);

@@ -51,8 +51,8 @@ describe('Выбор движка флагом конфигурации', () => 
         const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(ROUTE));
         const getEngine = vi.fn();
         const router = createRouter({ engine: 'server', routingServer: 'http://localhost:17777', fetch, getEngine });
-        const nodes = await router.route(FROM, TO, HIKING);
-        expect(nodes).toHaveLength(3);
+        const { points } = await router.route(FROM, TO, HIKING);
+        expect(points).toHaveLength(3);
         const url = new URL(String(fetch.mock.calls[0][0]));
         expect(url.origin + url.pathname).toBe('http://localhost:17777/brouter');
         expect(url.searchParams.get('profile')).toBe('hiking-mountain');
@@ -68,7 +68,7 @@ describe('Выбор движка флагом конфигурации', () => 
             fetch: noFetch,
             getEngine: () => engine,
         });
-        expect(await router.route(FROM, TO, HIKING)).toHaveLength(3);
+        expect((await router.route(FROM, TO, HIKING)).points).toHaveLength(3);
         expect(new URLSearchParams(engine.route.mock.calls[0][0]).get('lonlats')).toBe(
             '44.780000,41.690000|44.790000,41.700000',
         );

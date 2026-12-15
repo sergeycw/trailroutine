@@ -1,5 +1,7 @@
 import type { RoutingEngine } from '@/config';
 import type { AppStore, MenuTarget } from '@/state/store';
+import { NEW_TRACK_NAME, nearestPlace, type Place, routeName } from '@/tracks/auto-name';
+import { formatLength, tracksLength } from '@/tracks/geometry';
 import { prepareImport } from '@/tracks/import-result';
 import { type GeoData, geoData, type LatLng, type Track } from '@/tracks/model';
 import { saveActivity, savedActivity } from './activity';
@@ -25,6 +27,23 @@ export interface RouteEditingDeps {
     engine: RoutingEngine;
     notify: Notify;
     storage: Storage | null;
+    // the named places that the map has loaded (map/places.ts) and the date: the name of a new track comes from them
+    places?: () => readonly Place[];
+    now?: () => Date;
+}
+
+// The place of one end of a line: found one time for a point, when the user puts the end there and the map shows it.
+// Later the map can show another area, and its tiles would not have the place.
+interface EndPlace {
+    at: LatLng;
+    place: string | null;
+}
+
+// The name that the app gave to a track of «New track» (design live-route-stats)
+interface AutoName {
+    name: string;
+    start: EndPlace | null;
+    finish: EndPlace | null;
 }
 
 interface Session {
@@ -32,9 +51,26 @@ interface Session {
     editor: RouteEditor;
     // the point array of the segment that the editor last wrote to the track
     written: readonly LatLng[];
+    // null: the track has a name from a file, a link or the user, and the app does not change it
+    autoName: AutoName | null;
 }
 
-export function createRouteEditing({ store, router, engine, notify, storage }: RouteEditingDeps) {
+function endPlace(known: EndPlace | null, at: LatLng, places: () => readonly Place[]): EndPlace {
+    if (known && known.at.lat === at.lat && known.at.lng === at.lng) {
+        return known;
+    }
+    return { at, place: nearestPlace(places(), at) };
+}
+
+export function createRouteEditing({
+    store,
+    router,
+    engine,
+    notify,
+    storage,
+    places = () => [],
+    now = () => new Date(),
+}: RouteEditingDeps) {
     const state = () => store.getState();
     const sessions = new WeakMap<readonly LatLng[], Session>();
     let current: Session | null = null;
@@ -78,10 +114,37 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         const segments = track.segments.slice();
         segments[index] = points;
         const routes = segments.map((_, i) => (i === index ? route : (track.routes?.[i] ?? null)));
-        state().updateTrack(track.id, { segments, routes });
+        const name = nextName(session, track.name, segments);
+        state().updateTrack(track.id, name === null ? { segments, routes } : { segments, routes, name });
         if (session === current) {
             publish();
         }
+    }
+
+    // The name of a track of «New track» follows its line: the places at the two ends, or the date and the length
+    // (tracks/auto-name.ts). It stops when the track has another name: the user gave one. null: no new name.
+    function nextName(session: Session, trackName: string, segments: readonly (readonly LatLng[])[]): string | null {
+        const auto = session.autoName;
+        if (!auto) {
+            return null;
+        }
+        if (trackName !== auto.name) {
+            session.autoName = null;
+            return null;
+        }
+        const lines = segments.filter((line) => line.length >= 2);
+        if (lines.length === 0) {
+            return null;
+        }
+        const last = lines[lines.length - 1];
+        auto.start = endPlace(auto.start, lines[0][0], places);
+        auto.finish = endPlace(auto.finish, last[last.length - 1], places);
+        const name = routeName(auto.start.place, auto.finish.place, formatLength(tracksLength(segments)), now());
+        if (name === auto.name) {
+            return null;
+        }
+        auto.name = name;
+        return name;
     }
 
     function discard(session: Session) {
@@ -126,6 +189,7 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         const created: Session = {
             trackId,
             written: points,
+            autoName: null,
             editor: createRouteEditor(fromSegment(points, route), {
                 route: (from, to, activityId, signal) => {
                     const activity = getActivity(activityId);
@@ -190,7 +254,7 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         }
     }
 
-    function start(trackId: string, segment: number, startDrawing: End | null = null) {
+    function start(trackId: string, segment: number, startDrawing: End | null = null, named = true) {
         const track = state().tracks.find((item) => item.id === trackId);
         const points = track?.segments[segment];
         if (!track || !points) {
@@ -199,6 +263,9 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         // a line edit without a hover on «New track» before it (a touch, a click on a track line)
         prepare();
         const next = session(trackId, points, track.routes?.[segment] ?? null);
+        if (!named) {
+            next.autoName = { name: track.name, start: null, finish: null };
+        }
         if (current && current !== next) {
             stop();
         }
@@ -290,7 +357,8 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         return current?.editor.line() ?? null;
     }
 
-    function addSegment(trackId: string) {
+    // named: false is «New track»: the track has no name of its own, and the app names it by its line
+    function addSegment(trackId: string, named = true) {
         const track = state().tracks.find((item) => item.id === trackId);
         if (!track) {
             return;
@@ -303,7 +371,7 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
             segments,
             routes: segments.map((_, i) => track.routes?.[i] ?? null),
         });
-        start(trackId, segments.length - 1, 'end');
+        start(trackId, segments.length - 1, 'end', named);
     }
 
     return {
@@ -329,8 +397,8 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
         },
         // «New track»: a track and drawing at once (addTrackAndEdit of the old client); ruler: with distance ticks
         newTrack(name: string, fields: Partial<GeoData> = {}) {
-            const [track] = state().addTracks(prepareImport([geoData(name || 'New track', fields)], true).tracks);
-            addSegment(track.id);
+            const [track] = state().addTracks(prepareImport([geoData(name || NEW_TRACK_NAME, fields)], true).tracks);
+            addSegment(track.id, name !== '');
         },
         isEditing: (trackId?: string) => current !== null && (trackId === undefined || current.trackId === trackId),
         drawing: () => drawing,
@@ -451,13 +519,14 @@ export function createRouteEditing({ store, router, engine, notify, storage }: R
                 return null;
             }
             try {
-                return await router.route(
+                const route = await router.route(
                     from,
                     to,
                     withHikingOptions(activity, state().hikingOptions),
                     signal,
                     'preview',
                 );
+                return route.points;
             } catch {
                 return null;
             }

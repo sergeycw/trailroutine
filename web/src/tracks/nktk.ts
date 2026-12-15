@@ -196,6 +196,8 @@ interface RouteMessage {
     gaps: number[];
     legs: number[];
     activities: string[];
+    // ascent, descent, time of each routed leg, in the order of the legs; empty: no numbers
+    stats: number[];
 }
 interface WaypointMessage {
     lat: number;
@@ -221,6 +223,7 @@ function readRoute(tag: number, obj: RouteMessage, pbf: PbfReader) {
     if (tag === 1) pbf.readPackedVarint(obj.gaps);
     else if (tag === 2) pbf.readPackedVarint(obj.legs);
     else if (tag === 3 && pbf.type === 2) obj.activities.push(pbf.readString());
+    else if (tag === 4) pbf.readPackedVarint(obj.stats);
 }
 
 function readSegment(tag: number, obj: SegmentMessage, pbf: PbfReader) {
@@ -238,7 +241,7 @@ function readRouteField(pbf: PbfReader): RouteMessage | null {
     }
     let route: RouteMessage | null;
     try {
-        route = pbf.readFields(readRoute, { gaps: [], legs: [], activities: [] }, end);
+        route = pbf.readFields(readRoute, { gaps: [], legs: [], activities: [], stats: [] }, end);
     } catch {
         route = null;
     }
@@ -316,8 +319,43 @@ function decodeRoute(message: RouteMessage | null, points: readonly LatLng[]): S
     for (const gap of message.gaps) {
         waypoints.push(waypoints[waypoints.length - 1] + gap);
     }
-    const route = { waypoints, legs };
+    const route = { waypoints, legs: withStats(legs, message.stats) };
     return routeFits(points, route) ? route : null;
+}
+
+// The numbers of the router (routing/line.ts, LegStats) go next to the markup as three integers for each routed leg:
+// the ascent and the descent in meters, the time in seconds. They are written only when each routed leg has them, and
+// a list of another length is ignored: the legs then open without numbers.
+const STATS_PER_LEG = 3;
+
+function withStats(legs: LegMark[], stats: readonly number[]): LegMark[] {
+    const routed = legs.filter((leg) => leg.state === 'routed').length;
+    if (routed === 0 || stats.length !== routed * STATS_PER_LEG) {
+        return legs;
+    }
+    let next = 0;
+    return legs.map((leg) => {
+        if (leg.state !== 'routed') {
+            return leg;
+        }
+        const [ascent, descent, time] = stats.slice(next, next + STATS_PER_LEG);
+        next += STATS_PER_LEG;
+        return { ...leg, stats: { ascent, descent, time } };
+    });
+}
+
+function encodeStats(legs: readonly LegMark[]): number[] {
+    const stats: number[] = [];
+    for (const leg of legs) {
+        if (leg.state !== 'routed') {
+            continue;
+        }
+        if (!leg.stats) {
+            return [];
+        }
+        stats.push(Math.round(leg.stats.ascent), Math.round(leg.stats.descent), Math.round(leg.stats.time));
+    }
+    return stats;
 }
 
 function encodeRoute(route: SegmentRoute): RouteMessage {
@@ -333,7 +371,7 @@ function encodeRoute(route: SegmentRoute): RouteMessage {
         return 2 * index + (leg.state === 'routed' ? 1 : 2);
     });
     const gaps = route.waypoints.slice(1).map((index, i) => index - route.waypoints[i]);
-    return { gaps, legs, activities };
+    return { gaps, legs, activities, stats: encodeStats(route.legs) };
 }
 
 function parseProtobuf(bytes: Uint8Array): GeoData[] {
@@ -449,12 +487,14 @@ function writeWaypoints(points: readonly Waypoint[], pbf: PbfWriter) {
     }
 }
 
-function writeRoute({ gaps, legs, activities }: RouteMessage, pbf: PbfWriter) {
+function writeRoute({ gaps, legs, activities, stats }: RouteMessage, pbf: PbfWriter) {
     pbf.writePackedVarint(1, gaps);
     pbf.writePackedVarint(2, legs);
     for (const activity of activities) {
         pbf.writeStringField(3, activity);
     }
+    // an empty list writes no field: a link without numbers stays byte for byte as before
+    pbf.writePackedVarint(4, stats);
 }
 
 // Markup that can be written: a pending leg is written as not routed (no response comes to a link), invalid markup is

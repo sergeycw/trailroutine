@@ -3,12 +3,15 @@ import { Input } from '@/components/ui/input';
 import { useTrackActions } from '@/tracks/actions-context';
 import type { Track } from '@/tracks/model';
 
-type Latest = { draft: string | null; track: Track; actions: ReturnType<typeof useTrackActions> };
+// focused: the name when the field got the focus
+type Latest = { draft: string | null; focused: string; track: Track; actions: ReturnType<typeof useTrackActions> };
 
 function commit(latest: RefObject<Latest>) {
-    const { draft, track, actions } = latest.current;
+    const { draft, focused, track, actions } = latest.current;
     latest.current.draft = null;
-    if (draft !== null && draft !== track.name) {
+    // a text that the user did not change is not a rename: the app can change the name of a new track while the
+    // field has the focus (tracks/auto-name.ts), and the old text would come back as the name of the user
+    if (draft !== null && draft !== focused && draft !== track.name) {
         actions.rename(track, draft);
     }
 }
@@ -20,8 +23,8 @@ export function TrackNameInput({ track }: { track: Track }) {
     const actions = useTrackActions();
     const [draft, setDraft] = useState<string | null>(null);
     // the draft and the track are in a ref: blur (it runs synchronously, before the new render) and unmount read them
-    const latest = useRef<Latest>({ draft, track, actions });
-    latest.current = { draft, track, actions };
+    const latest = useRef<Latest>({ draft, focused: track.name, track, actions });
+    latest.current = { ...latest.current, draft, track, actions };
 
     // the panel disappeared while the field had focus: iOS Safari does not move the focus to the pressed button
     // Finish editing, and it does not send blur when the field is removed, so the draft is saved here
@@ -46,8 +49,9 @@ export function TrackNameInput({ track }: { track: Track }) {
             aria-label="Track name"
             title={track.name}
             value={draft ?? track.name}
-            className="min-w-0 flex-1 truncate border-transparent px-1 font-medium hover:border-input"
+            className="h-6 min-w-0 truncate border-transparent px-1 font-medium hover:border-input"
             onFocus={(event) => {
+                latest.current.focused = track.name;
                 setDraft(track.name);
                 // people usually replace the whole name («Track 1» → their own name)
                 event.currentTarget.select();

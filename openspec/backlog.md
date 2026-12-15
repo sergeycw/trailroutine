@@ -40,7 +40,7 @@
 
 ## Данные из ответа BRouter
 
-В `features[0].properties` есть `track-length`, `filtered ascend`, `total-time` и `messages` — таблица по участкам, где колонка `WayTags` содержит `highway=…`, `surface=…`. Параметры запроса: `nogos`, `polylines`, `polygons`, `alternativeidx`, `straight`, `roundTrip*`, `profile:<переменная>`. Через `profile:` переопределяется любая `assign`-переменная профиля, даже без пометки `%…%`.
+В `features[0].properties` есть `track-length`, `filtered ascend`, `plain-ascend`, `total-time` (набор, спуск и время отрезка уже показаны в строке редактора и в карточке трека — архив `live-route-stats`) и `messages` — таблица по участкам, где колонка `WayTags` содержит `highway=…`, `surface=…`. Параметры запроса: `nogos`, `polylines`, `polygons`, `alternativeidx`, `straight`, `roundTrip*`, `profile:<переменная>`. Через `profile:` переопределяется любая `assign`-переменная профиля, даже без пометки `%…%`.
 
 ## Интерфейс после макета 4a
 

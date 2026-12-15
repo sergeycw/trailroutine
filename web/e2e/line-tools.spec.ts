@@ -146,7 +146,7 @@ test('Ссылка после склейки', async ({ page, context, browser, 
     await page.getByRole('button', { name: 'Finish editing' }).click();
     // second segment of the same track
     await openTracks(page);
-    await page.getByRole('button', { name: 'Actions for New track' }).click();
+    await page.getByRole('button', { name: /^Actions for / }).click();
     await page.getByRole('menuitem', { name: 'Add segment' }).click();
     await clickMap(page, SECOND_START);
     await clickMap(page, SECOND_FINISH);
@@ -189,7 +189,7 @@ test('Точка трека', async ({ page }) => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('edit-panel')).toHaveCount(0);
     await openTracks(page);
-    await page.getByRole('button', { name: 'Actions for New track' }).click();
+    await page.getByRole('button', { name: /^Actions for / }).click();
     await page.getByRole('menuitem', { name: 'Add point' }).click();
     await expect(page.getByTestId('edit-panel')).toHaveCount(0);
     await clickMap(page, SPOT);

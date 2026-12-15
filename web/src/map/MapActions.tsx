@@ -1,8 +1,8 @@
 import { ChevronDownIcon, ChevronUpIcon, MountainIcon } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { useElevationProfile } from '@/elevation/context';
 import { meters } from '@/elevation/format';
-import { profileStats } from '@/elevation/profile';
+import { useProfileAscent } from '@/elevation/profile-ascent';
 import { ImageryDateButton } from '@/layers/ImageryDate';
 import { useAppStore } from '@/state/context';
 import type { AppState } from '@/state/store';
@@ -32,18 +32,7 @@ function ProfileButton() {
     // the profile of this track is open: when A is in edit and the profile of B is open, the button of A is collapsed
     // and opens the profile of A
     const open = useAppStore((state) => trackId !== null && state.profile?.trackId === trackId);
-    // the ascent comes only from the already calculated profile of the full track: a request of elevations for the
-    // label would spend the elevation API limit
-    const data = useAppStore((state) =>
-        state.profile?.trackId === trackId && state.profile.segment === null ? state.profileData : null,
-    );
-    const ascent = useMemo(() => {
-        if (!data?.values) {
-            return null;
-        }
-        const stats = profileStats(data.samples, data.values);
-        return stats.noData ? null : stats.ascent;
-    }, [data]);
+    const ascent = useProfileAscent(trackId);
     if (!track) {
         return null;
     }

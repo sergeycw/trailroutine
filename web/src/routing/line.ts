@@ -5,10 +5,19 @@ import type { LatLng } from '@/tracks/model';
 // array of nodes with a leg mark on each node, as in the old editor (leaflet.polyline-edit). The data is immutable: an
 // edit gives a new object, and a stale router response is cut off because its request is no longer in any leg.
 
+// The numbers of a routed leg from the router response (design live-route-stats): the ascent and the descent in
+// meters, the travel time in seconds. They belong to the geometry and the direction of the response: an operation that
+// splits or reverses a leg drops them, and the track then has no router numbers (routeStats).
+export interface LegStats {
+    ascent: number;
+    descent: number;
+    time: number;
+}
+
 export type Leg =
     | { state: 'straight' }
     // points: route points between the waypoints, without the waypoints themselves
-    | { state: 'routed'; activity: string; points: readonly LatLng[] }
+    | { state: 'routed'; activity: string; points: readonly LatLng[]; stats?: LegStats }
     | { state: 'pending'; activity: string; request: number }
     // an unrouted leg: a straight line with a mark, the activity stays for a retry (owner decision, spec routing)
     | { state: 'failed'; activity: string };
@@ -23,7 +32,10 @@ export interface RouteLine {
 // of the legs between them without points; the points themselves are in segments. Indexes, not coordinates
 // (applyRouteMarkup of the old client matched on a grid of ~2.4 m): the nktk link and autosave write the markup next to
 // the geometry, and the line simplification does not touch waypoints (simplifyRouted below, design add-web-autosave).
-export type LegMark = { state: 'straight' } | { state: 'routed' | 'pending' | 'failed'; activity: string };
+// stats: only at a routed leg, and only if the router gave the numbers
+export type LegMark =
+    | { state: 'straight' }
+    | { state: 'routed' | 'pending' | 'failed'; activity: string; stats?: LegStats };
 
 export interface SegmentRoute {
     waypoints: readonly number[];
@@ -49,8 +61,24 @@ export function isRouteShape(value: unknown): value is SegmentRoute {
                 typeof leg === 'object' &&
                 leg !== null &&
                 MARK_STATES.has(leg.state) &&
-                (leg.state === 'straight' || typeof leg.activity === 'string'),
+                (leg.state === 'straight' || (typeof leg.activity === 'string' && isStatsShape(leg.stats))),
         )
+    );
+}
+
+const isCount = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+function isStatsShape(value: unknown): boolean {
+    if (value === undefined) {
+        return true;
+    }
+    const stats = value as LegStats | null;
+    return (
+        typeof stats === 'object' &&
+        stats !== null &&
+        isCount(stats.ascent) &&
+        isCount(stats.descent) &&
+        isCount(stats.time)
     );
 }
 
@@ -97,6 +125,7 @@ export function fromSegment(points: readonly LatLng[], route?: SegmentRoute | nu
                     state: 'routed',
                     activity: mark.activity,
                     points: points.slice(waypoints[i] + 1, waypoints[i + 1]),
+                    ...(mark.stats ? { stats: mark.stats } : {}),
                 };
             }
             if (mark.state === 'straight') {
@@ -122,10 +151,65 @@ export function toSegment(line: RouteLine): { points: LatLng[]; route: SegmentRo
     if (!line.legs.some(hasActivity)) {
         return { points, route: null };
     }
-    const legs = line.legs.map(
-        (leg): LegMark => (hasActivity(leg) ? { state: leg.state, activity: leg.activity } : leg),
-    );
+    const legs = line.legs.map((leg): LegMark => {
+        if (!hasActivity(leg)) {
+            return leg;
+        }
+        const stats = leg.state === 'routed' ? leg.stats : undefined;
+        return { state: leg.state, activity: leg.activity, ...(stats ? { stats } : {}) };
+    });
     return { points, route: { waypoints, legs } };
+}
+
+// A routed leg without the numbers of the router: the numbers do not fit a part of the leg or its other direction
+export function withoutStats<T extends Leg | LegMark>(leg: T): T {
+    if (leg.state !== 'routed' || !leg.stats) {
+        return leg;
+    }
+    const { stats: _stats, ...plain } = leg;
+    return plain as T;
+}
+
+// The router numbers of the lines of a track; null unless each leg of each line is routed and has the numbers: a sum
+// over a part of the legs would look like the numbers of the whole track
+export function routeStats(
+    segments: readonly (readonly LatLng[])[],
+    routes: readonly (SegmentRoute | null)[] | undefined,
+): LegStats | null {
+    const total: LegStats = { ascent: 0, descent: 0, time: 0 };
+    let lines = 0;
+    for (const [i, points] of segments.entries()) {
+        if (points.length < 2) {
+            continue;
+        }
+        const route = routes?.[i];
+        if (!route) {
+            return null;
+        }
+        for (const leg of route.legs) {
+            if (leg.state !== 'routed' || !leg.stats) {
+                return null;
+            }
+            total.ascent += leg.stats.ascent;
+            total.descent += leg.stats.descent;
+            total.time += leg.stats.time;
+        }
+        lines += 1;
+    }
+    return lines > 0 ? total : null;
+}
+
+// The one activity of all routed legs of a track, or null: no routed leg, or legs of different activities
+export function routeActivity(routes: readonly (SegmentRoute | null)[] | undefined): string | null {
+    const activities = new Set<string>();
+    for (const route of routes ?? []) {
+        for (const leg of route?.legs ?? []) {
+            if (leg.state === 'routed') {
+                activities.add(leg.activity);
+            }
+        }
+    }
+    return activities.size === 1 ? [...activities][0] : null;
 }
 
 // Does the track segment wait for a router response on any leg: the elevation profile skips it, settledRoute clears it
@@ -164,7 +248,8 @@ export function reverseRoute(route: SegmentRoute | null | undefined, length: num
     }
     return {
         waypoints: settled.waypoints.map((index) => length - 1 - index).reverse(),
-        legs: settled.legs.slice().reverse(),
+        // the time and the ascent of the other direction are not the same numbers
+        legs: settled.legs.map(withoutStats).reverse(),
     };
 }
 

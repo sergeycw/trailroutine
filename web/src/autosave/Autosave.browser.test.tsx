@@ -21,7 +21,7 @@ import {
     waypoints,
 } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
-import { renderApp } from '@/test/render-app';
+import { AUTO_ACTIONS, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { type LatLng, TRACK_COLORS } from '@/tracks/model';
 import { ARC_UNIT, saveNktk } from '@/tracks/nktk';
@@ -107,8 +107,8 @@ function rows() {
     return page.getByRole('list', { name: 'Tracks' }).getByRole('listitem');
 }
 
-async function trackMenu(name: string, item: string) {
-    await page.getByRole('button', { name: `Actions for ${name}` }).click();
+async function trackMenu(name: string | RegExp, item: string) {
+    await page.getByRole('button', { name: typeof name === 'string' ? `Actions for ${name}` : name }).click();
     await page.getByRole('menuitem', { name: item }).click();
 }
 
@@ -188,7 +188,7 @@ describe('Разметка маршрута переживает перезаг�
         const db = database();
         const first = await start(db);
         await drawABC(first.map);
-        await trackMenu('New track', 'Reverse');
+        await trackMenu(AUTO_ACTIONS, 'Reverse');
         const { map } = await reload(db);
         await expectRoutedABC(map);
         expect(near(waypoints(map)[0], C) && near(waypoints(map)[2], A)).toBe(true);

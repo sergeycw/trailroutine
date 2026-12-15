@@ -1,6 +1,6 @@
 import type { MapRef } from '@vis.gl/react-maplibre';
 import type { RequestTransformFunction } from 'maplibre-gl';
-import { type Ref, useEffect, useRef, useState } from 'react';
+import { type Ref, useCallback, useEffect, useRef, useState } from 'react';
 import { type AutosaveStorage, startAutosave } from '@/autosave/autosave';
 import { indexedDbStorage } from '@/autosave/idb';
 import { legacySessionSource } from '@/autosave/legacy-session';
@@ -31,12 +31,14 @@ import { googleStreetView } from '@/streetview/google';
 import { panoramaHeight, StreetViewPanel } from '@/streetview/StreetViewPanel';
 import { createTrackActions, type NoticeAction, type TrackActionsDeps } from '@/tracks/actions';
 import { TrackActionsContext } from '@/tracks/actions-context';
+import type { Place } from '@/tracks/auto-name';
 import { isTrackParam } from '@/tracks/links';
 import { CopyFallbackDialog, PointNameDialog } from '@/tracks/TrackDialogs';
 import { BaseMap } from './map/BaseMap';
 import { loadPosition, refreshPosition } from './map/locate';
 import { MapActions } from './map/MapActions';
 import { MapButtons } from './map/MapButtons';
+import { loadedPlaces } from './map/places';
 import { TopBar } from './TopBar';
 
 export function localStorageOrNull(): Storage | null {
@@ -90,6 +92,11 @@ interface AppProps {
     // error toast after the start: main.tsx passes the failed import of moved data (move/move-in.ts). The toast
     // manager has no listener before Toaster mounts, so the toast waits for an effect of App
     notice?: string | null;
+    // the named places for the name of a new track: by default, the places in the vector tiles that the map has
+    // loaded (map/places.ts); the browser tests put in their own list
+    places?: () => readonly Place[];
+    // the date for the name of a new track without places
+    now?: () => Date;
 }
 
 // The height of the bottom panels is in CSS variables on <html>: the panorama goes above the elevation profile
@@ -154,7 +161,22 @@ export function App({
     autosave,
     streetView,
     notice,
+    places,
+    now,
 }: AppProps) {
+    // the map for the code outside of React (the places of a new track); the reference of the caller gets it too
+    const map = useRef<MapRef | null>(null);
+    const setMap = useCallback(
+        (instance: MapRef | null) => {
+            map.current = instance;
+            if (typeof mapRef === 'function') {
+                mapRef(instance);
+            } else if (mapRef) {
+                mapRef.current = instance;
+            }
+        },
+        [mapRef],
+    );
     // Strict Mode runs effects twice in dev: the ref keeps it one toast
     const noticeShown = useRef(false);
     useEffect(() => {
@@ -241,6 +263,8 @@ export function App({
             engine: config.routingEngine,
             notify,
             storage: localStorageOrNull(),
+            places: places ?? (() => loadedPlaces(map.current?.getMap(), navigator.language)),
+            now,
         }),
     );
     const [streetViewMode] = useState(() =>
@@ -320,7 +344,7 @@ export function App({
                                         onTileError={showTileError}
                                         onTileLoad={fallbackGate.tileLoaded}
                                         transformRequest={transformRequest}
-                                        ref={mapRef}
+                                        ref={setMap}
                                     >
                                         {/* before MapButtons: the controls on the right go in the mount order
                                             (control-portal.tsx) */}
