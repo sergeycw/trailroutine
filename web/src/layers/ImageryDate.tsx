@@ -7,23 +7,30 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useAppStore, useAppStoreApi } from '@/state/context';
 import {
     ageDays,
+    centerTiles,
     type ImageryDate as DateItem,
     defaultDate,
     FIRST_DATE,
     fetchDates,
     HLS_LATENCY_DAYS,
+    hasImagery,
     isDate,
     isoDay,
     type Point,
+    withDate,
 } from './dated';
 
 // The date button of dated imagery at the bottom center, next to the profile button (design add-dated-imagery,
 // «Кнопка даты снизу по центру»): it is visible while the basemap is a layer with dated. If the store has no date, the
-// button itself gets the default date from Earth Search over the map center. The date list loads on a click, and loads
-// again if the map moved away from the point of the previous request.
+// button itself gets the default date from the HLS granule list over the map center. The date list loads on a click, and
+// loads again if the map moved away from the point of the previous request. A date stays when the map moves, and the
+// satellites pass over different places on different days: the button says when the map center has no imagery for the
+// date, otherwise the user sees only a gray map (design satellite-imagery-gaps).
 
 // ≈ 10 km: farther away is another MGRS square, with its own dates and cloud cover
 const RELOAD_DEGREES = 0.1;
+// the check of the map center waits until the map stops for this time
+const CHECK_DELAY_MS = 400;
 
 type Dates = { center: Point } & ({ status: 'loading' } | { status: 'error' } | { status: 'done'; dates: DateItem[] });
 
@@ -34,6 +41,36 @@ function cloudText(cloudCover: number | null): string | null {
     return cloudCover === null ? null : `${Math.round(cloudCover)}%`;
 }
 
+// true when the center of the map has no imagery for the date. While the next answer is not known, the previous answer
+// for this date stays: the notice does not blink when the map moves
+function useNoImagery(fetch: typeof window.fetch, date: string | null): boolean {
+    const view = useAppStore((state) => state.view);
+    const layer = useAppStore((state) => state.layers.get(state.selection.base));
+    const [checked, setChecked] = useState<{ date: string; empty: boolean } | null>(null);
+    useEffect(() => {
+        if (!date || !layer?.dated) {
+            return;
+        }
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+            const urls = centerTiles(withDate(layer, date).source.tiles ?? [], view);
+            hasImagery(fetch, urls, controller.signal).then(
+                (found) => {
+                    if (!controller.signal.aborted) {
+                        setChecked({ date, empty: !found });
+                    }
+                },
+                () => {},
+            );
+        }, CHECK_DELAY_MS);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [fetch, date, layer, view]);
+    return checked?.date === date && checked.empty;
+}
+
 function DateButton({ fetch }: { fetch: typeof window.fetch }) {
     const store = useAppStoreApi();
     const date = useAppStore((state) => state.imageryDate);
@@ -42,6 +79,7 @@ function DateButton({ fetch }: { fetch: typeof window.fetch }) {
     const [open, setOpen] = useState(false);
     const abort = useRef<AbortController | null>(null);
     const otherId = useId();
+    const noImagery = useNoImagery(fetch, date);
 
     const load = useCallback(() => {
         const { lat, lng } = store.getState().view;
@@ -131,8 +169,10 @@ function DateButton({ fetch }: { fetch: typeof window.fetch }) {
                     <CalendarIcon aria-hidden="true" />
                 )}
                 <span className="sr-only">Imagery date</span>
-                {label}
-                {cloud && (
+                {/* on a phone, the notice takes the place of the date: the profile button is in the same row */}
+                <span className={cn(noImagery && 'max-sm:hidden')}>{label}</span>
+                {noImagery && <span className="font-normal text-muted-foreground">No imagery here</span>}
+                {cloud && !noImagery && (
                     <span className="flex items-center gap-1 font-normal text-muted-foreground">
                         <CloudIcon aria-hidden="true" />
                         {cloud}

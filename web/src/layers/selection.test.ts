@@ -40,6 +40,12 @@ describe('Слои в адресе', () => {
         },
     );
 
+    test.each(['l=E/Hs', 'l=I/Hs'])('Link with a removed satellite: %s', (param) => {
+        const parsed = layers(param);
+        expect(parsed).toEqual({ selection: { base: 'L', overlays: ['Hs'] }, custom: [] });
+        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual(['L', 'Hs']);
+    });
+
     test('Ссылка с Sentinel-2', () => {
         const parsed = layers('l=S2/Hs');
         expect(parsed).toEqual({ selection: { base: 'S2', overlays: ['Hs'] }, custom: [] });
@@ -94,8 +100,8 @@ describe('Слои в адресе', () => {
             CUSTOM_OVERLAY,
             customLayerDef(CUSTOM_OVERLAY, parseCustomLayerCode(CUSTOM_OVERLAY) as CustomLayerFields, ''),
         );
-        expect(formatLayersParam({ base: 'E', overlays: ['Sa', CUSTOM_OVERLAY, 'Hs', 'Nm'] }, all)).toEqual([
-            'E',
+        expect(formatLayersParam({ base: 'L', overlays: ['Sa', CUSTOM_OVERLAY, 'Hs', 'Nm'] }, all)).toEqual([
+            'L',
             // isTop: false — the place #custom-bottom, under the built-in overlays
             CUSTOM_OVERLAY,
             'Nm',
@@ -112,7 +118,7 @@ describe('Откат подложки при ошибке тайлов', () => {
             expect(byCode.get(code)?.isOverlay, code).toBe(false);
         }
         expect(BASEMAP_FALLBACKS.O).toBeUndefined();
-        expect(BASEMAP_FALLBACKS.E).toBeUndefined();
+        expect(BASEMAP_FALLBACKS.L).toBeUndefined();
     });
 });
 
@@ -125,6 +131,12 @@ describe('сохранённый выбор', () => {
             base: 'Of',
             overlays: ['Hs'],
         });
-        expect(validSelection({ base: 'E', overlays: [] }, byCode)).toEqual({ base: 'E', overlays: [] });
+        expect(validSelection({ base: 'S2', overlays: [] }, byCode)).toEqual({ base: 'S2', overlays: [] });
+    });
+
+    test('Saved removed satellite', () => {
+        for (const base of ['E', 'I']) {
+            expect(validSelection({ base, overlays: ['Hs'] }, byCode)).toEqual({ base: 'L', overlays: ['Hs'] });
+        }
     });
 });

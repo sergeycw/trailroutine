@@ -98,10 +98,17 @@ test('Список слоёв', async ({ page }) => {
     const switcher = await openSwitcher(page);
     await switcher.getByText('Configure layers').click();
     const dialog = page.getByRole('dialog');
-    // the 34 catalog layers without the five buttons of the column (design custom-bases-in-list)
-    await expect(dialog.getByRole('checkbox')).toHaveCount(29);
+    // the 32 catalog layers without the five buttons of the column (design custom-bases-in-list)
+    await expect(dialog.getByRole('checkbox')).toHaveCount(27);
     await expect(dialog.getByRole('checkbox').first()).toHaveAccessibleName('Tracestrack Topo');
-    for (const title of ['Yandex map', 'Yandex Satellite', 'Wikimapia', 'Soviet topo maps grid']) {
+    for (const title of [
+        'Yandex map',
+        'Yandex Satellite',
+        'Wikimapia',
+        'Soviet topo maps grid',
+        'ESRI Satellite',
+        'Bing Satellite',
+    ]) {
         await expect(dialog.getByText(title, { exact: true })).toHaveCount(0);
     }
     await expect(dialog.getByText('Relief shading')).toBeVisible();
@@ -151,13 +158,13 @@ test('Ссылка со своим слоем', async ({ page, network }) => {
 test('Перезагрузка без l=', async ({ page, network }) => {
     await page.goto('./');
     // the catalog basemaps are in the circles of the column (design custom-bases-in-list)
-    await page.getByRole('button', { name: 'ESRI Satellite', exact: true }).click();
+    await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
     const switcher = await openSwitcher(page);
     await switcher.getByText('Relief shading').click();
-    await expect.poll(() => hashOf(page)).toContain('l=E/Hs');
+    await expect.poll(() => hashOf(page)).toContain('l=L/Hs');
     await page.goto('about:blank');
     await page.goto('./');
-    await expect.poll(() => hashOf(page)).toBe('#m=13/42.37889/45.63000&l=E/Hs');
+    await expect.poll(() => hashOf(page)).toBe('#m=13/42.37889/45.63000&l=L/Hs');
     await expect.poll(() => network.tilesOf('Hs').length).toBeGreaterThan(0);
 });
 

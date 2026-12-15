@@ -21,6 +21,11 @@ export const TERRARIUM_MAX_ZOOM = 15;
 // src/map/maplibre.ts): here is only the address, so the catalog stays data without a library import (design
 // add-contour-lines)
 export const CONTOUR_PROTOCOL = 'trailroutine-contours';
+
+// Satellite basemaps that the catalog no longer has (owner 2026-12-15, design satellite-imagery-gaps): ESRI Satellite
+// (E) and Bing Satellite (I). An old link or a saved selection with such a code gets Google Satellite, so that a
+// satellite view stays a satellite view (parseLayersParam and validSelection in selection.ts)
+export const REPLACED_LAYERS: Readonly<Record<string, string>> = { E: 'L', I: 'L' };
 export const CONTOUR_MIN_ZOOM = 10;
 
 // Dated imagery (design add-dated-imagery): the token in the tile templates and in the attribution of a layer with
@@ -83,13 +88,12 @@ export const GROUPS = [
 // titlesByOrder of the old client; the places of custom layers are CUSTOM_BOTTOM and CUSTOM_TOP. The hillshade is above
 // the opaque map overlays and under the line overlays, so the shadows fall on any basemap and do not cover the trails.
 // Only Configure layers shows the basemap order: the full list does not have them, the circles and the menus follow
-// the groups of quick-layers.ts (design custom-bases-in-list). Tt, Of, O, E are first since the owner decision of
+// the groups of quick-layers.ts (design custom-bases-in-list). Tt, Of, O are first since the owner decision of
 // 2026-10-12 (design add-vector-outdoor-style)
 const ORDER = [
     'Tt',
     'Of',
     'O',
-    'E',
     'S2',
     'Hls',
     'Co',
@@ -97,7 +101,6 @@ const ORDER = [
     'Ocm',
     'Oso',
     'L',
-    'I',
     'G',
     'P',
     '#custom-bottom',
@@ -173,7 +176,7 @@ const HLS_ATTRIBUTION =
 // TileRow/TileCol of the template from WMTSCapabilities
 // (https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml)
 const HLS_LAYERS = ['HLS_L30_Nadir_BRDF_Adjusted_Reflectance', 'HLS_S30_Nadir_BRDF_Adjusted_Reflectance'];
-const HLS_MAX_ZOOM = 12;
+export const HLS_MAX_ZOOM = 12;
 // The full list of DEM sources (11 items) is behind the link: joerd/docs/attribution.md requires the attribution "in a
 // place that is reasonable for the medium", and the OSMF rules that it refers to allow a link to a page with the full
 // attribution.
@@ -319,18 +322,6 @@ function definitions(env: CatalogEnv): Def[] {
             ),
         },
         {
-            code: 'E',
-            title: 'ESRI Satellite',
-            group: 'Default layers',
-            isOverlay: false,
-            isDefault: true,
-            source: raster(
-                ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-                '<a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">' +
-                    'ESRI World Imagery for ArcGIS</a>',
-            ),
-        },
-        {
             code: 'S2',
             title: 'Sentinel-2 cloudless',
             group: 'Default layers',
@@ -401,19 +392,6 @@ function definitions(env: CatalogEnv): Def[] {
             source: raster(
                 googleTiles('t@130,r@206000000', env.language),
                 '<a href="https://www.google.com/maps/@43.1203575,42.1105049,9.58z/data=!5m1!1e4">Google</a>',
-            ),
-        },
-        {
-            code: 'I',
-            title: 'Bing Satellite',
-            group: 'Default layers',
-            isOverlay: false,
-            isDefault: true,
-            // the address is from bing.com/maps/style?styleid=aerial; without g= the tile answers 400, with any g it
-            // is the same tile, so the address is static, without a style request, as the old BingSatLayer did
-            source: raster(
-                ['https://t.ssl.ak.tiles.virtualearth.net/tiles/a{quadkey}.jpeg?g=15625&n=z&prx=1'],
-                '<a href="https://www.bing.com/maps?style=h">Microsoft</a>',
             ),
         },
         {

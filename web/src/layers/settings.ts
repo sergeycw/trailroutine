@@ -95,9 +95,10 @@ function parseOwn(
 }
 
 // The circle memory (quickLayers) is by the first code of the group. The first code of the topo map changed from Tt to
-// Of (design openfreemap-default-basemap): otherwise the layer remembered there would be lost, and the old key would
+// Of (design openfreemap-default-basemap), the first code of the satellite group from E to L (ESRI Satellite is
+// removed, design satellite-imagery-gaps): otherwise the layer remembered there would be lost, and the old key would
 // stay in the storage forever
-const RENAMED_QUICK_KEYS: Readonly<Record<string, string>> = { Tt: 'Of' };
+const RENAMED_QUICK_KEYS: Readonly<Record<string, string>> = { Tt: 'Of', E: 'L' };
 
 function renameQuickKeys(memory: Record<string, string>): Record<string, string> {
     const renamed = { ...memory };

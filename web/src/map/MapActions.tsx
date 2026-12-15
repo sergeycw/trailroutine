@@ -59,7 +59,7 @@ function ProfileButton() {
     );
 }
 
-// fetch is the network for imagery dates (Earth Search): browser tests give their own, as for TopBar
+// fetch is the network for imagery dates (the HLS granule list of NASA CMR): browser tests give their own, as for TopBar
 export function MapActions({ fetch }: { fetch: typeof window.fetch }) {
     const shown = useAppStore(
         (state) => profileTrackId(state) !== null || state.layers.get(state.selection.base)?.dated === true,

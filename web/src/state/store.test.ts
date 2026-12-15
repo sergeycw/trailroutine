@@ -40,7 +40,7 @@ describe('выбор слоёв', () => {
     test('оверлей включается и выключается, подложка оверлеем не включается', () => {
         const s = store();
         s.getState().toggleOverlay('Wh');
-        s.getState().toggleOverlay('E');
+        s.getState().toggleOverlay('L');
         expect(s.getState().selection.overlays).toEqual(['Wh']);
         s.getState().toggleOverlay('Wh');
         expect(s.getState().selection.overlays).toEqual([]);
@@ -122,18 +122,18 @@ describe('откат подложки', () => {
     });
 
     test('ошибка тайлов прежней подложки после её смены не откатывает', () => {
-        const s = store('E');
+        const s = store('L');
         expect(s.getState().fallBackBase('Tt')).toBe(false);
-        expect(s.getState().selection.base).toBe('E');
+        expect(s.getState().selection.base).toBe('L');
         expect(s.getState().basemapFallback).toBeNull();
     });
 
     test('Выбор после отката: явная подложка и l= сбрасывают откат', () => {
         const s = store('Tt');
         s.getState().fallBackBase('Tt');
-        s.getState().selectBase('E');
+        s.getState().selectBase('L');
         expect(s.getState().basemapFallback).toBeNull();
-        expect(savedSelection(s.getState())).toEqual({ base: 'E', overlays: [] });
+        expect(savedSelection(s.getState())).toEqual({ base: 'L', overlays: [] });
 
         const o = store('Tt');
         o.getState().fallBackBase('Tt');
@@ -196,21 +196,21 @@ describe('Круг помнит выбор типа', () => {
         const s = store('Tt');
         s.getState().fallBackBase('Tt');
         expect(s.getState().settings.quickLayers).toEqual({});
-        s.getState().selectBase('E');
+        s.getState().selectBase('L');
         // the regular map circle: the fallback OpenStreetMap is not remembered, so the circle gives Google Map
         expect(quickTarget(maps, s.getState().settings.quickLayers, undefined, maps.codes)).toBe('G');
     });
 
     test('выбор подложки, оверлея и слои ссылки запоминаются, повтор не пишет настройки заново', () => {
         const s = store('Tt');
-        s.getState().selectBase('I');
+        s.getState().selectBase('S2');
         s.getState().toggleOverlay('Sb');
-        expect(s.getState().settings.quickLayers).toEqual({ E: 'I', Sa: 'Sb' });
+        expect(s.getState().settings.quickLayers).toEqual({ L: 'S2', Sa: 'Sb' });
         const settings = s.getState().settings;
-        s.getState().selectBase('I');
+        s.getState().selectBase('S2');
         expect(s.getState().settings).toBe(settings);
         s.getState().applyLayersParam({ selection: { base: 'P', overlays: ['Sr', 'Hs'] }, custom: [] });
-        expect(s.getState().settings.quickLayers).toEqual({ E: 'I', Sa: 'Sr', G: 'P' });
+        expect(s.getState().settings.quickLayers).toEqual({ L: 'S2', Sa: 'Sr', G: 'P' });
     });
 });
 

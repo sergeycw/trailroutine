@@ -22,7 +22,7 @@ export interface QuickLayerGroup {
 export const QUICK_BASE_GROUPS: readonly QuickLayerGroup[] = [
     { name: 'Topo layers', codes: ['Of', 'Tt', 'Otm', 'Oso', 'Ocm', 'Co'] },
     { name: 'Map layers', codes: ['G', 'O', 'P'] },
-    { name: 'Satellite layers', codes: ['E', 'L', 'I', 'S2'] },
+    { name: 'Satellite layers', codes: ['L', 'S2'] },
 ];
 
 // Overlays with a button in the column: the map has one layer of the group (a choice in the menu turns off the

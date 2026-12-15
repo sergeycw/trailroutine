@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { buildCatalog, type LayerDef } from './catalog';
 import {
+    centerTiles,
     datesUrl,
     defaultDate,
     fetchDates,
@@ -10,58 +11,59 @@ import {
     parseDates,
     withDate,
 } from './dated';
-import earthSearch from './fixtures/earth-search.json';
+import granules from './fixtures/hls-granules.json';
 
 const TODAY = new Date('2026-10-12T09:00:00Z');
 const KAZBEGI = { lat: 42.7, lng: 44.6 };
 
-function scene(datetime: string, platform: string, cloud: number) {
-    return { properties: { datetime, platform, 'eo:cloud_cover': cloud } };
+function granule(title: string, time: string, cloud: string) {
+    return { title, time_start: time, cloud_cover: cloud };
 }
 
 describe('Снимки по датам: даты съёмки', () => {
-    test('ответ Earth Search у Казбеги: дни от свежего к старому, сцены дня схлопнуты, облачность — наименьшая', () => {
-        const dates = parseDates(earthSearch);
-        expect(dates.slice(0, 5)).toEqual([
-            { date: '2026-10-10', cloudCover: 8.272856, satellites: ['Sentinel-2'] },
-            { date: '2026-10-08', cloudCover: 7.65, satellites: ['Landsat'] },
-            { date: '2026-10-07', cloudCover: 96.336126, satellites: ['Sentinel-2'] },
-            { date: '2026-10-05', cloudCover: 1.593734, satellites: ['Sentinel-2'] },
-            { date: '2026-10-04', cloudCover: 31.541041, satellites: ['Sentinel-2'] },
+    // the real answer of NASA CMR of 2026-12-15 over Kazbegi. Earth Search also had 2026-12-09 (cloud cover 4 %) there,
+    // and GIBS had no imagery for that day
+    test('ответ каталога HLS у Казбеги: дни от свежего к старому, снимки дня схлопнуты, облачность — наименьшая', () => {
+        const dates = parseDates(granules);
+        expect(dates.slice(0, 4)).toEqual([
+            { date: '2026-12-11', cloudCover: 60, satellites: ['Landsat', 'Sentinel-2'] },
+            { date: '2026-12-06', cloudCover: 95, satellites: ['Sentinel-2'] },
+            { date: '2026-12-04', cloudCover: 72, satellites: ['Sentinel-2'] },
+            { date: '2026-12-03', cloudCover: 57, satellites: ['Landsat', 'Sentinel-2'] },
         ]);
-        expect(dates.find((item) => item.date === '2026-09-30')).toEqual({
-            date: '2026-09-30',
-            cloudCover: 88.025373,
-            satellites: ['Landsat', 'Sentinel-2'],
-        });
+        expect(dates.find((item) => item.date === '2026-11-17')?.satellites).toEqual(['Landsat']);
+        expect(dates.find((item) => item.date === '2026-11-06')?.cloudCover).toBe(20);
         expect(new Set(dates.map((item) => item.date)).size).toBe(dates.length);
     });
 
-    test('Landsat не 8 и не 9 и сцены без даты отбрасываются', () => {
+    test('чужие продукты и снимки без даты отбрасываются, облачность может отсутствовать', () => {
         const dates = parseDates({
-            features: [
-                scene('2026-10-01T07:00:00Z', 'landsat-7', 1),
-                scene('2026-10-02T07:00:00Z', 'landsat-9', 5),
-                { properties: { platform: 'sentinel-2a' } },
-            ],
+            feed: {
+                entry: [
+                    granule('HLS.S30.T38TMN.2026274T075321.v2.0', '2026-10-01T07:53:21Z', ''),
+                    granule('HLS.L30.T38TMN.2026275T074325.v2.0', '2026-10-02T07:43:25Z', '5'),
+                    granule('MOD09GA.A2026276.h21v04.061', '2026-10-03T00:00:00Z', '1'),
+                    { title: 'HLS.S30.T38TMN.2026277T075321.v2.0' },
+                ],
+            },
         });
-        expect(dates).toEqual([{ date: '2026-10-02', cloudCover: 5, satellites: ['Landsat'] }]);
+        expect(dates).toEqual([
+            { date: '2026-10-02', cloudCover: 5, satellites: ['Landsat'] },
+            { date: '2026-10-01', cloudCover: null, satellites: ['Sentinel-2'] },
+        ]);
     });
 
-    test('ответ без features — ошибка', () => {
-        expect(() => parseDates({ code: 'BadRequest' })).toThrow();
+    test('ответ без списка снимков — ошибка', () => {
+        expect(() => parseDates({ errors: ['BadRequest'] })).toThrow();
     });
 
-    test('запрос: обе коллекции, точка центра, 90 дней, по убыванию даты', () => {
+    test('запрос: оба продукта HLS, точка центра, 90 дней, по убыванию даты', () => {
         const url = new URL(datesUrl(KAZBEGI, TODAY));
-        expect(url.origin + url.pathname).toBe('https://earth-search.aws.element84.com/v1/search');
-        expect(url.searchParams.get('collections')).toBe('sentinel-2-l2a,landsat-c2-l2');
-        expect(JSON.parse(url.searchParams.get('intersects') ?? '')).toEqual({
-            type: 'Point',
-            coordinates: [44.6, 42.7],
-        });
-        expect(url.searchParams.get('datetime')).toBe('2026-07-14T00:00:00Z/..');
-        expect(url.searchParams.get('sortby')).toBe('-properties.datetime');
+        expect(url.origin + url.pathname).toBe('https://cmr.earthdata.nasa.gov/search/granules.json');
+        expect(url.searchParams.getAll('short_name')).toEqual(['HLSS30', 'HLSL30']);
+        expect(url.searchParams.get('point')).toBe('44.6,42.7');
+        expect(url.searchParams.get('temporal')).toBe('2026-07-14T00:00:00Z,');
+        expect(url.searchParams.get('sort_key')).toBe('-start_date');
     });
 
     test('ошибка сервиса — исключение', async () => {
@@ -82,8 +84,8 @@ describe('Дата снимка по умолчанию', () => {
         expect(defaultDate(dates, TODAY)).toBe('2026-10-05');
     });
 
-    test('у Казбеги 2026-10-12 — ясный Landsat 2026-10-08', () => {
-        expect(defaultDate(parseDates(earthSearch), TODAY)).toBe('2026-10-08');
+    test('Съёмка без снимка HLS', () => {
+        expect(defaultDate(parseDates(granules), new Date('2026-12-15T09:00:00Z'))).toBe('2026-11-14');
     });
 
     test('ясной нет — наименее облачная из готовых, все свежие — самая свежая, пусто — null', () => {
@@ -115,5 +117,12 @@ describe('Снимки по датам: дата в адресе и слой', (
         ]);
         expect(dated.source.attribution).toContain('Copernicus Sentinel data 2026,');
         expect(hls.source.tiles?.[0]).toContain('{date}');
+    });
+
+    test('тайлы центра карты: зум тайлов на 1 больше зума карты, но не больше 12', () => {
+        const at = (zoom: number) => centerTiles(['l/{z}/{y}/{x}', 's/{z}/{y}/{x}'], { ...KAZBEGI, zoom });
+        expect(at(11)).toEqual(['l/12/1509/2555', 's/12/1509/2555']);
+        expect(at(16)).toEqual(at(11));
+        expect(at(7)).toEqual(['l/8/94/159', 's/8/94/159']);
     });
 });

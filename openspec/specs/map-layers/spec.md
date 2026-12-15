@@ -7,12 +7,12 @@
 
 ### Requirement: Каталог слоёв
 
-Приложение SHALL предлагать слои старого клиента с теми же кодами, названиями и группами, кроме Яндекса (`Y`, `S`), Wikimapia (`W`), сетки советских топокарт (`Ng`) и Slazav (`Q`, `Z`), и SHALL добавлять оверлеи «Relief shading» (`Hs`) и «Contour lines» (`Ct`), подложку «Tracestrack Topo» (`Tt`, первой в группе `Default layers`), подложки «Sentinel-2 cloudless» (`S2`) и «Satellite by date» (`Hls`) сразу после «ESRI Satellite». Каждый показанный слой SHALL иметь свою атрибуцию в подписи карты.
+Приложение SHALL предлагать слои старого клиента с теми же кодами, названиями и группами, кроме удалённых (`Y`, `S`, `W`, `Ng`, `Q`, `Z`, `E`, `I`), и SHALL добавлять оверлеи «Relief shading» (`Hs`) и «Contour lines» (`Ct`), подложку «Tracestrack Topo» (`Tt`, первой в группе `Default layers`), подложки «Sentinel-2 cloudless» (`S2`) и «Satellite by date» (`Hls`) сразу после «OpenStreetMap». Каждый показанный слой SHALL иметь свою атрибуцию в подписи карты.
 
 #### Scenario: Список слоёв
 
 - **WHEN** пользователь открывает настройку списка слоёв
-- **THEN** в ней 29 слоёв по группам старого клиента — 34 слоя каталога без пяти кнопок столбца, первые — «Tracestrack Topo», «OpenStreetMap», «Sentinel-2 cloudless»; слоёв Яндекса, Slazav, Wikimapia и сетки советских топокарт нет
+- **THEN** в ней 27 слоёв по группам старого клиента — 32 слоя каталога без пяти кнопок столбца, первые — «Tracestrack Topo», «OpenStreetMap», «Sentinel-2 cloudless»; слоёв Яндекса, Slazav, Wikimapia, ESRI Satellite, Bing Satellite и сетки советских топокарт нет
 
 #### Scenario: Атрибуция слоя
 
@@ -30,8 +30,8 @@
 
 #### Scenario: Сменить подложку
 
-- **WHEN** пользователь выбирает подложку «ESRI Satellite» вместо «OpenStreetMap»
-- **THEN** карта показывает тайлы ESRI Satellite, тайлы OpenStreetMap больше не запрашиваются
+- **WHEN** пользователь выбирает подложку «Google Satellite» вместо «OpenStreetMap»
+- **THEN** карта показывает тайлы Google Satellite, тайлы OpenStreetMap больше не запрашиваются
 
 #### Scenario: Порядок оверлеев
 
@@ -92,8 +92,8 @@
 
 #### Scenario: Перезагрузка без l=
 
-- **WHEN** пользователь включил подложку «ESRI Satellite» и оверлей «Relief shading», затем открыл `/` без параметров
-- **THEN** включены ESRI Satellite и Relief shading
+- **WHEN** пользователь включил подложку «Google Satellite» и оверлей «Relief shading», затем открыл `/` без параметров
+- **THEN** включены Google Satellite и Relief shading
 
 ### Requirement: Настройки старого клиента
 
@@ -116,7 +116,7 @@
 #### Scenario: Кнопок столбца в настройке нет
 
 - **WHEN** пользователь открывает Configure layers без настроек
-- **THEN** в нём нет OpenFreeMap Outdoor, Google Map, ESRI Satellite, «Strava heatmap (all)» и «Satellite by date»; Tracestrack Topo, OpenTopoMap и «Strava heatmap (run)» отмечены
+- **THEN** в нём нет OpenFreeMap Outdoor, Google Map, Google Satellite, «Strava heatmap (all)» и «Satellite by date»; Tracestrack Topo, OpenTopoMap и «Strava heatmap (run)» отмечены
 
 #### Scenario: Слои меню отмечены по умолчанию
 
@@ -224,7 +224,7 @@
 
 #### Scenario: Выбор после отката
 
-- **WHEN** после отката пользователь сам выбирает подложку «ESRI Satellite» (или «OpenStreetMap», или открывает ссылку с `l=O`) и открывает `/` без параметров
+- **WHEN** после отката пользователь сам выбирает подложку «Google Satellite» (или «OpenStreetMap», или открывает ссылку с `l=O`) и открывает `/` без параметров
 - **THEN** включена выбранная подложка
 
 #### Scenario: Тайла нет
@@ -252,17 +252,17 @@
 
 ### Requirement: Превью подложек справа
 
-Справа сверху над кнопками карты приложение SHALL показывать три круга по типу подложек — топокарта, обычная карта, спутник — с картинками OpenFreeMap Outdoor, Google Map и ESRI Satellite, даже если подложка скрыта в Configure layers. Круг SHALL быть отмечен, когда выбрана подложка его группы; при подложке вне групп не отмечен ни один. Превью SHALL NOT запрашивать тайлы: картинки — из сборки. Название подложки, которую выберет нажатие, — подсказкой и в `aria-label`.
+Справа сверху над кнопками карты приложение SHALL показывать три круга по типу подложек — топокарта, обычная карта, спутник — с картинками OpenFreeMap Outdoor, Google Map и Google Satellite, даже если подложка скрыта в Configure layers. Круг SHALL быть отмечен, когда выбрана подложка его группы; при подложке вне групп не отмечен ни один. Превью SHALL NOT запрашивать тайлы: картинки — из сборки. Название подложки, которую выберет нажатие, — подсказкой и в `aria-label`.
 
 #### Scenario: Подложка по превью
 
-- **WHEN** пользователь нажимает превью «ESRI Satellite»
-- **THEN** подложка — ESRI Satellite, превью отмечено, в адресе `l=E`
+- **WHEN** пользователь нажимает превью «Google Satellite»
+- **THEN** подложка — Google Satellite, превью отмечено, в адресе `l=L`
 
 #### Scenario: Превью без настроек
 
 - **WHEN** приложение открыто без настроек слоёв
-- **THEN** в превью — OpenFreeMap Outdoor, Google Map и ESRI Satellite, отмечено OpenFreeMap Outdoor
+- **THEN** в превью — OpenFreeMap Outdoor, Google Map и Google Satellite, отмечено OpenFreeMap Outdoor
 
 #### Scenario: Подложка группы отмечает круг
 
@@ -282,7 +282,7 @@
 #### Scenario: Превью без запросов тайлов
 
 - **WHEN** приложение открыто по адресу с `l=O`
-- **THEN** три превью видны, тайлы OpenFreeMap Outdoor, Google Map и ESRI Satellite не запрашиваются
+- **THEN** три превью видны, тайлы OpenFreeMap Outdoor, Google Map и Google Satellite не запрашиваются
 
 ### Requirement: Переключатели оверлеев справа
 
@@ -319,7 +319,7 @@
 #### Scenario: Полный список
 
 - **WHEN** пользователь без своих слоёв нажимает `All layers` без включённых оверлеев
-- **THEN** открывается список без подложек (ESRI Satellite в нём нет), оверлеи видны сразу под заголовком `Overlays`, среди них Relief shading, внизу — `Configure layers` и `Add custom layer`
+- **THEN** открывается список без подложек (Google Satellite в нём нет), оверлеи видны сразу под заголовком `Overlays`, среди них Relief shading, внизу — `Configure layers` и `Add custom layer`
 
 #### Scenario: Хитмэпов в списке нет
 
@@ -328,7 +328,7 @@
 
 #### Scenario: Своя подложка в списке
 
-- **WHEN** пользователь добавил свою подложку «My winter map» и выбрал ESRI Satellite кругом спутника
+- **WHEN** пользователь добавил свою подложку «My winter map» и выбрал Google Satellite кругом спутника
 - **THEN** в `All layers` есть радиокнопка «My winter map» без отметки; нажатие на неё выбирает свою подложку
 
 ### Requirement: Подложка Sentinel-2 cloudless
@@ -390,7 +390,7 @@
 
 ### Requirement: Дата снимка по умолчанию
 
-Без даты в адресе приложение SHALL взять дату из дат съёмки над центром карты за 90 дней: самую свежую не моложе 3 дней с облачностью не больше 20 %, а если такой нет — наименее облачную из не моложе 3 дней. Если даты съёмки получить не удалось, кнопка даты SHALL сообщать об этом и давать повторить запрос.
+Без даты в адресе приложение SHALL взять дату из дат за 90 дней, за которые в каталоге HLS NASA есть снимок над центром карты: самую свежую не моложе 3 дней с облачностью не больше 20 %, а если такой нет — наименее облачную из не моложе 3 дней. Если даты съёмки получить не удалось, кнопка даты SHALL сообщать об этом и давать повторить запрос.
 
 #### Scenario: Дата по умолчанию
 
@@ -402,9 +402,14 @@
 - **WHEN** выбрана подложка без `d=`, а сервис дат съёмки отвечает ошибкой
 - **THEN** тайлы слоя не запрашиваются, кнопка даты сообщает «Dates unavailable», повтор запрашивает даты снова
 
+#### Scenario: Съёмка без снимка HLS
+
+- **WHEN** приложение открыто 2026-12-15 у Казбеги по адресу с `l=Hls` без `d=`, спутник снимал 2026-12-09 при облачности 4 %, но снимка HLS за этот день нет, а самый свежий ясный снимок HLS — за 2026-11-14
+- **THEN** приложение выбирает 2026-11-14
+
 ### Requirement: Выбор даты снимка
 
-Пока выбрана подложка «Satellite by date», на карте SHALL быть кнопка даты со списком дат съёмки над центром карты за 90 дней — от свежей к старой, с облачностью и спутником, даты моложе 3 дней помечены как, возможно, ещё не готовые — и полем для любой другой даты.
+Пока выбрана подложка «Satellite by date», на карте SHALL быть кнопка даты со списком дат за 90 дней, за которые в каталоге HLS NASA есть снимок над центром карты, — от свежей к старой, с облачностью и спутником, даты моложе 3 дней помечены как, возможно, ещё не готовые — и полем для любой другой даты.
 
 #### Scenario: Выбор даты из списка
 
@@ -428,12 +433,12 @@
 #### Scenario: Ссылка со снимками по датам
 
 - **WHEN** приложение открыто по адресу с `l=Hls&d=2026-10-05`
-- **THEN** кнопка «Satellite by date» отмечена, среди превью подложек её нет; нажатие на кнопку выбирает Tracestrack Topo
+- **THEN** кнопка «Satellite by date» отмечена, среди превью подложек её нет; нажатие на кнопку выбирает OpenFreeMap Outdoor
 
 #### Scenario: Снимки по датам под кнопками с меню
 
 - **WHEN** приложение открыто без настроек слоёв
-- **THEN** в столбце сверху вниз — Tracestrack Topo, Google Map, ESRI Satellite, кнопка хитмэпа, «Satellite by date»
+- **THEN** в столбце сверху вниз — OpenFreeMap Outdoor, Google Map, Google Satellite, кнопка хитмэпа, «Satellite by date»
 
 ### Requirement: Язык подписей Tracestrack
 
@@ -518,12 +523,12 @@ When «Relief shading» is on and no other overlay is between it and the basemap
 #### Scenario: Меню без настроек
 
 - **WHEN** приложение открыто без настроек слоёв, и пользователь по очереди открывает меню трёх кругов и кнопки хитмэпа
-- **THEN** в меню топокарты — Tracestrack Topo, OpenFreeMap Outdoor, OpenTopoMap, OSM Outdoors, OpenCycleMap, CyclOSM, отмечена Tracestrack Topo; в меню обычной карты — Google Map, OpenStreetMap, Google Terrain; в меню спутника — ESRI Satellite, Google Satellite, Bing Satellite, Sentinel-2 cloudless; в меню хитмэпа — Strava heatmap (all), (run), (ride), (winter), ни один не отмечен
+- **THEN** в меню топокарты — OpenFreeMap Outdoor, Tracestrack Topo, OpenTopoMap, OSM Outdoors, OpenCycleMap, CyclOSM, отмечена OpenFreeMap Outdoor; в меню обычной карты — Google Map, OpenStreetMap, Google Terrain; в меню спутника — Google Satellite, Sentinel-2 cloudless; в меню хитмэпа — Strava heatmap (all), (run), (ride), (winter), ни один не отмечен
 
 #### Scenario: Подложка из меню
 
-- **WHEN** пользователь в меню спутника выбирает «Bing Satellite»
-- **THEN** подложка — Bing Satellite, в адресе `l=I`, меню закрыто, отмечен круг спутника
+- **WHEN** пользователь в меню спутника выбирает «Sentinel-2 cloudless»
+- **THEN** подложка — Sentinel-2 cloudless, в адресе `l=S2`, меню закрыто, отмечен круг спутника
 
 #### Scenario: Хитмэп из меню
 
@@ -537,7 +542,7 @@ When «Relief shading» is on and no other overlay is between it and the basemap
 
 #### Scenario: Слой из меню после перезагрузки
 
-- **WHEN** пользователь выбирает «OpenTopoMap» в меню топокарты, снимает её в Configure layers, перезагружает вкладку и выбирает «ESRI Satellite»
+- **WHEN** пользователь выбирает «OpenTopoMap» в меню топокарты, снимает её в Configure layers, перезагружает вкладку и выбирает «Google Satellite»
 - **THEN** OpenTopoMap после перезагрузки на карте, а после выбора спутника её нет в меню топокарты
 
 ### Requirement: Круг помнит выбор типа
@@ -546,8 +551,8 @@ When «Relief shading» is on and no other overlay is between it and the basemap
 
 #### Scenario: Круг возвращает выбор
 
-- **WHEN** пользователь в меню спутника выбирает «Bing Satellite», нажимает круг топокарты, затем круг спутника
-- **THEN** подложка — Bing Satellite
+- **WHEN** пользователь в меню спутника выбирает «Sentinel-2 cloudless», нажимает круг топокарты, затем круг спутника
+- **THEN** подложка — Sentinel-2 cloudless
 
 #### Scenario: Кнопка хитмэпа помнит выбор
 
@@ -556,8 +561,8 @@ When «Relief shading» is on and no other overlay is between it and the basemap
 
 #### Scenario: Память после перезагрузки
 
-- **WHEN** пользователь в меню спутника выбирает «Bing Satellite», нажимает круг топокарты, перезагружает вкладку и нажимает круг спутника
-- **THEN** подложка — Bing Satellite
+- **WHEN** пользователь в меню спутника выбирает «Sentinel-2 cloudless», нажимает круг топокарты, перезагружает вкладку и нажимает круг спутника
+- **THEN** подложка — Sentinel-2 cloudless
 
 #### Scenario: Отмеченный круг не меняет подложку
 
@@ -566,7 +571,7 @@ When «Relief shading» is on and no other overlay is between it and the basemap
 
 #### Scenario: Откат не меняет память
 
-- **WHEN** подложка Tracestrack Topo откатилась на OpenStreetMap, пользователь выбирает «ESRI Satellite» и нажимает круг обычной карты
+- **WHEN** подложка Tracestrack Topo откатилась на OpenStreetMap, пользователь выбирает «Google Satellite» и нажимает круг обычной карты
 - **THEN** до выбора отмечен круг обычной карты с названием «OpenStreetMap», после нажатия подложка — Google Map
 
 ### Requirement: Контраст кнопок столбца
@@ -586,3 +591,26 @@ When «Relief shading» is on and no other overlay is between it and the basemap
 
 - **WHEN** в списке слоёв есть «Norway topo» и «Great Britain Topo», включён «Relief shading», и пользователь открывает `All layers`
 - **THEN** под заголовками `Overlays`, `Topo maps` и `Norway` сразу видны их оверлеи, «Relief shading» отмечен, кнопок сворачивания нет
+
+### Requirement: Removed satellite basemaps
+
+A link or a saved selection with the removed basemaps ESRI Satellite (`E`) or Bing Satellite (`I`) SHALL open Google Satellite. The other layers of the link or of the selection SHALL stay.
+
+#### Scenario: Link with a removed satellite
+
+- **WHEN** the user opens a link with `l=E/Hs` or `l=I/Hs`
+- **THEN** the basemap is Google Satellite, «Relief shading» is on, and the address has `l=L/Hs`
+
+#### Scenario: Saved removed satellite
+
+- **WHEN** the saved selection has the basemap ESRI Satellite or Bing Satellite, and the user opens `/` without parameters
+- **THEN** the basemap is Google Satellite
+
+### Requirement: No imagery at the map center
+
+While the basemap is «Satellite by date», the date button SHALL show «No imagery here» if the map center has no imagery for the chosen date. The app SHALL NOT change the date itself. If the check gets no answer, the button SHALL NOT show the notice.
+
+#### Scenario: Map moved to a place without imagery
+
+- **WHEN** the map has imagery for the chosen date, and the user moves the map to a place where the satellites did not pass on that date
+- **THEN** the button shows the date and «No imagery here», the address keeps `d=`; the date list that the user opens is for the new place; back at the first place, the notice is gone

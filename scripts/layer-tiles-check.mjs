@@ -20,7 +20,7 @@ const ORIGIN = 'https://trailroutine.com';
 // - Of: vector, the daily workflow openfreemap check reads its TileJSON and a tile;
 // - Tt: the daily workflow tracestrack check (each tile is a credit of the free quota);
 // - Sa, Sr, Sb, Sw: Strava heatmap, the daily workflow strava heatmap check (the session of the proxy);
-// - Hls: dated imagery, the tile address needs a date of the Earth Search catalog;
+// - Hls: dated imagery, the tile address needs a date of the HLS granule list;
 // - Ct: the contour lines are built in the browser from the tiles of Hs, which the check covers.
 const SKIP = new Set(['Of', 'Tt', 'Sa', 'Sr', 'Sb', 'Sw', 'Hls', 'Ct']);
 

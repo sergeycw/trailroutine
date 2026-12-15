@@ -8,37 +8,54 @@ import { isoDay } from './dated';
 
 const GIBS =
     /^https:\/\/gibs\.earthdata\.nasa\.gov\/wmts\/epsg3857\/best\/HLS_([LS])30_Nadir_BRDF_Adjusted_Reflectance\/default\/([\d-]+)\/GoogleMapsCompatible_Level12\/(\d+)\//;
-const EARTH_SEARCH = 'https://earth-search.aws.element84.com/v1/search?';
+const HLS_GRANULES = 'https://cmr.earthdata.nasa.gov/search/granules.json?';
 // Kazbegi
 const AT = '42.7/44.6';
 
-// Scene dates count from today: the rule "at least 3 days old" uses the real clock of the browser
+// Granule dates count from today: the rule "at least 3 days old" uses the real clock of the browser
 function daysAgo(days: number): string {
     return isoDay(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
 }
 
-const SCENES: [days: number, platform: string, cloud: number][] = [
-    [2, 'sentinel-2b', 8.3],
-    [5, 'sentinel-2a', 97.7],
-    [5, 'sentinel-2b', 96.3],
-    [7, 'sentinel-2c', 1.6],
+const GRANULES: [days: number, product: 'S30' | 'L30', cloud: number][] = [
+    [2, 'S30', 8],
+    [5, 'S30', 98],
+    [5, 'S30', 96],
+    [7, 'S30', 2],
 ];
 
-function searchBody(scenes = SCENES) {
+function granulesBody(granules = GRANULES) {
     return {
-        type: 'FeatureCollection',
-        features: scenes.map(([days, platform, cloud]) => ({
-            properties: { datetime: `${daysAgo(days)}T08:08:00Z`, platform, 'eo:cloud_cover': cloud },
-        })),
+        feed: {
+            entry: granules.map(([days, product, cloud]) => ({
+                title: `HLS.${product}.T38TMN.2026345T075321.v2.0`,
+                time_start: `${daysAgo(days)}T08:08:00.000Z`,
+                cloud_cover: String(cloud),
+            })),
+        },
     };
 }
 
-// Earth Search: the answers come from responses in turn (the last one repeats), the requested addresses go to calls
-function fakeEarthSearch(...responses: (() => Response)[]) {
+async function png(color: string | null): Promise<Blob> {
+    const canvas = new OffscreenCanvas(256, 256);
+    const context = canvas.getContext('2d');
+    if (context && color) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 40, 256);
+    }
+    return canvas.convertToBlob({ type: 'image/png' });
+}
+
+// The HLS granule list: the answers come from responses in turn (the last one repeats), the requested addresses go to
+// calls. centerTile is the answer of GIBS to the check of the map center; without it, the check has no network
+function fakeGranules(responses: (() => Response)[], centerTile?: (url: string) => Promise<Response>) {
     const calls: string[] = [];
     const fetch: typeof window.fetch = async (input) => {
         const url = String(input);
-        if (!url.startsWith(EARTH_SEARCH)) {
+        if (centerTile && GIBS.test(url)) {
+            return centerTile(url);
+        }
+        if (!url.startsWith(HLS_GRANULES)) {
             throw new TypeError(`no network in tests: ${url}`);
         }
         calls.push(url);
@@ -47,7 +64,7 @@ function fakeEarthSearch(...responses: (() => Response)[]) {
     return { fetch, calls };
 }
 
-const ok = () => Response.json(searchBody());
+const ok = () => Response.json(granulesBody());
 const failure = () => new Response('', { status: 502 });
 
 const dateButton = () => page.getByTestId('imagery-date');
@@ -74,7 +91,7 @@ describe('Снимки по датам', () => {
     });
 
     test('Снимок за дату из ссылки', async () => {
-        const search = fakeEarthSearch(ok);
+        const search = fakeGranules([ok]);
         const { map } = await renderApp(tiles, `#m=12/${AT}&l=Hls&d=2026-10-05`, {
             fetch: search.fetch,
             tracksOpen: false,
@@ -97,16 +114,13 @@ describe('Снимки по датам', () => {
     });
 
     test('Дата по умолчанию', async () => {
-        const search = fakeEarthSearch(ok);
+        const search = fakeGranules([ok]);
         const { map } = await renderApp(tiles, `#m=12/${AT}&l=Hls`, { fetch: search.fetch, tracksOpen: false });
-        // the scene less than 3 days old is skipped, the 97 % scene is cloudy: the newest clear scene is 7 days ago
+        // the granule less than 3 days old is skipped, the 96 % day is cloudy: the newest clear day is 7 days ago
         await expect.poll(hashDate).toBe(daysAgo(7));
         expect(search.calls).toHaveLength(1);
         const url = new URL(search.calls[0]);
-        expect(JSON.parse(url.searchParams.get('intersects') ?? '')).toEqual({
-            type: 'Point',
-            coordinates: [44.6, 42.7],
-        });
+        expect(url.searchParams.get('point')).toBe('44.6,42.7');
         await expect.element(dateButton()).toHaveTextContent(`Imagery date${daysAgo(7)}2%`);
         await expect.poll(() => map.areTilesLoaded()).toBe(true);
         expect(gibsTiles().length).toBeGreaterThan(0);
@@ -115,7 +129,7 @@ describe('Снимки по датам', () => {
     });
 
     test('Даты недоступны', async () => {
-        const search = fakeEarthSearch(failure, ok);
+        const search = fakeGranules([failure, ok]);
         const { map } = await renderApp(tiles, `#m=12/${AT}&l=Hls`, { fetch: search.fetch, tracksOpen: false });
         await expect.element(dateButton()).toHaveTextContent('Imagery dateDates unavailable');
         await expect.poll(() => map.areTilesLoaded()).toBe(true);
@@ -129,7 +143,7 @@ describe('Снимки по датам', () => {
     });
 
     test('Даты недоступны: Retry повторяет запрос', async () => {
-        const search = fakeEarthSearch(failure, failure, ok);
+        const search = fakeGranules([failure, failure, ok]);
         await renderApp(tiles, `#m=12/${AT}&l=Hls`, { fetch: search.fetch, tracksOpen: false });
         await expect.element(dateButton()).toHaveTextContent('Imagery dateDates unavailable');
         await dateButton().click();
@@ -142,7 +156,7 @@ describe('Снимки по датам', () => {
     });
 
     test('Выбор даты из списка', async () => {
-        const search = fakeEarthSearch(ok);
+        const search = fakeGranules([ok]);
         const { map } = await renderApp(tiles, `#m=12/${AT}&l=Hls&d=${daysAgo(7)}`, {
             fetch: search.fetch,
             tracksOpen: false,
@@ -165,7 +179,7 @@ describe('Снимки по датам', () => {
     });
 
     test('Другая дата', async () => {
-        const search = fakeEarthSearch(ok);
+        const search = fakeGranules([ok]);
         await renderApp(tiles, `#m=12/${AT}&l=Hls&d=${daysAgo(7)}`, { fetch: search.fetch, tracksOpen: false });
         await dateButton().click();
         // the input does not apply the date before Enter: otherwise a part of the date (month 1 of «10») is already a
@@ -181,7 +195,7 @@ describe('Снимки по датам', () => {
     });
 
     test('Другая подложка', async () => {
-        const search = fakeEarthSearch(ok);
+        const search = fakeGranules([ok]);
         await renderApp(tiles, `#m=12/${AT}&l=Hls&d=2026-10-05`, { fetch: search.fetch, tracksOpen: false });
         await expect.element(dateButton()).toBeVisible();
         // OpenStreetMap is a menu item of the standard map circle (design quick-layer-menus)
@@ -197,7 +211,7 @@ describe('Снимки по датам', () => {
         // plugin in vitest.config.ts
         tiles.respond(GIBS, new URL('/__status__/500/gibs.png', location.href).href);
         const { map } = await renderApp(tiles, `#m=12/${AT}&l=Hls&d=2026-10-07`, {
-            fetch: fakeEarthSearch(ok).fetch,
+            fetch: fakeGranules([ok]).fetch,
             tracksOpen: false,
         });
         await expect.poll(() => gibsTiles().length).toBeGreaterThan(0);
@@ -208,7 +222,7 @@ describe('Снимки по датам', () => {
     });
 
     test('Снимок на крупном зуме', async () => {
-        const search = fakeEarthSearch(ok);
+        const search = fakeGranules([ok]);
         const { map } = await renderApp(tiles, `#m=15/${AT}&l=Hls&d=2026-10-05`, {
             fetch: search.fetch,
             tracksOpen: false,
@@ -216,6 +230,45 @@ describe('Снимки по датам', () => {
         await expect.poll(() => map.areTilesLoaded()).toBe(true);
         expect(gibsTiles().length).toBeGreaterThan(0);
         expect(gibsTiles().every(([, , zoom]) => zoom === 12)).toBe(true);
+    });
+
+    test('Map moved to a place without imagery', async () => {
+        const empty = await png(null);
+        const image = await png('#335533');
+        // imagery only near Kazbegi; in the Alps, one layer answers with a transparent tile, the other one with 404
+        const checked: string[] = [];
+        const search = fakeGranules([ok], async (url) => {
+            checked.push(url);
+            const x = Number(/\/(\d+)\.png$/.exec(url)?.[1]);
+            if (Math.abs(x - 2555) <= 1) {
+                return new Response(url.includes('HLS_S30') ? image : empty);
+            }
+            return url.includes('HLS_S30') ? new Response(empty) : new Response('', { status: 404 });
+        });
+        const { map } = await renderApp(tiles, `#m=12/${AT}&l=Hls&d=${daysAgo(7)}`, {
+            fetch: search.fetch,
+            tracksOpen: false,
+        });
+        // the check waits for 400 ms after the map stops
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        expect(dateButton().element().textContent).toBe(`Imagery date${daysAgo(7)}`);
+        // the check reads the tiles that the map shows
+        expect(checked).toHaveLength(2);
+        expect(checked.every((url) => tiles.requested.includes(url))).toBe(true);
+
+        map.jumpTo({ center: [7.66, 45.98] });
+        await expect.element(dateButton()).toHaveTextContent(`Imagery date${daysAgo(7)}No imagery here`);
+        expect(hashDate()).toBe(daysAgo(7));
+        expect(search.calls).toEqual([]);
+
+        // the list is for the new place
+        await dateButton().click();
+        await expect.poll(() => search.calls.length).toBe(1);
+        expect(Number(new URL(search.calls[0]).searchParams.get('point')?.split(',')[0])).toBeCloseTo(7.66);
+        await userEvent.keyboard('{Escape}');
+
+        map.jumpTo({ center: [44.6, 42.7] });
+        await expect.element(dateButton()).toHaveTextContent(`Imagery date${daysAgo(7)}2%`);
     });
 
     describe('Снимки по датам кнопкой справа', () => {
@@ -227,7 +280,7 @@ describe('Снимки по датам', () => {
                 .filter((name) => name !== 'Satellite by date' && name !== 'Strava heatmap (all)');
 
         test('Снимки по датам кнопкой', async () => {
-            const search = fakeEarthSearch(ok);
+            const search = fakeGranules([ok]);
             await renderApp(tiles, `#m=12/${AT}&l=O`, { fetch: search.fetch, tracksOpen: false });
             await expect.element(quickButton()).toHaveAttribute('aria-pressed', 'false');
             await quickButton().click();
@@ -241,10 +294,10 @@ describe('Снимки по датам', () => {
         });
 
         test('Ссылка со снимками по датам', async () => {
-            const search = fakeEarthSearch(ok);
+            const search = fakeGranules([ok]);
             await renderApp(tiles, `#m=12/${AT}&l=Hls&d=2026-10-05`, { fetch: search.fetch, tracksOpen: false });
             await expect.element(quickButton()).toHaveAttribute('aria-pressed', 'true');
-            expect(quickBases()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'ESRI Satellite']);
+            expect(quickBases()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
             // the link has no previous basemap: the second click returns the default basemap
             await quickButton().click();
             await expect.poll(layersParam).toBe('Of');
