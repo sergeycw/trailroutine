@@ -7,6 +7,7 @@ import { TRACK_LAYERS, trackSources } from '@/tracks/style';
 import type { LayerDef } from './catalog';
 import { CONTOUR_ELEVATION, CONTOUR_LAYER, CONTOUR_LEVEL } from './contours';
 import { outdoorLayers } from './outdoor';
+import { type TerrainParts, terrainLayers, terrainSources } from './terrain';
 
 // The map style from the layers that are on: the basemap at the bottom, the overlays in the catalog stacking order, not
 // in the order in which they were turned on (titlesByOrder of the old client). One source and one layer per code (the
@@ -42,7 +43,11 @@ export function buildStyle(
     );
     return {
         version: 8,
-        sources: { ...Object.fromEntries(sorted.flatMap(layerSources)), ...overlay },
+        sources: {
+            ...Object.fromEntries(sorted.flatMap(layerSources)),
+            ...terrainSources(quietTerrain(sorted)),
+            ...overlay,
+        },
         layers: [BACKGROUND_LAYER, ...catalogLayers(sorted), ...PROFILE_LAYERS, ...TRACK_LAYERS, ...EDIT_LAYERS],
     };
 }
@@ -52,14 +57,25 @@ export function buildStyle(
 // between them (an opaque map of the catalog or a custom layer) keeps the relief at its catalog place, above that
 // overlay, as on the other basemaps. The basemap is always first: sorted puts the overlays after it.
 function catalogLayers(sorted: readonly LayerDef[]): LayerSpecification[] {
-    const [base, next] = sorted;
-    if (base && next && isVectorBasemap(base) && next.source.type === 'raster-dem') {
-        return [
-            ...outdoorLayers(base.code, base.labelLanguage ?? '', layerSpecs(next)),
-            ...sorted.slice(2).flatMap(layerSpecs),
-        ];
+    const [base, ...overlays] = sorted;
+    if (!base || !isVectorBasemap(base)) {
+        return sorted.flatMap(layerSpecs);
     }
-    return sorted.flatMap(layerSpecs);
+    const inside = overlays[0]?.source.type === 'raster-dem' ? overlays.slice(0, 1) : [];
+    return [
+        ...outdoorLayers(base.code, [...inside.flatMap(layerSpecs), ...terrainLayers(base.code, quietTerrain(sorted))]),
+        ...overlays.slice(inside.length).flatMap(layerSpecs),
+    ];
+}
+
+// The quiet relief and contour lines of the vector basemap (terrain.ts): the overlays Hs and Ct draw the same data
+// stronger, so each one replaces its part
+function quietTerrain(sorted: readonly LayerDef[]): TerrainParts {
+    const vector = sorted.some(isVectorBasemap);
+    return {
+        relief: vector && !sorted.some((layer) => layer.source.type === 'raster-dem'),
+        contours: vector && !sorted.some((layer) => layer.isOverlay && layer.source.type === 'vector'),
+    };
 }
 
 function isVectorBasemap(layer: LayerDef): boolean {
@@ -144,14 +160,11 @@ function layerSources(layer: LayerDef): [string, LayerDef['source']][] {
     return datedIds(layer).map((id, index) => [id, { ...layer.source, tiles: [tiles[index]] }]);
 }
 
-// Vector sources of the catalog: the basemap OpenFreeMap Outdoor (a custom style of many layers, src/layers/outdoor.ts)
-// and the contour line overlay (custom layers are raster). Layer ids with a suffix do not overlap with the codes of the
-// catalog and of custom layers (-cs…)
+// The layers of one code, without the vector basemap: catalogLayers builds that one (src/layers/outdoor.ts). The only
+// other vector source is the contour line overlay (custom layers are raster). Layer ids with a suffix do not overlap
+// with the codes of the catalog and of custom layers (-cs…)
 function layerSpecs(layer: LayerDef): LayerSpecification[] {
     const zoom = layer.minZoom === undefined ? {} : { minzoom: layer.minZoom };
-    if (isVectorBasemap(layer)) {
-        return outdoorLayers(layer.code, layer.labelLanguage ?? '');
-    }
     if (layer.source.type === 'vector') {
         return contourLayers(layer.code, zoom);
     }

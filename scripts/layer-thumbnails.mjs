@@ -13,7 +13,7 @@
 // image, there is nothing to cut. MapLibre from web/node_modules draws it on the same stub (the method of change
 // add-vector-outdoor-style): the style from outdoorLayers and the catalog source, a 128×128 canvas over the place from
 // PLACES at the scale of half a raster tile of this zoom (the MapLibre zoom is 1 less, AGENTS.md), the canvas snapshot
-// is scaled down to the same 72 px. The labels are in English (the catalog language of the script).
+// is scaled down to the same 72 px.
 import {createRequire} from 'node:module';
 import {writeFile} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
@@ -21,6 +21,7 @@ import {fileURLToPath} from 'node:url';
 import {buildCatalog} from '../web/src/layers/catalog.ts';
 import {outdoorLayers} from '../web/src/layers/outdoor.ts';
 import {QUICK_BASE_GROUPS} from '../web/src/layers/quick-layers.ts';
+import {terrainLayers, terrainSources} from '../web/src/layers/terrain.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = process.env.OUT_DIR ?? join(ROOT, 'web/src/layers/thumbnails');
@@ -31,18 +32,24 @@ const MAPLIBRE_DIST = join(ROOT, 'web/node_modules/maplibre-gl/dist');
 
 // Thumbnail places by the first code of the group (design three-quick-bases, the candidates were compared in sets of three on 36 px circles):
 // topo map — the slopes of Gudauri (light meadows, a road, contour lines: the forest above Mestia gives a dark spot on
-// the circle, similar to the satellite image; the place was selected for Tracestrack Topo, OpenFreeMap Outdoor is
-// captured at the same place), regular map — the center of Tbilisi (blocks, a river, streets), satellite — the Mestia
-// valley, as in the first thumbnails
+// the circle, similar to the satellite image; the place was selected for Tracestrack Topo),
+// regular map — the center of Tbilisi (blocks, a river, streets), satellite — the Mestia valley, as in the first
+// thumbnails
 const PLACES = {
     Of: {lat: 42.47, lng: 44.48, zoom: 13},
     G: {lat: 41.705, lng: 44.795, zoom: 14},
     L: {lat: 43.0467, lng: 42.7286, zoom: 12},
 };
-// the place of the group is the place of each basemap in it: the rows of All layers show how the same land looks on them.
-// Google Terrain has the topo place: in the city it looks the same as Google Map
+// the place of the group is the place of each basemap in it: the rows of All layers show how the same land looks on them
+const OWN_PLACES = {
+    // the quiet style is a gray-green spot at the topo place (design quiet-outdoor-style): here is the Terek at
+    // Stepantsminda, with a river, a road and a slope
+    Of: {lat: 42.655, lng: 44.635, zoom: 13},
+    // Google Terrain has the topo place: in the city it looks the same as Google Map
+    P: PLACES.Of,
+};
 const placeOf = (code) =>
-    code === 'P' ? PLACES.Of : PLACES[QUICK_BASE_GROUPS.find((group) => group.codes.includes(code))?.codes[0]];
+    OWN_PLACES[code] ?? PLACES[QUICK_BASE_GROUPS.find((group) => group.codes.includes(code))?.codes[0]];
 const CODES = QUICK_BASE_GROUPS.flatMap((group) => group.codes);
 const ORIGIN = 'https://trailroutine.com';
 const CORS_PROXY_URL = 'https://nakarte-cors-proxy.nakarte-routing.workers.dev/';
@@ -159,10 +166,13 @@ try {
 process.exitCode = failed ? 1 : 0;
 
 async function vectorThumbnail(page, layer, place) {
+    // with the relief, as in the app, but without the contour lines: they need their protocol, and at 36 px they are not
+    // visible
+    const terrain = {relief: true, contours: false};
     const style = {
         version: 8,
-        sources: {[layer.code]: layer.source},
-        layers: outdoorLayers(layer.code, layer.labelLanguage ?? 'en'),
+        sources: {[layer.code]: layer.source, ...terrainSources(terrain)},
+        layers: outdoorLayers(layer.code, terrainLayers(layer.code, terrain)),
     };
     return page.evaluate(
         async ({style, center}) => {

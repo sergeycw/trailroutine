@@ -164,6 +164,7 @@ describe('Подложка OpenFreeMap Outdoor', () => {
     const OPENFREEMAP_TILEJSON = /^https:\/\/tiles\.openfreemap\.org\/planet$/;
     const OPENFREEMAP_TILES = /\/planet\/fixture\/\d+\/\d+\/\d+\.pbf$/;
     const TRACESTRACK = /\/https\/tile\.tracestrack\.com\/topo_[a-z-]+\//;
+    const TERRARIUM = /\/elevation-tiles-prod\/terrarium\//;
 
     test('Первый заход без настроек', async () => {
         const { map } = await renderApp();
@@ -232,8 +233,9 @@ describe('Подложка OpenFreeMap Outdoor', () => {
         await expect
             .poll(() => tiles.requested.some((url) => /\/planet\/fixture\/\d+\/\d+\/\d+\.pbf$/.test(url)))
             .toBe(true);
-        // only the TileJSON and the tiles of OpenFreeMap: no fonts, sprites or rasters (afterEach checks external)
-        expect(tiles.requested.every((url) => url.startsWith(OPENFREEMAP))).toBe(true);
+        // only the TileJSON and the tiles of OpenFreeMap and the relief: no fonts, sprites or rasters (afterEach checks
+        // external)
+        expect(tiles.requested.filter((url) => !url.startsWith(OPENFREEMAP) && !TERRARIUM.test(url))).toEqual([]);
         expect(map.getStyle().glyphs).toBeUndefined();
         expect(map.getStyle().sprite).toBeUndefined();
         // a style layer draws the peaks of the fixture (Kazbek and its neighbors)
@@ -253,9 +255,21 @@ describe('Подложка OpenFreeMap Outdoor', () => {
         await expect
             .element(page.getByRole('link', { name: 'OpenStreetMap' }))
             .toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+        // MapLibre puts the shorter attribution first
         expect(document.querySelector('.maplibregl-ctrl-attrib-inner')?.textContent).toBe(
-            'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
+            'Terrain: Mapzen, sources | OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
         );
+    });
+
+    test('Terrain data not available', async () => {
+        tiles.respond(TERRARIUM, UNAVAILABLE_URL);
+        const { map } = await renderApp('#m=13/42.69/44.52&l=Of');
+        await expect.poll(() => tiles.requested.some((url) => TERRARIUM.test(url))).toBe(true);
+        await expect.poll(() => map.queryRenderedFeatures({ layers: ['Of-peaks'] }).length).toBeGreaterThan(0);
+        expect(map.getLayer('Of-relief')).toBeDefined();
+        expect(map.getLayer('Tt')).toBeUndefined();
+        expect(page.getByText('Map tiles failed to load').all()).toHaveLength(0);
+        expect(page.getByText('OpenFreeMap Outdoor is unavailable').all()).toHaveLength(0);
     });
 });
 

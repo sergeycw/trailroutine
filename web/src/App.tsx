@@ -17,6 +17,7 @@ import { buildCatalog } from '@/layers/catalog';
 import { LayerSwitcher } from '@/layers/LayerSwitcher';
 import { isImagery } from '@/layers/quick-layers';
 import { BASEMAP_FALLBACKS } from '@/layers/selection';
+import { TERRAIN_CODE } from '@/layers/terrain';
 import { createRouteEditing } from '@/routing/editing';
 import { RouteEditingContext } from '@/routing/editing-context';
 import { MapMenu } from '@/routing/MapMenu';
@@ -280,7 +281,7 @@ export function App({
             engine: config.routingEngine,
             notify,
             storage: localStorageOrNull(),
-            places: places ?? (() => loadedPlaces(map.current?.getMap(), navigator.language)),
+            places: places ?? (() => loadedPlaces(map.current?.getMap())),
             now,
         }),
     );
@@ -316,6 +317,11 @@ export function App({
                     type: 'error',
                 });
             }
+            return;
+        }
+        // the quiet relief and contour lines of the vector basemap: the map is good without them, and the user did not
+        // turn them on
+        if (code === TERRAIN_CODE) {
             return;
         }
         // 404 means "no tile" for regional and sparse layers (Mt inside its bounds), and it is not an error

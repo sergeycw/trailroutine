@@ -16,103 +16,77 @@ import { poiFilter, poiIcon } from './poi-icons.ts';
 // Layer ids are <code>-<name>: the suffix does not overlap with the codes of the catalog and of custom layers (-cs…),
 // as Ct-labels.
 
-// The colors are custom, in the manner of topo maps: forest and meadows are visible, trails and dirt roads are brighter
-// than streets (research new-ui.md, «Рекомендация на потом»)
-const LAND = '#f5f2e9';
-const WOOD = '#c9dfae';
-const GRASS = '#e2ebc7';
-const WETLAND = '#d5e6df';
-const ICE = '#f4f9ff';
+// The colors are quiet (variant A of the owner, 2026-12-16, design quiet-outdoor-style): the land is pale, so the lines
+// of the user are the strongest thing on the map; next are the trails, which have the only warm bright color
+const LAND = '#f8f5ee';
+const WOOD = '#d3e6c3';
+const GRASS = '#e7f0d8';
+const WETLAND = '#e0ece6';
+const ICE = '#f3f8fc';
 const ICE_OUTLINE = '#9cc3e6';
-const ROCK = '#e0dbd2';
-const SAND = '#f1e5c2';
-const FARMLAND = '#efecd8';
-const RESIDENTIAL = '#e8e1d6';
-const BUILDING = '#d9d0c3';
-const WATER = '#a8cfe8';
-const WATER_LABEL = '#3d6f9a';
-const PROTECTED = '#4f8f3e';
-const BOUNDARY = '#8a6a8a';
-const TRACK = '#8b5a2b';
-const PATH = '#c0392b';
-const RAIL = '#8c8c8c';
-const ROAD_CASING = '#b5aca0';
-const LABEL = '#333333';
-const HALO = 'rgba(255, 255, 255, 0.9)';
+const ROCK = '#efece6';
+const SAND = '#f5eed9';
+const FARMLAND = '#f5f2e8';
+const RESIDENTIAL = '#ece7de';
+const BUILDING = '#e0dacf';
+const WATER = '#acd5ee';
+const WATER_LABEL = '#4f83ab';
+const BOUNDARY = '#b3a4b5';
+const REGION_LABEL = '#9a8f9b';
+const TRACK = '#b3906a';
+const PATH = '#c4632f';
+const RAIL = '#c4c0ba';
+const ROAD_CASING = '#cdc5b8';
+const ROAD_LABEL = '#777777';
+const LABEL = '#3d3d3d';
+const PEAK_LABEL = '#6b4a2f';
+const HALO = 'rgba(255, 255, 255, 0.92)';
 const FONT = ['sans-serif'];
 
-// The size of the second label line relative to the first
-const SECOND_LINE_SCALE = 0.85;
+// the size of the local name under the Latin name of a town, and of the marks of a peak
+const SECOND_LINE_SCALE = 0.75;
 
-// The label language is the primary subtag of navigator.language (ru-RU → ru), as for the Tracestrack labels
-// (tracestrackMap in catalog.ts). The name:<language> fields in the OpenMapTiles schema use the primary subtag
-export function labelLanguage(language: string): string {
-    return language.toLowerCase().split('-')[0];
+// The name in Latin script (name:latin of the OpenMapTiles schema). Where OpenStreetMap has no Latin name, the local
+// one: in Georgia almost each place has it, in Russia no street does
+const LATIN: ExpressionSpecification = ['coalesce', ['get', 'name:latin'], ['get', 'name'], ''];
+const LOCAL: ExpressionSpecification = ['coalesce', ['get', 'name'], ''];
+
+// one line: peaks, rivers, streets and regions
+export function labelText(): ExpressionSpecification {
+    return LATIN;
 }
 
-type Section = ExpressionSpecification | string;
-
-// A label in two lines (owner decision 2026-10-12, design «Подписи в две строки»): the local name at the top, under it
-// name:<browser language>, and without a translation name:latin (the Latin script of the OpenMapTiles schema); the
-// second line does not show if it is missing or if it is the same as the first. extra is the lines under the name (the
-// peak elevation), they are always present. case in each branch gives the full format: the style specification does
-// not accept format inside format
-function labelFormat(language: string, extra: Section[] = []): ExpressionSpecification {
-    const tail = extra.flatMap((section): (Section | object)[] => [
-        '\n',
-        {},
-        section,
-        { 'font-scale': SECOND_LINE_SCALE },
-    ]);
-    const one = (text: Section): ExpressionSpecification =>
-        ['format', text, {}, ...tail] as unknown as ExpressionSpecification;
-    // no name and no translation: only the extra lines, without an empty first line
-    const none = ['format', ...(tail.length ? tail.slice(2) : ['', {}])] as unknown as ExpressionSpecification;
-    const two = [
-        'format',
-        ['var', 'local'],
-        {},
-        '\n',
-        {},
-        ['var', 'second'],
-        { 'font-scale': SECOND_LINE_SCALE },
-        ...tail,
-    ];
+// Towns and villages have the local name in small text under the Latin one: the user compares it with a road sign
+export function placeText(): DataDrivenPropertyValueSpecification<FormattedSpecification> {
     return [
-        'let',
-        'local',
-        ['coalesce', ['get', 'name'], ''],
-        'second',
-        ['coalesce', ['get', `name:${labelLanguage(language)}`], ['get', 'name:latin'], ''],
+        'case',
         [
-            'case',
-            ['all', ['==', ['var', 'local'], ''], ['==', ['var', 'second'], '']],
-            none,
-            ['==', ['var', 'local'], ''],
-            one(['var', 'second']),
-            ['any', ['==', ['var', 'second'], ''], ['==', ['var', 'second'], ['var', 'local']]],
-            one(['var', 'local']),
-            two,
+            'all',
+            classIn('city', 'town', 'village', 'hamlet'),
+            ['has', 'name:latin'],
+            ['!=', LOCAL, ''],
+            ['!=', LATIN, LOCAL],
         ],
+        ['format', LATIN, {}, '\n', {}, LOCAL, { 'font-scale': SECOND_LINE_SCALE }],
+        ['format', LATIN, {}],
     ] as unknown as ExpressionSpecification;
 }
 
-export function labelText(language: string): DataDrivenPropertyValueSpecification<FormattedSpecification> {
-    return labelFormat(language);
-}
-
-// Peaks and passes: the mark as text (there is no sprite) and the elevation in meters as a line under the name.
-// Without a name, only the elevation line
-export function peakText(language: string): DataDrivenPropertyValueSpecification<FormattedSpecification> {
-    const mark = ['match', ['get', 'class'], 'saddle', ')(', '▲'] as ExpressionSpecification;
-    const elevation = [
-        'case',
-        ['has', 'ele'],
-        // ele can be fractional (2494.3 at the peak above Upper Lars): round to the meter
-        ['concat', mark, ' ', ['to-string', ['round', ['get', 'ele']]], ' m'],
-        mark,
-    ] as ExpressionSpecification;
-    return labelFormat(language, [elevation]);
+// Peaks and passes: the mark as text (there is no sprite), the name and the elevation in meters without the unit, as
+// on paper maps. Without a name, the mark and the elevation
+export function peakText(): DataDrivenPropertyValueSpecification<FormattedSpecification> {
+    const line = (text: ExpressionSpecification) => ['case', ['==', text, ''], '', ['concat', '\n', text]];
+    // ele can be fractional (2494.3 at the peak above Upper Lars): round to the meter
+    const elevation = ['case', ['has', 'ele'], ['to-string', ['round', ['get', 'ele']]], ''] as ExpressionSpecification;
+    return [
+        'format',
+        ['match', ['get', 'class'], 'saddle', ')(', '▲'],
+        { 'font-scale': 0.8 },
+        line(LATIN),
+        {},
+        line(elevation),
+        { 'font-scale': 0.85 },
+    ] as unknown as ExpressionSpecification;
 }
 
 function classIn(...classes: string[]): ExpressionSpecification {
@@ -137,11 +111,13 @@ function placeSize(city: number, town: number, village: number, other: number): 
     return ['match', ['get', 'class'], 'city', city, 'town', town, 'village', village, other];
 }
 
+const CASING = 1.2;
+
 interface Road {
     name: string;
     classes: string[];
     color: string;
-    // [zoom, px]… of the fill widths; the casing is 2 px wider
+    // [zoom, px]… of the fill widths; the casing is CASING px wider
     widths: number[];
     minzoom: number;
 }
@@ -151,29 +127,29 @@ const ROADS: Road[] = [
     {
         name: 'motorway',
         classes: ['motorway', 'motorway_construction'],
-        color: '#f2a65a',
-        widths: [5, 0.8, 10, 2.5, 14, 6, 18, 18],
+        color: '#f6bf82',
+        widths: [5, 0.8, 10, 2.2, 14, 5, 18, 16],
         minzoom: 4,
     },
     {
         name: 'trunk',
         classes: ['trunk', 'primary', 'trunk_construction', 'primary_construction'],
-        color: '#f7c873',
-        widths: [6, 0.6, 10, 2, 14, 5, 18, 16],
+        color: '#fadc9c',
+        widths: [6, 0.6, 10, 1.8, 14, 4, 18, 14],
         minzoom: 5,
     },
     {
         name: 'secondary',
         classes: ['secondary', 'tertiary', 'secondary_construction', 'tertiary_construction'],
-        color: '#fbe7a6',
-        widths: [8, 0.5, 11, 1.5, 14, 4, 18, 14],
+        color: '#ffffff',
+        widths: [8, 0.4, 11, 1.2, 14, 3, 18, 12],
         minzoom: 8,
     },
     {
         name: 'minor',
         classes: ['minor', 'service', 'minor_construction', 'service_construction', 'busway', 'raceway'],
         color: '#ffffff',
-        widths: [12, 0.5, 14, 2, 18, 10],
+        widths: [12, 0.3, 14, 1.4, 18, 9],
         minzoom: 12,
     },
 ];
@@ -196,7 +172,7 @@ function roadLayers(code: string): LayerSpecification[] {
                 ...base(road),
                 paint: {
                     'line-color': ROAD_CASING,
-                    'line-width': width(...road.widths.map((value, index) => (index % 2 ? value + 2 : value))),
+                    'line-width': width(...road.widths.map((value, index) => (index % 2 ? value + CASING : value))),
                 },
             }),
         ),
@@ -212,12 +188,12 @@ function roadLayers(code: string): LayerSpecification[] {
 }
 
 function labelPaint(color = LABEL) {
-    return { 'text-color': color, 'text-halo-color': HALO, 'text-halo-width': 1.5 };
+    return { 'text-color': color, 'text-halo-color': HALO, 'text-halo-width': 1.4 };
 }
 
-// relief: the hillshade layers that the style draws above the land cover and under the water, the roads and the labels
-// (change outdoor-relief-in-style, buildStyle in style.ts)
-export function outdoorLayers(code: string, language: string, relief: LayerSpecification[] = []): LayerSpecification[] {
+// terrain: the relief and the contour lines (terrain.ts, style.ts). The style draws them above the land cover and under the water,
+// the roads and the labels (change outdoor-relief-in-style)
+export function outdoorLayers(code: string, terrain: LayerSpecification[] = []): LayerSpecification[] {
     const source = { source: code };
     return [
         // vector tiles do not fill the land: the land background is an own style layer above the gray map background
@@ -258,7 +234,7 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
                 ],
             },
         },
-        ...relief,
+        ...terrain,
         {
             id: `${code}-glacier-outline`,
             type: 'line',
@@ -267,16 +243,6 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             minzoom: 9,
             filter: classIn('ice'),
             paint: { 'line-color': ICE_OUTLINE, 'line-width': 0.8, 'line-dasharray': [3, 2] },
-        },
-        {
-            id: `${code}-protected`,
-            type: 'line',
-            ...source,
-            'source-layer': 'park',
-            minzoom: 7,
-            // pale: the Kazbegi park in the tiles is many pieces, and at z13+ a bright dash line outlined each piece
-            // (screenshot 2026-10-12)
-            paint: { 'line-color': PROTECTED, 'line-width': 0.8, 'line-opacity': 0.3, 'line-dasharray': [4, 2] },
         },
         {
             id: `${code}-water`,
@@ -304,8 +270,8 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             type: 'fill',
             ...source,
             'source-layer': 'building',
-            minzoom: 13,
-            paint: { 'fill-color': BUILDING, 'fill-opacity': 0.8 },
+            minzoom: 15,
+            paint: { 'fill-color': BUILDING, 'fill-opacity': 0.6 },
         },
         ...roadLayers(code),
         {
@@ -315,18 +281,27 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             'source-layer': 'transportation',
             minzoom: 11,
             filter: classIn('track'),
-            paint: { 'line-color': TRACK, 'line-width': width(11, 0.8, 14, 1.6, 18, 3), 'line-dasharray': [3, 1.5] },
+            paint: { 'line-color': TRACK, 'line-width': width(11, 0.7, 14, 1.4, 18, 2.6), 'line-dasharray': [5, 1.5] },
         },
         {
             // trails, footways, bridleways and cycleways are subclass in OpenMapTiles; a path is brighter than streets
-            // on forest and meadows
+            // on forest and meadows. The footways of a town come 2 zooms later: there they are noise, not trails
             id: `${code}-path`,
             type: 'line',
             ...source,
             'source-layer': 'transportation',
             minzoom: 12,
-            filter: ['all', classIn('path'), ['!=', ['get', 'brunnel'], 'tunnel']],
-            paint: { 'line-color': PATH, 'line-width': width(12, 0.8, 14, 1.3, 18, 2.5), 'line-dasharray': [2, 1.5] },
+            filter: [
+                'all',
+                classIn('path'),
+                ['!=', ['get', 'brunnel'], 'tunnel'],
+                [
+                    'any',
+                    ['>=', ['zoom'], 14],
+                    ['match', ['get', 'subclass'], ['footway', 'steps', 'pedestrian', 'cycleway'], false, true],
+                ],
+            ],
+            paint: { 'line-color': PATH, 'line-width': width(12, 1, 14, 1.7, 18, 3), 'line-dasharray': [2.5, 1.2] },
         },
         {
             id: `${code}-rail`,
@@ -335,7 +310,7 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             'source-layer': 'transportation',
             minzoom: 8,
             filter: ['all', classIn('rail', 'transit'), ['!=', ['get', 'brunnel'], 'tunnel']],
-            paint: { 'line-color': RAIL, 'line-width': width(8, 0.6, 14, 1.5, 18, 3) },
+            paint: { 'line-color': RAIL, 'line-width': width(8, 0.5, 14, 1.1, 18, 2.4) },
         },
         {
             id: `${code}-ferry`,
@@ -354,7 +329,7 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             layout: { 'line-join': 'round' },
             paint: {
                 'line-color': BOUNDARY,
-                'line-opacity': 0.7,
+                'line-opacity': 0.55,
                 'line-width': width(3, country(0.8, 0.3), 10, country(2, 0.8), 14, country(3, 1.5)),
                 'line-dasharray': ['case', ['==', ['get', 'disputed'], 1], ['literal', [2, 2]], ['literal', [6, 2]]],
             },
@@ -364,10 +339,11 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             type: 'symbol',
             ...source,
             'source-layer': 'waterway',
-            minzoom: 11,
+            minzoom: 12,
             layout: {
                 'symbol-placement': 'line',
-                'text-field': labelText(language),
+                'symbol-spacing': 500,
+                'text-field': labelText(),
                 'text-font': FONT,
                 'text-size': 11,
             },
@@ -378,7 +354,7 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             type: 'symbol',
             ...source,
             'source-layer': 'water_name',
-            layout: { 'text-field': labelText(language), 'text-font': FONT, 'text-size': 12, 'text-max-width': 8 },
+            layout: { 'text-field': labelText(), 'text-font': FONT, 'text-size': 12, 'text-max-width': 8 },
             paint: labelPaint(WATER_LABEL),
         },
         {
@@ -386,14 +362,15 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             type: 'symbol',
             ...source,
             'source-layer': 'transportation_name',
-            minzoom: 13,
+            minzoom: 14.5,
             layout: {
                 'symbol-placement': 'line',
-                'text-field': labelText(language),
+                'symbol-spacing': 450,
+                'text-field': labelText(),
                 'text-font': FONT,
-                'text-size': 11,
+                'text-size': 10,
             },
-            paint: labelPaint(),
+            paint: labelPaint(ROAD_LABEL),
         },
         // POI icons from zoom 14, where the OpenMapTiles poi layer starts (layers/poi-icons.ts); the name is optional and
         // goes away first when the place is crowded
@@ -407,7 +384,7 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             layout: {
                 'icon-image': poiIcon(),
                 'icon-size': 0.9,
-                'text-field': labelText(language),
+                'text-field': labelText(),
                 'text-font': FONT,
                 'text-size': 10,
                 'text-max-width': 8,
@@ -423,46 +400,44 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             type: 'symbol',
             ...source,
             'source-layer': 'mountain_peak',
-            filter: classIn('peak', 'volcano', 'saddle'),
+            // a peak without a name is only a number: it comes with the detailed zoom
+            filter: ['all', classIn('peak', 'volcano', 'saddle'), ['any', ['has', 'name'], ['>=', ['zoom'], 14]]],
             layout: {
-                'text-field': peakText(language),
+                'text-field': peakText(),
                 'text-font': FONT,
                 'text-size': 11,
                 'text-max-width': 8,
+                // air around the mark: in a ridge, the less important peaks go away
+                'text-padding': 14,
                 // OpenMapTiles rank: smaller is more important
                 'symbol-sort-key': ['get', 'rank'],
             },
-            paint: labelPaint('#5b3a1e'),
+            paint: labelPaint(PEAK_LABEL),
         },
         {
             id: `${code}-places`,
             type: 'symbol',
             ...source,
             'source-layer': 'place',
-            filter: classIn(
-                'city',
-                'town',
-                'village',
-                'hamlet',
-                'suburb',
-                'quarter',
-                'neighbourhood',
-                'locality',
-                'island',
-            ),
+            // the parts of a town and the named localities come with the detailed zoom
+            filter: [
+                'any',
+                classIn('city', 'town', 'village', 'hamlet', 'island'),
+                ['all', classIn('suburb', 'quarter', 'neighbourhood', 'locality'), ['>=', ['zoom'], 14]],
+            ],
             layout: {
-                'text-field': labelText(language),
+                'text-field': placeText(),
                 'text-font': FONT,
                 'text-size': [
                     'interpolate',
                     ['linear'],
                     ['zoom'],
                     6,
-                    placeSize(12, 9, 8, 8),
+                    placeSize(13, 10, 9, 9),
                     10,
-                    placeSize(15, 12, 10, 10),
+                    placeSize(16, 13, 11, 10),
                     14,
-                    placeSize(20, 17, 14, 12),
+                    placeSize(20, 17, 14, 11),
                 ],
                 'text-max-width': 8,
                 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
@@ -477,14 +452,14 @@ export function outdoorLayers(code: string, language: string, relief: LayerSpeci
             maxzoom: 9,
             filter: classIn('country', 'state'),
             layout: {
-                'text-field': labelText(language),
+                'text-field': labelText(),
                 'text-font': FONT,
                 'text-size': ['match', ['get', 'class'], 'country', 14, 11],
                 'text-transform': 'uppercase',
                 'text-letter-spacing': 0.1,
                 'text-max-width': 8,
             },
-            paint: labelPaint(BOUNDARY),
+            paint: labelPaint(REGION_LABEL),
         },
     ];
 }

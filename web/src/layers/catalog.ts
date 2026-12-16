@@ -48,9 +48,6 @@ export interface LayerDef {
     // the MapLibre map zoom from which the layer is visible
     minZoom?: number;
     opacity?: number;
-    // the vector basemap (OpenFreeMap Outdoor): the label language is navigator.language; outdoorLayers
-    // (src/layers/outdoor.ts) builds the style in style.ts, which does not have the catalog environment
-    labelLanguage?: string;
     // dated imagery: source.tiles has one template with DATE_TOKEN for each GIBS layer from bottom to top; style.ts
     // draws each one as its own source and does not alternate them by tile, as subdomains
     dated?: boolean;
@@ -180,7 +177,7 @@ export const HLS_MAX_ZOOM = 12;
 // The full list of DEM sources (11 items) is behind the link: joerd/docs/attribution.md requires the attribution "in a
 // place that is reasonable for the medium", and the OSMF rules that it refers to allow a link to a page with the full
 // attribution.
-const TERRAIN_ATTRIBUTION =
+export const TERRAIN_ATTRIBUTION =
     '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain: Mapzen, sources</a>';
 
 // [west, south, east, north]; the values are the bounds of the old catalog ([[south, west], [north, east]])
@@ -297,9 +294,7 @@ function definitions(env: CatalogEnv): Def[] {
             isOverlay: false,
             isDefault: true,
             // an own vector style on the OpenFreeMap tiles (the OpenMapTiles schema, up to z14), without a key: the
-            // labels are the local name and under it the browser language or Latin script at any zoom (Tracestrack
-            // translates only up to z12)
-            labelLanguage: env.language,
+            // names are in Latin script. The style also has a quiet relief and contour lines (terrain.ts)
             source: { type: 'vector', url: OPENFREEMAP_TILEJSON, attribution: OPENFREEMAP_ATTRIBUTION },
         },
         {

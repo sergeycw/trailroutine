@@ -35,8 +35,9 @@ test('Первый заход без настроек', async ({ page, network }
     await page.goto('./');
     await expect.poll(() => hashOf(page)).toBe('#m=13/58.38901/33.90683&l=Of');
     await expect.poll(() => network.tilesOf('Of').some((url) => url.endsWith('.pbf'))).toBe(true);
-    // only OpenFreeMap: the first visit does not use the Tracestrack quota
-    expect(network.tiles.every((tile) => tile.code === 'Of')).toBe(true);
+    // only OpenFreeMap and the relief of its style (the Terrarium tiles of Hs): the first visit does not use the
+    // Tracestrack quota
+    expect(network.tiles.every((tile) => tile.code === 'Of' || tile.code === 'Hs')).toBe(true);
 });
 
 test('Старая ссылка с OpenStreetMap', async ({ page, network }) => {
