@@ -262,8 +262,7 @@ export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onO
                     </Button>
                 )}
             </div>
-            {/* the panel starts at the left edge of the capsule (the positioned parent in TopBar.tsx), not of the
-                field: the product name is between them. Its right edge is the right edge of the route zone (TopBar.tsx:
+            {/* the panel starts at the left edge of the capsule (the positioned parent in TopBar.tsx). Its right edge is the right edge of the route zone (TopBar.tsx:
                 left-3 and 100vw − 4.5rem): wider, it covers the column of the map buttons on a phone. More opaque than
                 the other glass: inside the glass of the capsule the map is not blurred */}
             {open && (

@@ -72,10 +72,6 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
                 className="glass pointer-events-auto relative z-20 flex h-9 min-w-0 flex-1 items-center rounded-full"
                 data-testid="search-bar"
             >
-                {/* the product name (design first-visit-card): on a phone the field needs the space */}
-                <span className="hidden select-none border-r py-0.5 pr-2.5 pl-3.5 font-medium text-muted-foreground text-sm sm:block">
-                    trailroutine
-                </span>
                 <SearchBox sources={{ fetch, corsProxyUrl: config.corsProxyUrl }} onOpenFile={openFile} />
             </div>
             <TracksButton open={tracksOpen} onToggle={() => setTracksOpen(!tracksOpen)} />
