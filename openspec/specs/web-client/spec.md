@@ -290,12 +290,3 @@ On the first visit in a browser, the app SHALL show a small card under the top b
 
 - **WHEN** the user presses `open a file` in the card and selects a GPX file
 - **THEN** the track of the file is on the map, and the first visit card goes away
-
-### Requirement: Product name on the screen
-
-The search capsule SHALL show the product name `trailroutine` to the left of the search field. On a screen narrower than 640 px, the capsule SHALL NOT show the name: the search field needs the space.
-
-#### Scenario: Product name
-
-- **WHEN** the user opens the app on a screen 1440 px wide
-- **THEN** the search capsule shows `trailroutine` and the search field

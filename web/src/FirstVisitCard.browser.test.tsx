@@ -73,12 +73,3 @@ describe('First visit card', () => {
         expect(card().query()).toBeNull();
     });
 });
-
-describe('Product name on the screen', () => {
-    test('Product name', async () => {
-        await page.viewport(1440, 900);
-        await visit();
-        await expect.element(page.getByTestId('search-bar').getByText('trailroutine')).toBeVisible();
-        await expect.element(page.getByRole('combobox', { name: 'Search' })).toBeVisible();
-    });
-});
