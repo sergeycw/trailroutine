@@ -139,7 +139,7 @@ flowchart LR
 | `elevation data` | manually | repack of HGT to `dem3/*` | R2 `nakarte-elevation` |
 | `strava heatmap check` | daily 05:17 UTC, manually | a heatmap tile through the proxy; fails without `session` | — |
 | `tracestrack check` | daily 05:41 UTC, manually | a Tracestrack Topo tile through the proxy: `503` (no key) is a warning, another failure (key, quota) fails the workflow | — |
-| `layer tiles check` | Monday 06:23 UTC, manually | one tile of each raster layer of `web/src/layers/catalog.ts`, through the proxy for the proxy layers; fails on a status other than `200`, a body that is not an image, a redirect or no CORS header. `Of`, `Tt`, the Strava heatmaps, `Hls` and `Ct` are not in it | — |
+| `layer tiles check` | Monday 06:23 UTC, manually | one tile of each raster layer of `web/src/layers/catalog.ts`, through the proxy for the proxy layers, and one relief tile of Mapterhorn (the quiet terrain of `Of`); fails on a status other than `200`, a body that is not an image, a redirect or no CORS header. `Of`, `Tt`, the Strava heatmaps, `Hls` and `Ct` are not in it | — |
 | `openfreemap check` | daily 05:47 UTC, manually | the TileJSON of the default basemap OpenFreeMap Outdoor and one tile from its template: `200` with a CORS header, the tile not empty | — |
 | `prod check` | daily 05:40 UTC, after the deploy (job `smoke`), manually | `scripts/prod-check.sh`: the app on `/`, the redirect from `/next/` to `/`, the trailroutine services respond; read only | — |
 

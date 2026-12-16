@@ -309,6 +309,16 @@ describe('Quiet terrain of OpenFreeMap Outdoor', () => {
         expect(layers.indexOf('Of-contours')).toBeLessThan(layers.indexOf('Of-minor-casing'));
     });
 
+    // MapLibre rounds the tile zoom of a relief source and cuts the one of a vector source (covering_tiles.ts)
+    test('the relief has the tile grid of the map at any zoom', () => {
+        const relief = buildStyle(pick('Of')).sources['terrain@relief'] as { tileSize: number };
+        for (let step = 0; step < 14 * 20; step++) {
+            const zoom = step / 20;
+            const tileZoom = Math.round(zoom + Math.log2(512 / relief.tileSize));
+            expect(Math.max(0, tileZoom), String(zoom)).toBe(Math.floor(zoom));
+        }
+    });
+
     test('Strong versions replace the quiet ones', () => {
         expect(terrainOf('Of', 'Hs').sources).toEqual(['terrain@contours']);
         expect(terrainOf('Of', 'Ct').sources).toEqual(['terrain@relief']);

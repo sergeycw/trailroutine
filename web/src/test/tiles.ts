@@ -1,5 +1,6 @@
 import type { RequestTransformFunction } from 'maplibre-gl';
 import { CONTOUR_PROTOCOL, OPENFREEMAP_TILEJSON } from '@/layers/catalog';
+import { OUTDOOR_PROTOCOL } from '@/layers/outdoor-tiles';
 // a real OpenFreeMap tile z12/2554/1509 near Kazbek (planet 20261004_113936_pt, downloaded on 2026-10-12): peaks
 // with ele, places with name, name:ru and name:latin. Data © OpenStreetMap contributors (ODbL), schema © OpenMapTiles
 import vectorTileFixture from './openfreemap-tile.pbf?url';
@@ -20,6 +21,8 @@ const OPENFREEMAP_TILEJSON_FIXTURE = `data:application/json,${encodeURIComponent
     JSON.stringify({ tilejson: '3.0.0', tiles: [OPENFREEMAP_TILES], minzoom: 0, maxzoom: 14 }),
 )}`;
 
+const APP_PROTOCOLS = [`${CONTOUR_PROTOCOL}:`, `${OUTDOOR_PROTOCOL}:`];
+
 export interface FixtureTiles {
     transformRequest: RequestTransformFunction;
     // the original addresses of the tiles that the map requested
@@ -27,21 +30,32 @@ export interface FixtureTiles {
     external: string[];
     // the answer for the tiles with an address that matches the pattern: a given address instead of the fixture
     respond(pattern: RegExp, url: string): void;
+    // the tiles with an address that matches the pattern get no answer until the call of the result
+    hold(pattern: RegExp): () => void;
 }
 
 export function fixtureTiles(): FixtureTiles {
     const overrides: [RegExp, string][] = [];
+    const held: { pattern: RegExp; released: Promise<void> }[] = [];
     const tiles: FixtureTiles = {
         requested: [],
         external: [],
         respond: (pattern, url) => {
             overrides.push([pattern, url]);
         },
+        hold: (pattern) => {
+            let release = () => {};
+            const released = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            held.push({ pattern, released });
+            return release;
+        },
         transformRequest: (url, resourceType) => {
-            // the contour protocol is not the network: renderApp sets its handler, which gets the terrain tiles through
-            // this same transformRequest (src/layers/contours.ts)
+            // the protocols of the app are not the network: renderApp sets their handlers, which get the terrain tiles
+            // through this same transformRequest (src/layers/contours.ts)
             const { hostname, protocol } = new URL(url);
-            if (hostname === location.hostname || protocol === `${CONTOUR_PROTOCOL}:`) {
+            if (hostname === location.hostname || APP_PROTOCOLS.includes(protocol)) {
                 return { url };
             }
             // the tile description of the vector basemap is not a tile and not a leak: the code records it with
@@ -62,7 +76,9 @@ export function fixtureTiles(): FixtureTiles {
             if (override) {
                 return { url: override[1] };
             }
-            return { url: url.endsWith('.pbf') ? VECTOR_TILE_FIXTURE_URL : TILE_FIXTURE_URL };
+            const answer = { url: url.endsWith('.pbf') ? VECTOR_TILE_FIXTURE_URL : TILE_FIXTURE_URL };
+            const hold = held.find(({ pattern }) => pattern.test(url));
+            return hold ? hold.released.then(() => answer) : answer;
         },
     };
     return tiles;

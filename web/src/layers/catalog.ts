@@ -136,6 +136,8 @@ const TRACESTRACK_ATTRIBUTION = `Data: ${OSM_ATTRIBUTION}, SRTM, GEBCO, SONNY's 
 // of the planet, which changes, and a path without the version gives an empty tile (checked 2026-10-12). The
 // attribution is from TileJSON without target, in the source: MapLibre puts the explicit source options above the
 // TileJSON fields
+// the code of its layer: the tiles of this source go through outdoor-tiles.ts
+export const OUTDOOR_CODE = 'Of';
 export const OPENFREEMAP_TILEJSON = 'https://tiles.openfreemap.org/planet';
 const OPENFREEMAP_ATTRIBUTION =
     '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">&copy; OpenMapTiles</a> ' +
@@ -288,7 +290,7 @@ function definitions(env: CatalogEnv): Def[] {
             ),
         },
         {
-            code: 'Of',
+            code: OUTDOOR_CODE,
             title: 'OpenFreeMap Outdoor',
             group: 'Default layers',
             isOverlay: false,

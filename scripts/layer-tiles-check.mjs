@@ -11,6 +11,7 @@
 // Without codes, all layers that the check covers. Node 24 of the workflow layer-tiles-check.yml strips the types
 // without the flag. The exit code is 1 when a layer fails after a retry.
 import {buildCatalog} from '../web/src/layers/catalog.ts';
+import {OUTDOOR_TERRAIN} from '../web/src/layers/outdoor-tiles.ts';
 
 // the same addresses as CORS_PROXY_URL in web/src/config.ts and the site of the move (siteOrigin)
 const CORS_PROXY_URL = 'https://nakarte-cors-proxy.nakarte-routing.workers.dev/';
@@ -96,8 +97,16 @@ async function check(url) {
     }
 }
 
+// the relief inside Of is not a catalog layer, and the app is silent when it does not load
+const TERRAIN = {
+    code: 'terrain',
+    title: 'Relief of OpenFreeMap Outdoor',
+    source: {tiles: [OUTDOOR_TERRAIN.url], maxzoom: OUTDOOR_TERRAIN.maxZoom},
+};
+
 const only = new Set(process.argv.slice(2));
-const layers = buildCatalog({pixelRatio: 1, language: 'en', corsProxyUrl: CORS_PROXY_URL}).filter(
+const catalog = buildCatalog({pixelRatio: 1, language: 'en', corsProxyUrl: CORS_PROXY_URL});
+const layers = [...catalog, TERRAIN].filter(
     (layer) =>
         layer.source.tiles && (only.size ? only.has(layer.code) : !SKIP.has(layer.code) && !layer.dated),
 );

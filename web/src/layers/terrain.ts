@@ -1,13 +1,8 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 // with the extensions: scripts/layer-thumbnails.mjs loads this module in Node, which does not add them
-import {
-    CONTOUR_MIN_ZOOM,
-    CONTOUR_PROTOCOL,
-    TERRAIN_ATTRIBUTION,
-    TERRARIUM_MAX_ZOOM,
-    TERRARIUM_TILES,
-} from './catalog.ts';
+import { CONTOUR_MIN_ZOOM } from './catalog.ts';
 import { CONTOUR_LAYER, CONTOUR_LEVEL } from './contours.ts';
+import { OUTDOOR_TERRAIN_ATTRIBUTION, outdoorTiles } from './outdoor-tiles.ts';
 
 // The quiet relief and contour lines of the basemap OpenFreeMap Outdoor (design quiet-outdoor-style): a part of its
 // look, not overlays. The overlays Hs and Ct are the strong versions, and each one replaces its quiet part.
@@ -17,6 +12,13 @@ import { CONTOUR_LAYER, CONTOUR_LEVEL } from './contours.ts';
 export const TERRAIN_CODE = 'terrain';
 const RELIEF_SOURCE = `${TERRAIN_CODE}@relief`;
 const CONTOUR_SOURCE = `${TERRAIN_CODE}@contours`;
+
+// One tile grid with the map tiles, so that the parts of a tile come together (outdoor-tiles.ts). OpenFreeMap has tiles
+// up to zoom 14. For a map zoom, MapLibre rounds the tile zoom of a relief source and cuts the one of a vector source:
+// between whole zooms the relief would have other tiles. A tile size of 512 * √2 moves the zoom by a half, and the
+// rounding gives the same number as the cut
+const MAX_ZOOM = 14;
+const RELIEF_TILE_SIZE = 724;
 
 export interface TerrainParts {
     relief: boolean;
@@ -29,21 +31,19 @@ export function terrainSources({ relief, contours }: TerrainParts): StyleSpecifi
             [RELIEF_SOURCE]: {
                 type: 'raster-dem',
                 encoding: 'terrarium',
-                tiles: [TERRARIUM_TILES],
-                // The tiles are 256 px, Hs shows them so. 512 takes the tiles of one zoom less: 4 times fewer, and they
-                // are the same tiles that the contour lines load
-                tileSize: 512,
-                maxzoom: TERRARIUM_MAX_ZOOM,
-                attribution: TERRAIN_ATTRIBUTION,
+                tiles: [outdoorTiles('relief')],
+                tileSize: RELIEF_TILE_SIZE,
+                maxzoom: MAX_ZOOM,
+                attribution: OUTDOOR_TERRAIN_ATTRIBUTION,
             },
         }),
         ...(contours && {
             [CONTOUR_SOURCE]: {
                 type: 'vector',
-                tiles: [`${CONTOUR_PROTOCOL}://{z}/{x}/{y}`],
+                tiles: [outdoorTiles('contours')],
                 minzoom: CONTOUR_MIN_ZOOM,
-                maxzoom: TERRARIUM_MAX_ZOOM,
-                attribution: TERRAIN_ATTRIBUTION,
+                maxzoom: MAX_ZOOM,
+                attribution: OUTDOOR_TERRAIN_ATTRIBUTION,
             },
         }),
     };
