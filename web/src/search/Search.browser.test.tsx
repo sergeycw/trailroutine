@@ -57,6 +57,8 @@ function searchNetwork(responses: { mapy?: () => Response; photon?: () => Respon
     return { requests, fetch: fetchFn };
 }
 
+const GPX = '<gpx><trk><trkseg><trkpt lat="41.69" lon="44.78"/><trkpt lat="41.70" lon="44.79"/></trkseg></trk></gpx>';
+
 const searchField = () => page.getByRole('combobox', { name: 'Search' });
 const options = () => page.getByRole('option');
 const optionTitles = () =>
@@ -82,13 +84,30 @@ describe('Строка поиска', () => {
     test('Подсказка в пустой строке', async () => {
         await render();
         await searchField().click();
-        const hint = page.getByText(SEARCH_HINT);
+        const hint = page.getByTestId('search-hint');
         await expect.element(hint).toBeVisible();
         for (const source of ['nakarte', 'Yandex ruler', 'OpenStreetMap traces', 'Tracedetrail', 'Sports Tracker']) {
-            expect(SEARCH_HINT).toContain(source);
+            await expect.element(hint.getByText(SEARCH_HINT.linkSources)).toBeVisible();
+            expect(SEARCH_HINT.linkSources).toContain(source);
         }
         await searchField().fill('Tbilisi');
         await expect.element(hint).not.toBeInTheDocument();
+    });
+
+    test('Open a file from the hint', async () => {
+        await render();
+        await searchField().click();
+        const input = page.getByTestId('top-bar-file-input');
+        let opened = 0;
+        // the click of the input would open the dialog of the browser
+        input.element().addEventListener('click', (event) => {
+            event.preventDefault();
+            opened += 1;
+        });
+        await page.getByTestId('search-hint').getByRole('button', { name: 'Open file' }).click();
+        expect(opened).toBe(1);
+        await userEvent.upload(input, new File([GPX], 'walk.gpx'));
+        await expect.element(page.getByRole('button', { name: 'Actions for walk.gpx' })).toBeVisible();
     });
 
     test('Горячая клавиша', async () => {

@@ -53,11 +53,15 @@ const outcome = (results: SearchItem[], attribution: Attribution | null): Search
 
 export const OPEN_AS_TRACK = 'Open as track';
 
-// the sources of track links: the services of tracks/import-url.ts and the map links of search/links.ts
-export const SEARCH_HINT =
-    'Search places and coordinates, or paste a link: a map of Google, Yandex, OpenStreetMap, mapy.cz or nakarte; ' +
-    'a track of nakarte, Yandex ruler, OpenStreetMap traces, Tracedetrail or Sports Tracker; ' +
-    'a GPX, KML, KMZ or GeoJSON file.';
+// the lines of the hint under the empty search bar. The link sources are the map links of search/links.ts and the
+// services of tracks/import-url.ts
+export const SEARCH_HINT = {
+    place: 'Place or coordinates',
+    link: 'Link to a map or a track',
+    linkSources:
+        'Google, Yandex, OpenStreetMap, mapy.cz, nakarte, Yandex ruler, OpenStreetMap traces, Tracedetrail, Sports Tracker',
+    file: 'GPX, KML, KMZ or GeoJSON file',
+};
 
 // a link of a service that does not give its tracks (spec map-search, «Ссылки на треки в поиске»): what to do instead
 export function closedServiceMessage(service: string): string {

@@ -1,5 +1,5 @@
 import { PlusIcon, RulerIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
 import { config } from '@/config';
@@ -8,9 +8,11 @@ import { EditPanel } from '@/routing/EditPanel';
 import { useRouteEditing } from '@/routing/editing-context';
 import { SearchBox } from '@/search/SearchBox';
 import { useAppStore } from '@/state/context';
+import { useTrackActions } from '@/tracks/actions-context';
 import { PointPanel } from '@/tracks/PointPanel';
 import { TrackCard } from '@/tracks/TrackCard';
 import { TrackList, TracksButton } from '@/tracks/TrackList';
+import { FirstVisitCard } from './FirstVisitCard';
 
 // «Measure distance»: a track Ruler with distance ticks, and the drawing starts at once (control-ruler.js of the old
 // client)
@@ -36,8 +38,13 @@ function RulerButton() {
 // and the ruler. While a line is in edit or the user places track points, the bar becomes their panel. The track list
 // is a panel below the bar: the Tracks button opens it, and the same button or a press on the map (the MapLibre
 // canvas) closes it, not any click outside: the menus and dialogs of the list live in portals outside the panel.
-export function TopBar({ fetch }: { fetch: typeof window.fetch }) {
+export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firstVisit: boolean }) {
     const editing = useRouteEditing();
+    const actions = useTrackActions();
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [intro, setIntro] = useState(firstVisit);
+    const closeIntro = useCallback(() => setIntro(false), []);
+    const openFile = () => fileInput.current?.click();
     const lineEdited = useAppStore((state) => state.routeEdit !== null);
     const pointMode = useAppStore((state) => state.pointTool !== null);
     const [tracksOpen, setTracksOpen] = useState(false);
@@ -65,7 +72,11 @@ export function TopBar({ fetch }: { fetch: typeof window.fetch }) {
                 className="glass pointer-events-auto relative z-20 flex h-9 min-w-0 flex-1 items-center rounded-full"
                 data-testid="search-bar"
             >
-                <SearchBox sources={{ fetch, corsProxyUrl: config.corsProxyUrl }} />
+                {/* the product name (design first-visit-card): on a phone the field needs the space */}
+                <span className="hidden select-none border-r py-0.5 pr-2.5 pl-3.5 font-medium text-muted-foreground text-sm sm:block">
+                    trailroutine
+                </span>
+                <SearchBox sources={{ fetch, corsProxyUrl: config.corsProxyUrl }} onOpenFile={openFile} />
             </div>
             <TracksButton open={tracksOpen} onToggle={() => setTracksOpen(!tracksOpen)} />
             <Button
@@ -100,6 +111,21 @@ export function TopBar({ fetch }: { fetch: typeof window.fetch }) {
             data-testid="top-bar"
         >
             {bar}
+            {/* the file input of the search hint and of the first visit card: both go away while the file dialog is
+                open, and an input inside them would not deliver the files */}
+            <input
+                ref={fileInput}
+                type="file"
+                multiple
+                hidden
+                data-testid="top-bar-file-input"
+                onChange={(event) => {
+                    closeIntro();
+                    actions.openFiles([...(event.target.files ?? [])]);
+                    event.target.value = '';
+                }}
+            />
+            {intro && !lineEdited && !pointMode && <FirstVisitCard onClose={closeIntro} onOpenFile={openFile} />}
             {/* the card of the selected track is always right under the bar, also with the list open: the editor
                 and the point panel have their own row for the same track */}
             {!lineEdited && !pointMode && <TrackCard />}

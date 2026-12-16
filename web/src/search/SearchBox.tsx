@@ -1,4 +1,4 @@
-import { LoaderCircleIcon, SearchIcon, XIcon } from 'lucide-react';
+import { FileIcon, LinkIcon, LoaderCircleIcon, MapPinIcon, SearchIcon, XIcon } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,7 +23,43 @@ type Shown =
     | { kind: 'results'; results: SearchItem[]; attribution: Attribution | null }
     | { kind: 'error'; message: string };
 
-export function SearchBox({ sources }: { sources: SearchSources }) {
+// What the empty bar understands, one line for each kind (spec map-search, «Hint of the empty search bar»)
+function SearchHint({ onOpenFile }: { onOpenFile: () => void }) {
+    return (
+        <ul
+            className="flex flex-col gap-1.5 px-1 py-0.5 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+            data-testid="search-hint"
+        >
+            <li className="flex gap-2">
+                <MapPinIcon aria-hidden="true" />
+                {SEARCH_HINT.place}
+            </li>
+            <li className="flex gap-2">
+                <LinkIcon aria-hidden="true" />
+                <div>
+                    {SEARCH_HINT.link}
+                    <div className="text-muted-foreground text-xs">{SEARCH_HINT.linkSources}</div>
+                </div>
+            </li>
+            <li className="flex gap-2">
+                <FileIcon aria-hidden="true" />
+                <span className="min-w-0 flex-1">{SEARCH_HINT.file}</span>
+                <Button
+                    size="xs"
+                    variant="outline"
+                    // the focus stays in the bar: Safari does not focus a button on a click, and the panel would
+                    // close before the click
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={onOpenFile}
+                >
+                    Open file
+                </Button>
+            </li>
+        </ul>
+    );
+}
+
+export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onOpenFile: () => void }) {
     const store = useAppStoreApi();
     const trackActions = useTrackActions();
     const [query, setQuery] = useState('');
@@ -171,7 +207,7 @@ export function SearchBox({ sources }: { sources: SearchSources }) {
         // results are a card under the bar
         // biome-ignore lint/a11y/noStaticElementInteractions: the wrapper catches child focus, it is not interactive
         <div
-            className="relative min-w-0 flex-1"
+            className="min-w-0 flex-1"
             data-testid="search"
             onFocus={() => {
                 if (!active) {
@@ -226,11 +262,20 @@ export function SearchBox({ sources }: { sources: SearchSources }) {
                     </Button>
                 )}
             </div>
-            {/* the right edge of the panel is the right edge of the route zone (TopBar.tsx: left-3 and
-                100vw − 4.5rem): wider, it covers the column of the map buttons on a phone */}
+            {/* the panel starts at the left edge of the capsule (the positioned parent in TopBar.tsx), not of the
+                field: the product name is between them. Its right edge is the right edge of the route zone (TopBar.tsx:
+                left-3 and 100vw − 4.5rem): wider, it covers the column of the map buttons on a phone. More opaque than
+                the other glass: inside the glass of the capsule the map is not blurred */}
             {open && (
-                <div className="glass -left-1 absolute top-full z-20 mt-2.5 flex max-h-72 w-[min(26rem,calc(100vw-4.25rem))] flex-col gap-1 overflow-y-auto rounded-xl p-2 text-sm">
-                    {hint && <p className="text-muted-foreground text-xs">{SEARCH_HINT}</p>}
+                <div className="glass absolute top-full left-0 z-20 mt-2 flex max-h-72 w-[min(30rem,calc(100vw-4.5rem))] flex-col gap-1 overflow-y-auto rounded-xl p-2 text-sm [--glass:oklch(1_0_0/0.95)]">
+                    {hint && (
+                        <SearchHint
+                            onOpenFile={() => {
+                                leave();
+                                onOpenFile();
+                            }}
+                        />
+                    )}
                     {tooShort && <p className="text-muted-foreground">Type at least {MIN_QUERY_LENGTH} characters</p>}
                     {!tooShort && shown.kind === 'loading' && (
                         <LoaderCircleIcon
