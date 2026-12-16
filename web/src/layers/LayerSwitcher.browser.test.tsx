@@ -38,7 +38,6 @@ function storedListed(listed: Record<string, boolean>) {
 describe('Подложка и оверлеи', () => {
     test('Сменить подложку', async () => {
         const { map } = await renderApp(tiles);
-        // the catalog basemaps are in the column circles (design custom-bases-in-list)
         await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['L']);
         tiles.requested.length = 0;
@@ -112,27 +111,68 @@ describe('Подложка и оверлеи', () => {
     });
 });
 
-describe('Полный список слоёв', () => {
+describe('All layers in one list', () => {
     test('Полный список', async () => {
         await renderApp(tiles);
         const switcher = await openSwitcher();
-        // without custom layers, the panel has no basemaps
         await expect.element(switcher.getByRole('button', { name: 'Configure layers' })).toBeVisible();
-        expect(switcher.getByText('Google Satellite').elements()).toHaveLength(0);
-        expect(switcher.getByRole('radiogroup').elements()).toHaveLength(0);
-        // the overlays are visible at once, the section is a heading, not a button
-        await expect.element(switcher.getByRole('group', { name: 'Overlays' })).toBeVisible();
-        await expect.element(switcher.getByRole('checkbox', { name: 'Relief shading' })).toBeVisible();
-        expect(switcher.getByRole('button', { name: 'Overlays' }).elements()).toHaveLength(0);
+        // the basemaps go as the circles, the overlays in the stacking order of the catalog
+        expect(rowNames(switcher, 'Basemaps')).toEqual([
+            'OpenFreeMap Outdoor',
+            'Tracestrack Topo',
+            'OpenTopoMap',
+            'OSM Outdoors',
+            'OpenCycleMap',
+            'CyclOSM',
+            'Google Map',
+            'OpenStreetMap',
+            'Google Terrain',
+            'Google Satellite',
+            'Sentinel-2 cloudless',
+            'Satellite by date',
+        ]);
+        expect(rowNames(switcher, 'Overlays')).toEqual([
+            'Mountains by Aleksey Tsvetkov zoom ≥ 2',
+            'Relief shading',
+            'Contour lines zoom ≥ 11',
+            'Strava heatmap (all)',
+            'Strava heatmap (run)',
+            'Strava heatmap (ride)',
+            'Strava heatmap (winter)',
+        ]);
+        await expect.element(switcher.getByRole('radio', { name: 'OpenFreeMap Outdoor' })).toBeChecked();
         await expect.element(switcher.getByRole('button', { name: 'Add custom layer' })).toBeVisible();
     });
 
-    test('Хитмэпов в списке нет', async () => {
-        await renderApp(tiles, '#m=8/46/8&l=Tt/Sa');
-        await expect.poll(() => heatmapButton()?.getAttribute('aria-pressed')).toBe('true');
+    test('Basemap from the list', async () => {
+        const { map } = await renderApp(tiles);
         const switcher = await openSwitcher();
-        await expect.element(switcher.getByRole('checkbox', { name: 'Relief shading' })).toBeVisible();
-        expect(switcher.getByText(/Strava/).elements()).toHaveLength(0);
+        await switcher.getByText('Sentinel-2 cloudless').click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
+        expect(location.hash).toMatch(/l=S2(&|$)/);
+        await expect.element(switcher).toBeVisible();
+        expect(pressed()).toEqual(['false', 'false', 'true']);
+    });
+
+    test('Heatmap from the list', async () => {
+        const { map } = await renderApp(tiles, '#m=8/46/8&l=Of/Sa');
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sa']);
+        const switcher = await openSwitcher();
+        await switcher.getByText('Strava heatmap (ride)').click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sb']);
+        expect(location.hash).toMatch(/l=Of\/Sb(&|$)/);
+        expect(heatmapButton()?.getAttribute('aria-pressed')).toBe('true');
+        // the second click turns it off
+        await switcher.getByText('Strava heatmap (ride)').click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
+    });
+
+    test('List without tile requests', async () => {
+        await renderApp(tiles, '#m=8/46/8&l=O');
+        const switcher = await openSwitcher();
+        // eleven basemaps of the groups have an image from the build
+        await expect.poll(() => switcher.element().querySelectorAll('img').length).toBe(11);
+        expect(tiles.requested.filter((url) => !url.includes('tile.openstreetmap.org'))).toEqual([]);
     });
 
     test('Своя подложка в списке', async () => {
@@ -151,25 +191,54 @@ describe('Полный список слоёв', () => {
         const switcher = await openSwitcher();
         const radio = switcher.getByRole('radio', { name: 'My winter map' });
         await expect.element(radio).not.toBeChecked();
-        expect(switcher.getByText('Google Satellite').elements()).toHaveLength(0);
         await switcher.getByText('My winter map').click();
         await expect.poll(() => mapLayerIds(map)).toEqual([code]);
     });
+});
 
-    test('Оверлеи без сворачивания', async () => {
-        storedListed({ Nm: true, Gbt: true });
-        await renderApp(tiles, '#m=8/46/8&l=Tt/Hs');
+describe('Search in the layer list', () => {
+    test('Find a hidden layer', async () => {
+        const { map } = await renderApp(tiles);
         const switcher = await openSwitcher();
-        // both the usual and the rare groups are expanded, there is nothing to collapse
-        await expect.element(switcher.getByRole('group', { name: 'Overlays' })).toBeVisible();
-        await expect.element(switcher.getByRole('checkbox', { name: 'Relief shading' })).toBeChecked();
-        await expect.element(switcher.getByRole('group', { name: 'Norway' })).toBeVisible();
-        await expect.element(switcher.getByRole('checkbox', { name: 'Norway topo' })).toBeVisible();
-        await expect.element(switcher.getByRole('group', { name: 'Topo maps' })).toBeVisible();
-        // the label of the row with a minimum zoom is "Great Britain Topo zoom ≥ 12", and browser mode compares the
-        // full name
-        await expect.element(switcher.getByRole('checkbox', { name: /^Great Britain Topo/u })).toBeVisible();
-        expect(switcher.element().querySelectorAll('[aria-expanded]')).toHaveLength(0);
+        expect(switcher.getByText('Norway topo').elements()).toHaveLength(0);
+        await switcher.getByLabelText('Find a layer').fill('norway');
+        await expect.element(switcher.getByText('Norway topo')).toBeVisible();
+        expect(rowNames(switcher, 'Overlays')).toEqual(['Norway roads', 'Norway paper map', 'Norway topo']);
+        expect(switcher.getByRole('radio').elements()).toHaveLength(0);
+        await switcher.getByText('Norway topo').click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Nm']);
+        // the list opens again without the query and has the layer, because it is on the map
+        await userEvent.keyboard('{Escape}');
+        await expect.element(switcher).not.toBeInTheDocument();
+        const again = await openSwitcher();
+        await expect.element(again.getByLabelText('Find a layer')).toHaveValue('');
+        await expect.element(again.getByRole('checkbox', { name: 'Norway topo' })).toBeChecked();
+        expect(again.getByText('Norway roads').elements()).toHaveLength(0);
+    });
+
+    test('Nothing found', async () => {
+        await renderApp(tiles);
+        const switcher = await openSwitcher();
+        await switcher.getByLabelText('Find a layer').fill('zzz');
+        await expect.element(switcher.getByText('No layers found')).toBeVisible();
+        await expect.element(switcher.getByRole('button', { name: 'Configure layers' })).toBeVisible();
+        await expect.element(switcher.getByRole('button', { name: 'Add custom layer' })).toBeVisible();
+    });
+});
+
+describe('Name of a column button', () => {
+    test('Name on hover', async () => {
+        await renderApp(tiles);
+        const circle = page.getByRole('button', { name: 'Google Satellite', exact: true });
+        await userEvent.hover(circle);
+        // the text is only in the label: the circle has the name in aria-label
+        const label = page.getByText('Google Satellite', { exact: true });
+        await expect.element(label).toBeVisible();
+        expect(label.element().getBoundingClientRect().right).toBeLessThan(
+            circle.element().getBoundingClientRect().left,
+        );
+        await userEvent.unhover(circle);
+        await expect.element(label).not.toBeInTheDocument();
     });
 });
 
@@ -186,29 +255,20 @@ describe('Единый вид меню', () => {
         const dialogRow = size(dialog.element().querySelector('label') as Element);
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         await expect.element(dialog).not.toBeInTheDocument();
-        // the menu does not open in the same tick as the click: under the load of a full run the item is not there
-        // yet, so wait first
-        await page.getByRole('button', { name: 'Topo layers', exact: true }).click();
-        const radio = page.getByRole('menuitemradio').first();
-        await expect.element(radio).toBeVisible();
-        const radioItem = size(radio.element());
-        await userEvent.keyboard('{Escape}');
-        await expect.element(radio).not.toBeInTheDocument();
         await page.getByRole('button', { name: 'Tracks menu', exact: true }).click();
         const menuItem = page.getByRole('menuitem').first();
         await expect.element(menuItem).toBeVisible();
         const item = size(menuItem.element());
         // 14 px, a 24 px row: the uniformity rule for menus and lists (AGENTS.md, design uniform-layer-menus)
-        expect({ row, dialogRow, radioItem, item }).toEqual({
+        expect({ row, dialogRow, item }).toEqual({
             row: [24, '14px'],
             dialogRow: [24, '14px'],
-            radioItem: [24, '14px'],
             item: [24, '14px'],
         });
     });
 });
 
-// The basemap circles and the heatmap button are column buttons with aria-pressed (the menu badges do not have it): the
+// The buttons of the column: the
 // first three are the circles, then the heatmap button and the dated imagery button (design custom-bases-in-list)
 function columnButtons() {
     const group = page.getByRole('group', { name: 'Quick layers' }).element();
@@ -219,22 +279,19 @@ const names = () => circles().map((button) => button.getAttribute('aria-label'))
 const pressed = () => circles().map((button) => button.getAttribute('aria-pressed'));
 const heatmapButton = () => columnButtons()[3];
 
-// the badge menu of a circle or a button: the badge name is the group name (quick-layers.ts)
-async function openMenu(group: string) {
-    await page.getByRole('button', { name: group, exact: true }).click();
-    const menu = page.getByRole('menu', { name: group });
-    await expect.element(menu).toBeVisible();
-    return menu;
+// the rows of one part of the list, with the zoom hint
+function rowNames(switcher: ReturnType<typeof page.getByTestId>, part: string) {
+    const group = switcher.getByRole('group', { name: part }).element();
+    return [...group.querySelectorAll('label[data-layer]')].map((row) => row.textContent?.trim());
 }
 
-function menuItems(menu: ReturnType<typeof page.getByRole>) {
-    return menu.getByRole('menuitemradio').elements();
+// a choice in All layers; the list stays open after it
+async function pick(title: string) {
+    const switcher = await openSwitcher();
+    await switcher.getByText(title, { exact: true }).click();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(switcher).not.toBeInTheDocument();
 }
-const itemNames = (menu: ReturnType<typeof page.getByRole>) => menuItems(menu).map((item) => item.textContent);
-const checkedItems = (menu: ReturnType<typeof page.getByRole>) =>
-    menuItems(menu)
-        .filter((item) => item.getAttribute('aria-checked') === 'true')
-        .map((item) => item.textContent);
 
 describe('Превью подложек справа', () => {
     test('Превью без настроек', async () => {
@@ -307,25 +364,8 @@ describe('Контраст кнопок столбца', () => {
             expect(shadow).toMatch(/rgba\(0, 0, 0, 0\.35\) 0px 1px 4px/u);
         }
         const group = page.getByRole('group', { name: 'Quick layers' }).element();
-        const badges = [...group.querySelectorAll('button[aria-haspopup]')];
-        expect(badges.map((badge) => badge.getAttribute('aria-label'))).toEqual([
-            'Topo layers',
-            'Map layers',
-            'Satellite layers',
-            'Strava heatmaps',
-        ]);
-        for (const badge of badges) {
-            const style = getComputedStyle(badge);
-            expect(style.color).toBe('rgb(255, 255, 255)');
-            expect(style.borderTopColor).toBe('rgb(255, 255, 255)');
-            expect(style.borderTopWidth).toBe('2px');
-            // the dark gray background is neutral-700 of the Tailwind palette; Chromium writes the gray hue as 0 or as
-            // none
-            expect(style.backgroundColor).toMatch(/^oklch\(0\.371 0 (0|none)\)$/u);
-            // the badge is over the circle: at its middle is the badge itself, not the circle
-            const box = badge.getBoundingClientRect();
-            expect(badge.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))).toBe(true);
-        }
+        // the menus of the column are gone (design layers-one-list)
+        expect(group.querySelectorAll('button[aria-haspopup]')).toHaveLength(0);
     });
 });
 
@@ -369,75 +409,13 @@ describe('Переключатели оверлеев справа', () => {
     });
 });
 
-describe('Меню слоёв столбца', () => {
-    test('Меню без настроек', async () => {
-        await renderApp(tiles);
-        const expected: [string, string[], string[]][] = [
-            [
-                'Topo layers',
-                ['OpenFreeMap Outdoor', 'Tracestrack Topo', 'OpenTopoMap', 'OSM Outdoors', 'OpenCycleMap', 'CyclOSM'],
-                ['OpenFreeMap Outdoor'],
-            ],
-            ['Map layers', ['Google Map', 'OpenStreetMap', 'Google Terrain'], []],
-            ['Satellite layers', ['Google Satellite', 'Sentinel-2 cloudless'], []],
-            [
-                'Strava heatmaps',
-                ['Strava heatmap (all)', 'Strava heatmap (run)', 'Strava heatmap (ride)', 'Strava heatmap (winter)'],
-                [],
-            ],
-        ];
-        for (const [group, items, checked] of expected) {
-            const menu = await openMenu(group);
-            expect(itemNames(menu)).toEqual(items);
-            expect(checkedItems(menu)).toEqual(checked);
-            await userEvent.keyboard('{Escape}');
-            await expect.element(menu).not.toBeInTheDocument();
-        }
-    });
-
-    test('Подложка из меню', async () => {
-        const { map } = await renderApp(tiles);
-        const menu = await openMenu('Satellite layers');
-        await menu.getByRole('menuitemradio', { name: 'Sentinel-2 cloudless' }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
-        expect(location.hash).toMatch(/l=S2(&|$)/);
-        await expect.element(menu).not.toBeInTheDocument();
-        expect(pressed()).toEqual(['false', 'false', 'true']);
-    });
-
-    test('Хитмэп из меню', async () => {
-        const { map } = await renderApp(tiles, '#m=8/46/8&l=Tt/Sa');
-        await expect.poll(() => mapLayerIds(map)).toEqual(['Tt', 'Sa']);
-        const menu = await openMenu('Strava heatmaps');
-        expect(checkedItems(menu)).toEqual(['Strava heatmap (all)']);
-        await menu.getByRole('menuitemradio', { name: 'Strava heatmap (ride)' }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['Tt', 'Sb']);
-        expect(location.hash).toMatch(/l=Tt\/Sb(&|$)/);
-        expect(heatmapButton()?.getAttribute('aria-pressed')).toBe('true');
-    });
-
-    test('Скрытая подложка не в меню', async () => {
-        storedListed({ Otm: false });
-        await renderApp(tiles);
-        const menu = await openMenu('Topo layers');
-        expect(itemNames(menu)).toEqual([
-            'OpenFreeMap Outdoor',
-            'Tracestrack Topo',
-            'OSM Outdoors',
-            'OpenCycleMap',
-            'CyclOSM',
-        ]);
-    });
-});
-
-describe('Меню слоёв столбца: перезагрузка', () => {
-    test('Слой из меню после перезагрузки', async () => {
+describe('Настройка списка слоёв: слой на карте', () => {
+    test('Hidden layer on the map', async () => {
         const first = await renderApp(tiles);
-        const menu = await openMenu('Topo layers');
-        await menu.getByRole('menuitemradio', { name: 'OpenTopoMap' }).click();
-        await expect.poll(() => mapLayerIds(first.map)).toEqual(['Otm']);
-        // uncheck the layer that is on the map now: it stays on the map and in the menu while it is selected
         const switcher = await openSwitcher();
+        await switcher.getByText('OpenTopoMap').click();
+        await expect.poll(() => mapLayerIds(first.map)).toEqual(['Otm']);
+        // uncheck the layer that is on the map now: it stays on the map and in the list while it is selected
         await switcher.getByText('Configure layers').click();
         const dialog = page.getByRole('dialog');
         await dialog.getByText('OpenTopoMap').click();
@@ -452,14 +430,13 @@ describe('Меню слоёв столбца: перезагрузка', () => {
         await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['L']);
         // the own address of the previous visit does not bring back the removed check mark
-        expect(itemNames(await openMenu('Topo layers'))).not.toContain('OpenTopoMap');
+        expect(rowNames(await openSwitcher(), 'Basemaps')).not.toContain('OpenTopoMap');
     });
 });
 
 describe('Круг помнит выбор типа', () => {
     async function pickSentinel(map: Awaited<ReturnType<typeof renderApp>>['map']) {
-        const menu = await openMenu('Satellite layers');
-        await menu.getByRole('menuitemradio', { name: 'Sentinel-2 cloudless' }).click();
+        await pick('Sentinel-2 cloudless');
         await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
         await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
@@ -475,8 +452,7 @@ describe('Круг помнит выбор типа', () => {
 
     test('Кнопка хитмэпа помнит выбор', async () => {
         const { map } = await renderApp(tiles);
-        const menu = await openMenu('Strava heatmaps');
-        await menu.getByRole('menuitemradio', { name: 'Strava heatmap (run)' }).click();
+        await pick('Strava heatmap (run)');
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sr']);
         await page.getByRole('button', { name: 'Strava heatmap (run)', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
@@ -548,30 +524,19 @@ describe('Круг помнит выбор типа', () => {
 describe('Настройка списка слоёв', () => {
     test('Скрыть слой из списка', async () => {
         await renderApp(tiles);
-        let menu = await openMenu('Topo layers');
-        expect(itemNames(menu)).toContain('CyclOSM');
-        await userEvent.keyboard('{Escape}');
         const switcher = await openSwitcher();
+        expect(rowNames(switcher, 'Basemaps')).toContain('CyclOSM');
         await switcher.getByText('Configure layers').click();
         const dialog = page.getByRole('dialog');
         await dialog.getByText('CyclOSM').click();
         await dialog.getByRole('button', { name: 'Ok' }).click();
         await expect.element(dialog).not.toBeInTheDocument();
-        menu = await openMenu('Topo layers');
-        expect(itemNames(menu)).toEqual([
-            'OpenFreeMap Outdoor',
-            'Tracestrack Topo',
-            'OpenTopoMap',
-            'OSM Outdoors',
-            'OpenCycleMap',
-        ]);
-        await userEvent.keyboard('{Escape}');
+        expect(rowNames(await openSwitcher(), 'Basemaps')).not.toContain('CyclOSM');
 
         // after the reload, it is hidden too
         await cleanup();
         await renderApp(tiles);
-        menu = await openMenu('Topo layers');
-        expect(itemNames(menu)).not.toContain('CyclOSM');
+        expect(rowNames(await openSwitcher(), 'Basemaps')).not.toContain('CyclOSM');
     });
 });
 

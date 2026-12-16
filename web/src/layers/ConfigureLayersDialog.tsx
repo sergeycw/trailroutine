@@ -11,8 +11,8 @@ import { isListed, listedByDefault } from './settings';
 // Layer list settings, as LayersConfigDialog of the old client (leaflet.control.layers.configure): layers by group,
 // each with an "in the list" check box. Reset sets the defaults (listedByDefault), Cancel keeps the list, Ok saves it.
 // Layers have no hotkeys (owner decision, design add-web-map-layers). The dialog does not show the column buttons (the
-// first layers of the groups and dated imagery): they are always in the column, and the check box has no effect on
-// them (design custom-bases-in-list).
+// first layers of the groups and dated imagery): they are always in the column and in All layers, and the check box has
+// no effect on them (design custom-bases-in-list).
 
 type Draft = Record<string, boolean>;
 

@@ -171,8 +171,8 @@ export function saveSettings(storage: Storage | null, settings: LayerSettings): 
     }
 }
 
-// The default of the Configure layers check box: the user added a custom layer personally; a column group layer is in
-// the group menu (quick-layers.ts), and the check box is its place there (design custom-bases-in-list); for the rest,
+// The default of the Configure layers check box: the user added a custom layer personally; a column group layer is one
+// of the layers that its button selects (quick-layers.ts, design custom-bases-in-list); for the rest,
 // isDefault of the catalog
 export function listedByDefault(layer: LayerDef): boolean {
     return isCustomLayerCode(layer.code) || quickGroupOf(layer.code) !== undefined || layer.isDefault;

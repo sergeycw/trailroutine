@@ -189,12 +189,8 @@ test('Сохранённые настройки со старыми кодами
     await page.goto('./');
     const switcher = await openSwitcher(page);
     await expect(switcher.getByText('Custom overlay')).toBeVisible();
-    // the hidden basemap Co is not in the menu of its circle (design custom-bases-in-list)
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Topo layers', exact: true }).click();
-    const menu = page.getByRole('menu', { name: 'Topo layers' });
-    await expect(menu.getByRole('menuitemradio', { name: 'OpenFreeMap Outdoor' })).toBeVisible();
-    await expect(menu.getByRole('menuitemradio', { name: 'CyclOSM' })).toHaveCount(0);
+    await expect(switcher.getByRole('radio', { name: 'OpenFreeMap Outdoor' })).toBeVisible();
+    await expect(switcher.getByRole('radio', { name: 'CyclOSM' })).toHaveCount(0);
     expect(errors).toEqual([]);
 });
 
