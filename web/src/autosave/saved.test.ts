@@ -55,6 +55,11 @@ describe('трек → запись → трек', () => {
         ]);
     });
 
+    test('the ruler is not in the record', () => {
+        const saved = toSaved([track({ segments: [[A, C]], temporary: true }), track({ name: 'Walk' })]);
+        expect(saved.tracks.map((item) => item.name)).toEqual(['Walk']);
+    });
+
     test('свой цвет туда и обратно, номер палитры из старой записи — как раньше', () => {
         const saved = toSaved([track({ segments: [[A, C]], color: '#14b8a6' })]);
         expect(fromSaved(saved)?.[0].color).toBe('#14b8a6');

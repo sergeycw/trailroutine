@@ -238,6 +238,10 @@ function bind(
         if (place) {
             return 'waypoint' in place ? { kind: 'waypoint', index: place.waypoint } : { kind: 'line', place };
         }
+        // past the line of the ruler: another target would end the edit, and with it the measurement
+        if (edit?.ruler) {
+            return null;
+        }
         const trackPoint = trackPointAt(map, store, point);
         if (trackPoint) {
             return { kind: 'point', ...trackPoint };
@@ -646,22 +650,21 @@ function bind(
         }
         // drawing, point placing and Join/Shortcut choice clicks belong to the editor (design add-web-search-panoramas)
         const busy = Boolean(state().routeEdit?.drawing || state().pointTool || state().lineTool);
+        // Street View mode: a free click only searches for a panorama. Before, the click also selected a track line or
+        // ended the edit, and the user got two answers to one click (design modes-and-ruler). The waypoints of the
+        // edited line stay with the editor
+        const edited = state().routeEdit;
+        if (state().streetView.enabled && !busy && !(edited && waypointAt(map, edited, event.point) !== null)) {
+            const at = lngLat(event);
+            const edge = map.unproject([event.point.x + PANORAMA_SEARCH_PX, event.point.y]);
+            void streetView.searchAt(at, distance(at, { lat: edge.lat, lng: edge.lng }));
+            return;
+        }
         // a map click past the search placemark removes it (onMapClick of the old placemark), but not a busy click: the
         // user draws a line to the placemark (design add-web-search-panoramas, «Метка»); a click on the placemark
         // itself does not come here
         if (state().placemark && !busy) {
             state().setPlacemark(null);
-        }
-        // Street View mode: a free click searches for a panorama, and the editor works as usual, as the two independent
-        // click handlers of the old client do («Street View: режим, клик, окно»)
-        // a click on a track point (menu) or on a waypoint belongs to them
-        const onPoint =
-            trackPointAt(map, store, event.point) !== null ||
-            (state().routeEdit !== null && waypointAt(map, state().routeEdit as RouteEditState, event.point) !== null);
-        if (state().streetView.enabled && !busy && !onPoint) {
-            const at = lngLat(event);
-            const edge = map.unproject([event.point.x + PANORAMA_SEARCH_PX, event.point.y]);
-            void streetView.searchAt(at, distance(at, { lat: edge.lat, lng: edge.lng }));
         }
         if (pointToolClick(lngLat(event))) {
             return;
@@ -686,7 +689,7 @@ function bind(
                 }
                 return;
             }
-            if (trackPoint) {
+            if (trackPoint && !edit.ruler) {
                 openPointMenu(trackPoint, event);
                 return;
             }
@@ -695,6 +698,10 @@ function bind(
                 editing.click(nearTo(lngLat(event), anchor), event.originalEvent.altKey);
                 // the rubber band now goes from the new point, not from the previous one
                 rubberBand(lngLat(event));
+                return;
+            }
+            // only Escape and the buttons of its row end a measurement: a click past it does not lose the line
+            if (edit.ruler) {
                 return;
             }
             if (legAt(map, edit, event.point) !== null) {
@@ -812,11 +819,13 @@ function bind(
                 return;
             }
             editing.removeLastDrawn();
-        } else if (edit?.drawing) {
+        } else if (edit?.drawing && !(edit.ruler && key === 'escape')) {
+            // the ruler goes away on the first Escape (owner 2026-12-14), Enter only ends its drawing
             editing.stopDrawing();
             setPreview(null);
         } else {
             editing.stop();
+            setPreview(null);
         }
         event.preventDefault();
     };

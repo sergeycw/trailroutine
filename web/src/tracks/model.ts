@@ -21,8 +21,12 @@ export interface TrackData {
     color?: TrackColor;
     hidden?: boolean;
     // distance ticks on the line: ticks.ts draws them, the item "Show distance marks" of the track menu (TrackList.tsx)
-    // switches them, a ruler track (Measure distance in TopBar.tsx) has them on; links and autosave keep the flag
+    // switches them, the ruler (Measure distance in TopBar.tsx) has them on; links and autosave keep the flag
     measureTicksShown?: boolean;
+    // the line of the ruler (design modes-and-ruler): it is in the store as a track, because the editor and the map
+    // draw tracks, and it lives only while the user measures. The list, links, autosave and feedback do not have it:
+    // they take the tracks through keptTracks
+    temporary?: boolean;
     // route markup by segment (routing/line.ts): routes[i] is for segments[i], null is a plain polyline. The nktk
     // link (the route field of a segment) and autosave keep it, and GPX/KML files do not (design add-web-autosave).
     routes?: readonly (SegmentRoute | null)[];
@@ -63,6 +67,11 @@ export function trackColor(color: TrackColor | undefined): string {
 
 export function geoData(name: string, fields: Partial<GeoData> = {}): GeoData {
     return { name, segments: [], points: [], ...fields };
+}
+
+// the tracks of the user, without the line of the ruler
+export function keptTracks(tracks: readonly Track[]): Track[] {
+    return tracks.filter((track) => !track.temporary);
 }
 
 export function isEmpty(data: TrackData): boolean {

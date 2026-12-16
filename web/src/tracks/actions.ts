@@ -7,7 +7,7 @@ import { boundsOf, wrapLng } from './geometry';
 import { prepareImport } from './import-result';
 import { loadFromUrl } from './import-url';
 import { loadTrackParam } from './links';
-import { type GeoData, geoData, type LatLng, type Track, type TrackColor, type Waypoint } from './model';
+import { type GeoData, geoData, keptTracks, type LatLng, type Track, type TrackColor, type Waypoint } from './model';
 import { parseGeoFile } from './parsers';
 import { ShareError, shareBody, shareLink, storeTracks } from './share';
 import type { TrackSources } from './sources';
@@ -90,6 +90,8 @@ export function createTrackActions({
     elevationTimeout = ELEVATION_TIMEOUT_MS,
 }: TrackActionsDeps) {
     const state = () => store.getState();
+    // the list operations do not touch the line of the ruler
+    const kept = () => keptTracks(state().tracks);
     // tracks whose GPX waits for the elevation API: a second press on «Save as GPX» does not give a second file
     const savingGpx = new Set<string>();
 
@@ -276,7 +278,7 @@ export function createTrackActions({
         // new track from the visible ones: their segments and points, the name of the first visible track (the old
         // client asked for a name; here the user can change it with «Rename»)
         newTrackFromVisible: () => {
-            const visible = state().tracks.filter((track) => track.visible);
+            const visible = kept().filter((track) => track.visible);
             if (visible.length === 0) {
                 return;
             }
@@ -311,11 +313,11 @@ export function createTrackActions({
                 routes: track.segments.map((line, i) => reverseRoute(track.routes?.[i], line.length)),
             }),
         remove: (track: Track) => removeWithUndo([track.id]),
-        removeAll: () => removeWithUndo(state().tracks.map((track) => track.id)),
+        removeAll: () => removeWithUndo(kept().map((track) => track.id)),
         removeHidden: () =>
             removeWithUndo(
-                state()
-                    .tracks.filter((t) => !t.visible)
+                kept()
+                    .filter((t) => !t.visible)
                     .map((t) => t.id),
             ),
         // Shift+click on the checkbox shows only this track (onTrackCheckboxClicked of the old client)
@@ -324,7 +326,7 @@ export function createTrackActions({
                 state().updateTrack(track.id, { visible });
                 return;
             }
-            for (const other of state().tracks) {
+            for (const other of kept()) {
                 state().updateTrack(other.id, { visible: other.id === track.id });
             }
         },
@@ -370,8 +372,8 @@ export function createTrackActions({
         },
         saveKml: (track: Track) => save(() => exportTrack(track, 'kml')),
         copyTrackLink: (track: Track) => copyLink([track], true),
-        copyAllLink: () => copyLink(state().tracks),
-        copyVisibleLink: () => copyLink(state().tracks.filter((track) => track.visible)),
+        copyAllLink: () => copyLink(kept()),
+        copyVisibleLink: () => copyLink(kept().filter((track) => track.visible)),
     };
 }
 

@@ -1,5 +1,5 @@
 import { isRouteShape, routeFits, type SegmentRoute, settledRoute } from '@/routing/line';
-import type { GeoData, LatLng, Track, TrackColor, Waypoint } from '@/tracks/model';
+import { type GeoData, keptTracks, type LatLng, type Track, type TrackColor, type Waypoint } from '@/tracks/model';
 
 // The record of the working set in IndexedDB (design add-web-autosave, «Автосохранение: структура в IndexedDB»):
 // exact coordinates without rounding and simplification, so the waypoint indexes of the markup stay correct as they
@@ -54,7 +54,7 @@ function savedRoute(line: readonly LatLng[], route: SegmentRoute | null | undefi
 export function toSaved(tracks: readonly Track[]): SavedSet {
     return {
         version: SAVED_VERSION,
-        tracks: tracks.map((track) => ({
+        tracks: keptTracks(tracks).map((track) => ({
             name: track.name,
             color: track.color,
             visible: track.visible,

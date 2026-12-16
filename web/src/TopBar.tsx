@@ -6,6 +6,7 @@ import { config } from '@/config';
 import { cn } from '@/lib/utils';
 import { EditPanel } from '@/routing/EditPanel';
 import { useRouteEditing } from '@/routing/editing-context';
+import { RulerPanel } from '@/routing/RulerPanel';
 import { SearchBox } from '@/search/SearchBox';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from '@/tracks/actions-context';
@@ -14,8 +15,8 @@ import { TrackCard } from '@/tracks/TrackCard';
 import { TrackList, TracksButton } from '@/tracks/TrackList';
 import { FirstVisitCard } from './FirstVisitCard';
 
-// «Measure distance»: a track Ruler with distance ticks, and the drawing starts at once (control-ruler.js of the old
-// client)
+// «Measure distance»: a temporary line with distance ticks, and the drawing starts at once (design modes-and-ruler; in
+// the old client, control-ruler.js, the line was a track of the list)
 function RulerButton() {
     const editing = useRouteEditing();
     return (
@@ -25,9 +26,7 @@ function RulerButton() {
             className={ROUND_BUTTON}
             aria-label="Measure distance"
             title="Measure distance"
-            onPointerEnter={editing.prepare}
-            onFocus={editing.prepare}
-            onClick={() => editing.newTrack('Ruler', { measureTicksShown: true })}
+            onClick={editing.measure}
         >
             <RulerIcon />
         </Button>
@@ -46,6 +45,7 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
     const closeIntro = useCallback(() => setIntro(false), []);
     const openFile = () => fileInput.current?.click();
     const lineEdited = useAppStore((state) => state.routeEdit !== null);
+    const measuring = useAppStore((state) => state.routeEdit?.ruler === true);
     const pointMode = useAppStore((state) => state.pointTool !== null);
     const [tracksOpen, setTracksOpen] = useState(false);
 
@@ -98,7 +98,7 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
         </div>
     );
     if (lineEdited) {
-        bar = <EditPanel />;
+        bar = measuring ? <RulerPanel /> : <EditPanel />;
     } else if (pointMode) {
         bar = <PointPanel />;
     }

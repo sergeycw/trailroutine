@@ -1,5 +1,5 @@
 import { MessageSquareTextIcon, PaperclipIcon, XIcon } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { config } from '@/config';
 import { useAppStore } from '@/state/context';
+import { keptTracks } from '@/tracks/model';
 import { type FeedbackResult, filesBytes, MAX_FILES, MAX_FILES_BYTES, sendFeedback } from './send';
 
 // The feedback button at the bottom right and its form (change add-feedback, spec feedback; the draft was approved by
@@ -46,7 +47,8 @@ export function FeedbackButton({ fetch, notify }: FeedbackButtonProps) {
     const [withTracks, setWithTracks] = useState(true);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const tracks = useAppStore((state) => state.tracks);
+    const allTracks = useAppStore((state) => state.tracks);
+    const tracks = useMemo(() => keptTracks(allTracks), [allTracks]);
     const fileInput = useRef<HTMLInputElement>(null);
     const formId = useId();
     const tooBig = files.length > MAX_FILES || filesBytes(files) > MAX_FILES_BYTES;

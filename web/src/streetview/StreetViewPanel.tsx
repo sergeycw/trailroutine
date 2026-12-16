@@ -1,22 +1,18 @@
 import { LoaderCircleIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useBottomPanels } from '@/bottom-panels';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { useAppStore, useAppStoreApi } from '@/state/context';
 import type { StreetViewViewer } from './api';
 import { useStreetView } from './context';
 import { UNAVAILABLE_MESSAGE } from './controller';
 
 // The panorama panel (design add-web-search-panoramas, «Панель панорамы»): at the bottom, full width, above the
-// elevation profile (--profile-inset). The profile button, the attribution and the toasts are above it by
+// elevation profile (--profile-inset) or to the right of it (bottom-panels.ts). The profile button, the attribution and the toasts are above it by
 // --bottom-inset (App). The panel creates the window at the first open, and the window lives while the mode is on:
 // close hides the panel, and turn-off of the mode removes the panel together with the window.
-
-// with the elevation profile, the panorama height is smaller: both panels at full height on a 390×844 phone would
-// leave ≈ 100 px to the map (screenshots of 2026-10-09)
-export function panoramaHeight(withProfile: boolean): string {
-    return withProfile ? 'min(30dvh, 20rem)' : 'min(45dvh, 28rem)';
-}
 
 function Viewer({ open }: { open: boolean }) {
     const store = useAppStoreApi();
@@ -106,7 +102,7 @@ function Viewer({ open }: { open: boolean }) {
 export function StreetViewPanel() {
     const enabled = useAppStore((state) => state.streetView.enabled);
     const open = useAppStore((state) => state.streetView.pano !== null);
-    const withProfile = useAppStore((state) => state.profile !== null);
+    const { panoramaHeight, sideBySide } = useBottomPanels();
     const streetView = useStreetView();
     if (!enabled) {
         return null;
@@ -116,8 +112,11 @@ export function StreetViewPanel() {
             role="region"
             aria-label="Street View"
             size="sm"
-            className="pointer-events-auto absolute inset-x-3 z-10 flex flex-col gap-0 py-0 data-[open=false]:hidden"
-            style={{ height: panoramaHeight(withProfile), bottom: 'calc(var(--profile-inset) + 0.75rem)' }}
+            className={cn(
+                'pointer-events-auto absolute right-3 z-10 flex flex-col gap-0 py-0 data-[open=false]:hidden',
+                sideBySide ? 'left-[calc(50%+0.375rem)]' : 'left-3',
+            )}
+            style={{ height: panoramaHeight, bottom: 'calc(var(--profile-inset) + 0.75rem)' }}
             data-open={open}
             data-testid="street-view-panel"
         >

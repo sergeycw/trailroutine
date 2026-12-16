@@ -13,8 +13,11 @@ import type { AppState } from '@/state/store';
 const hasLines = (segments: readonly (readonly unknown[])[]) => segments.some((segment) => segment.length > 1);
 
 // The track of the button: the edited track, if it has lines and its profile is not open. A track at rest opens its
-// profile from its card and from its menu
+// profile from its card and from its menu, the ruler has no profile (owner 2026-12-14, design modes-and-ruler)
 function profileTrackId(state: AppState): string | null {
+    if (state.routeEdit?.ruler) {
+        return null;
+    }
     const track = state.tracks.find((item) => item.id === state.routeEdit?.trackId);
     return track && hasLines(track.segments) && state.profile?.trackId !== track.id ? track.id : null;
 }

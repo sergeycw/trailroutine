@@ -51,9 +51,9 @@ test('Измерить расстояние', async ({ page }) => {
     // ≈ 3.56 m per pixel at z15 near Tbilisi: 340 px ≈ 1.2 km
     await clickMap(page, { dx: -170, dy: 40 });
     await clickMap(page, { dx: 170, dy: 40 });
-    // while the line is drawn, the length is in the editor of the top bar
-    await expect(page.getByTestId('edit-panel').getByRole('textbox', { name: 'Track name' })).toHaveValue('Ruler');
-    await expect(page.getByTestId('edit-length')).toHaveText(/^1\.2\d km$/u);
-    await page.getByRole('button', { name: 'Finish editing' }).click();
-    await expect(page.getByTestId('edit-panel')).toHaveCount(0);
+    await expect(page.getByTestId('ruler-length')).toHaveText(/^1\.2\d km$/u);
+    await page.getByRole('button', { name: 'Finish measuring' }).click();
+    await expect(page.getByTestId('ruler-panel')).toHaveCount(0);
+    // the measurement is not in the track list
+    await expect(page.getByRole('button', { name: 'Tracks', exact: true })).toBeVisible();
 });

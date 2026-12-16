@@ -104,6 +104,7 @@ describe('редактируемая линия', () => {
         drawing: null,
         canUndo: false,
         canRedo: false,
+        ruler: false,
         revision: 0,
     };
 

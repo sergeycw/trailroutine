@@ -4,11 +4,12 @@ import { type Ref, useCallback, useEffect, useRef, useState } from 'react';
 import { type AutosaveStorage, startAutosave } from '@/autosave/autosave';
 import { indexedDbStorage } from '@/autosave/idb';
 import { legacySessionSource } from '@/autosave/legacy-session';
+import { useBottomPanels } from '@/bottom-panels';
 import { Toaster, toast } from '@/components/ui/toast';
 import { config } from '@/config';
 import { ElevationProfileContext } from '@/elevation/context';
 import { createElevationProfile } from '@/elevation/controller';
-import { ElevationProfile, PROFILE_HEIGHT } from '@/elevation/ElevationProfile';
+import { ElevationProfile } from '@/elevation/ElevationProfile';
 import { getEngine } from '@/engine/engine';
 import { FeedbackButton } from '@/feedback/FeedbackButton';
 import { createFallbackGate } from '@/layers/basemap-fallback';
@@ -19,7 +20,7 @@ import { createRouteEditing } from '@/routing/editing';
 import { RouteEditingContext } from '@/routing/editing-context';
 import { MapMenu } from '@/routing/MapMenu';
 import { createRouter, type Router } from '@/routing/router';
-import { AppStoreContext, useAppStore } from '@/state/context';
+import { AppStoreContext } from '@/state/context';
 import { parseHash, parseView } from '@/state/hash';
 import type { AppStore } from '@/state/store';
 import { bindAppStore, startAppStore } from '@/state/sync';
@@ -28,7 +29,7 @@ import { StreetViewContext } from '@/streetview/context';
 import { createStreetView } from '@/streetview/controller';
 import { COVERAGE_CODE, COVERAGE_TITLE } from '@/streetview/coverage';
 import { googleStreetView } from '@/streetview/google';
-import { panoramaHeight, StreetViewPanel } from '@/streetview/StreetViewPanel';
+import { StreetViewPanel } from '@/streetview/StreetViewPanel';
 import { createTrackActions, type NoticeAction, type TrackActionsDeps } from '@/tracks/actions';
 import { TrackActionsContext } from '@/tracks/actions-context';
 import type { Place } from '@/tracks/auto-name';
@@ -100,24 +101,24 @@ interface AppProps {
     now?: () => Date;
 }
 
-// The height of the bottom panels is in CSS variables on <html>: the panorama goes above the elevation profile
-// (--profile-inset); the profile button, the map attribution and the toasts go above both (--bottom-inset), and the
-// top bar with the editor panels (TopBar.tsx) limits its height by it. The variables are on <html>, because Base UI
-// renders the toasts into a portal outside <main>
+// The height of the bottom panels is in CSS variables on <html>: a panorama above the elevation profile starts at
+// --profile-inset; the profile button, the map attribution and the toasts go above both (--bottom-inset), and the top
+// bar with the editor panels (TopBar.tsx) limits its height by it. The variables are on <html>, because Base UI renders
+// the toasts into a portal outside <main>
 function BottomInset() {
-    const profile = useAppStore((state) => state.profile !== null);
-    const panorama = useAppStore((state) => state.streetView.enabled && state.streetView.pano !== null);
+    const { profile, panorama, sideBySide, profileHeight, panoramaHeight } = useBottomPanels();
     useEffect(() => {
         const root = document.documentElement;
-        const profileInset = profile ? `(${PROFILE_HEIGHT} + 0.75rem)` : '0px';
-        const panoramaInset = panorama ? `(${panoramaHeight(profile)} + 0.75rem)` : '0px';
-        root.style.setProperty('--profile-inset', profile ? `calc${profileInset}` : '0px');
+        const profileInset = profile ? `(${profileHeight} + 0.75rem)` : '0px';
+        // side by side, both panels have one height, and the panorama stands at the bottom of the window
+        const panoramaInset = panorama && !sideBySide ? `(${panoramaHeight} + 0.75rem)` : '0px';
+        root.style.setProperty('--profile-inset', profile && !sideBySide ? `calc${profileInset}` : '0px');
         root.style.setProperty('--bottom-inset', `calc(${profileInset} + ${panoramaInset})`);
         return () => {
             root.style.removeProperty('--profile-inset');
             root.style.removeProperty('--bottom-inset');
         };
-    }, [profile, panorama]);
+    }, [profile, panorama, sideBySide, profileHeight, panoramaHeight]);
     return null;
 }
 

@@ -974,8 +974,8 @@ describe('Name of a new track', () => {
         await page.getByRole('button', { name: 'Measure distance' }).click();
         await click(map, A);
         await click(map, C);
-        await expect.poll(() => waypoints(map)).toHaveLength(2);
-        expect(nameField().value).toBe('Ruler');
+        await page.getByRole('button', { name: 'Keep as track' }).click();
+        await expect.element(page.getByTestId('track-card').getByText('Omalo → Dochu')).toBeVisible();
     });
 
     // the vector basemap with the tile fixture: each tile has the peak Kazbegi of the fixture

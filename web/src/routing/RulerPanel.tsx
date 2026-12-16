@@ -1,0 +1,72 @@
+import { CheckIcon, ListPlusIcon, Redo2Icon, RulerIcon, Undo2Icon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useAppStore } from '@/state/context';
+import { formatLength, tracksLength } from '@/tracks/geometry';
+import { useRouteEditing } from './editing-context';
+
+// The row of the ruler in place of the search (design modes-and-ruler): the length, Undo and Redo, «Keep as track» and
+// the check mark that ends the measurement. No color, name, routing and «Share» of the editor row (EditPanel): the line
+// is temporary and its legs are straight.
+export function RulerPanel() {
+    const editing = useRouteEditing();
+    const edit = useAppStore((state) => state.routeEdit);
+    const track = useAppStore((state) => state.tracks.find((item) => item.id === state.routeEdit?.trackId));
+    if (!edit || !track) {
+        return null;
+    }
+    return (
+        <div
+            className="glass pointer-events-auto flex h-13 w-full items-center gap-1 rounded-xl px-2"
+            data-testid="ruler-panel"
+            data-drawing={edit.drawing || undefined}
+        >
+            <RulerIcon aria-hidden="true" className="mx-1 size-4 shrink-0 text-muted-foreground" />
+            <div className="flex min-w-0 flex-1 flex-col px-1">
+                <span className="whitespace-nowrap font-medium text-sm tabular-nums" data-testid="ruler-length">
+                    {formatLength(tracksLength(track.segments))}
+                </span>
+                {/* on a phone the row has no room for it */}
+                <span className="truncate text-muted-foreground text-xs max-sm:hidden">Straight-line distance</span>
+            </div>
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Undo"
+                title="Undo (Cmd/Ctrl+Z)"
+                disabled={!edit.canUndo}
+                onClick={editing.undo}
+            >
+                <Undo2Icon />
+            </Button>
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Redo"
+                title="Redo (Cmd/Ctrl+Shift+Z)"
+                disabled={!edit.canRedo}
+                onClick={editing.redo}
+            >
+                <Redo2Icon />
+            </Button>
+            {/* a text button also on a phone: it is the only way to save the line */}
+            <Button
+                variant="ghost"
+                size="sm"
+                disabled={edit.line.waypoints.length < 2}
+                onClick={editing.keepMeasurement}
+            >
+                <ListPlusIcon />
+                Keep as track
+            </Button>
+            <Button
+                size="icon-sm"
+                className="rounded-full"
+                aria-label="Finish measuring"
+                title="Finish measuring (Esc)"
+                onClick={editing.stop}
+            >
+                <CheckIcon />
+            </Button>
+        </div>
+    );
+}
