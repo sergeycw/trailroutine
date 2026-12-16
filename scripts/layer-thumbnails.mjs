@@ -21,6 +21,7 @@ import {fileURLToPath} from 'node:url';
 import {buildCatalog} from '../web/src/layers/catalog.ts';
 import {outdoorLayers} from '../web/src/layers/outdoor.ts';
 import {QUICK_BASE_GROUPS} from '../web/src/layers/quick-layers.ts';
+import {OUTDOOR_TERRAIN} from '../web/src/layers/outdoor-tiles.ts';
 import {terrainLayers, terrainSources} from '../web/src/layers/terrain.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -169,9 +170,12 @@ async function vectorThumbnail(page, layer, place) {
     // with the relief, as in the app, but without the contour lines: they need their protocol, and at 36 px they are not
     // visible
     const terrain = {relief: true, contours: false};
+    // the page has no tile protocol of the app: the relief goes directly to its server
+    const direct = {tiles: [OUTDOOR_TERRAIN.url], tileSize: 512, maxzoom: OUTDOOR_TERRAIN.maxZoom};
+    const relief = Object.entries(terrainSources(terrain)).map(([id, source]) => [id, {...source, ...direct}]);
     const style = {
         version: 8,
-        sources: {[layer.code]: layer.source, ...terrainSources(terrain)},
+        sources: {[layer.code]: layer.source, ...Object.fromEntries(relief)},
         layers: outdoorLayers(layer.code, terrainLayers(layer.code, terrain)),
     };
     return page.evaluate(

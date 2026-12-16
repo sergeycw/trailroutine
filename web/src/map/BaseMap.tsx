@@ -3,8 +3,9 @@ import type { RequestTransformFunction } from 'maplibre-gl';
 import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef } from 'react';
 import { ProfileOnMap } from '@/elevation/ProfileOnMap';
 import { PROFILE_SOURCES } from '@/elevation/style';
-import type { LayerDef } from '@/layers/catalog';
+import { type LayerDef, OUTDOOR_CODE } from '@/layers/catalog';
 import { withDate } from '@/layers/dated';
+import { mapTileDrawn, withOutdoorTiles } from '@/layers/outdoor-tiles';
 import { providePoiIcon } from '@/layers/poi-icons';
 import { buildStyle, layerCodeOfSource } from '@/layers/style';
 import { editSources } from '@/routing/edit-style';
@@ -101,6 +102,7 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     const editColor = trackColor(tracks.find((track) => track.id === editTrackId)?.color);
     const editData = useMemo(() => editSources(routeEdit, editColor, routeDrag), [routeEdit, editColor, routeDrag]);
     const ticks = useMemo(() => ticksData(tracks, ticksZoom), [tracks, ticksZoom]);
+    const requestTiles = useMemo(() => withOutdoorTiles(transformRequest), [transformRequest]);
     const mapStyle = useMemo(() => {
         // the dated imagery layer without a date does not go into the style: tiles for a random date do not load
         // (design add-dated-imagery)
@@ -163,7 +165,7 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 mapLib={maplibre}
                 initialViewState={{ latitude: initialView.lat, longitude: initialView.lng, zoom: initialView.zoom }}
                 mapStyle={mapStyle}
-                transformRequest={transformRequest}
+                transformRequest={requestTiles}
                 // the attribution is its own control at the bottom left (MapButtons), as the scale bar
                 attributionControl={false}
                 // no rotation and no pitch, as in the old client: mockup 4a has no compass, and without it a rotated
@@ -198,6 +200,9 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 onSourceData={(event) => {
                     if (event.tile && event.sourceId) {
                         onTileLoad?.(layerCodeOfSource(event.sourceId));
+                        if (event.sourceId === OUTDOOR_CODE) {
+                            mapTileDrawn(event.tile.tileID.canonical);
+                        }
                     }
                 }}
             >

@@ -5,9 +5,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { App } from '@/App';
 import { PROFILE_LAYERS } from '@/elevation/style';
-import { CONTOUR_PROTOCOL } from '@/layers/catalog';
-import { contourProtocol } from '@/layers/contours';
-import { maplibre } from '@/map/maplibre';
+import { maplibre, registerTileProtocols } from '@/map/maplibre';
 import { EDIT_LAYERS } from '@/routing/edit-style';
 import { TRACK_LAYERS } from '@/tracks/style';
 import { fakeStreetView } from './fake-street-view';
@@ -69,11 +67,10 @@ export async function openTracks() {
 // attribution has no role)
 export const openAttribution = () => page.getByTitle('Toggle attribution').click();
 
-// Contours in browser tests: the production protocol handler loads the terrain from a Blob worker past
-// transformRequest, that is, from the network. The test handler loads it on the main thread through the fixture. The
-// protocol is global: set it before each render of App
-export async function fixtureContours(tiles: FixtureTiles) {
-    (await maplibre).addProtocol(CONTOUR_PROTOCOL, contourProtocol(tiles.transformRequest));
+// The terrain in browser tests: the production protocol handlers load it from a Blob worker past transformRequest, that
+// is, from the network. The test handlers load it on the main thread through the fixture. The protocols are global: set them before each render of App
+export async function fixtureTerrain(tiles: FixtureTiles) {
+    registerTileProtocols(await maplibre, tiles.transformRequest);
 }
 
 // App with replaced tiles and a ready map. hash is the page address before the app starts (m=, l= …).
@@ -82,7 +79,7 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
     if (!options.firstVisit && localStorage.getItem(ROUTING_ACTIVITY_KEY) === null) {
         localStorage.setItem(ROUTING_ACTIVITY_KEY, '');
     }
-    await fixtureContours(tiles);
+    await fixtureTerrain(tiles);
     const mapRef = createRef<MapRef>();
     const screen = await render(
         <App

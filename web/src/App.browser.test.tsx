@@ -7,7 +7,7 @@ import { App } from './App';
 import { config } from './config';
 // the test needs all styles of the app: it checks how Tailwind and the MapLibre CSS work together on one page
 import './index.css';
-import { fixtureContours } from './test/render-app';
+import { fixtureTerrain } from './test/render-app';
 import { type FixtureTiles, fixtureTiles } from './test/tiles';
 
 // A real MapLibre map in Chromium; the tiles of all layers are a local fixture (src/test/tiles.ts), and the test does
@@ -31,7 +31,7 @@ afterEach(() => {
 
 async function renderApp(hash = '') {
     history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
-    await fixtureContours(tiles);
+    await fixtureTerrain(tiles);
     const mapRef = createRef<MapRef>();
     const screen = await render(<App transformRequest={tiles.transformRequest} mapRef={mapRef} />);
     await expect.poll(() => mapRef.current?.getMap().loaded(), { timeout: 10_000 }).toBe(true);
@@ -164,7 +164,7 @@ describe('Подложка OpenFreeMap Outdoor', () => {
     const OPENFREEMAP_TILEJSON = /^https:\/\/tiles\.openfreemap\.org\/planet$/;
     const OPENFREEMAP_TILES = /\/planet\/fixture\/\d+\/\d+\/\d+\.pbf$/;
     const TRACESTRACK = /\/https\/tile\.tracestrack\.com\/topo_[a-z-]+\//;
-    const TERRARIUM = /\/elevation-tiles-prod\/terrarium\//;
+    const TERRAIN = /^https:\/\/tiles\.mapterhorn\.com\//;
 
     test('Первый заход без настроек', async () => {
         const { map } = await renderApp();
@@ -235,7 +235,7 @@ describe('Подложка OpenFreeMap Outdoor', () => {
             .toBe(true);
         // only the TileJSON and the tiles of OpenFreeMap and the relief: no fonts, sprites or rasters (afterEach checks
         // external)
-        expect(tiles.requested.filter((url) => !url.startsWith(OPENFREEMAP) && !TERRARIUM.test(url))).toEqual([]);
+        expect(tiles.requested.filter((url) => !url.startsWith(OPENFREEMAP) && !TERRAIN.test(url))).toEqual([]);
         expect(map.getStyle().glyphs).toBeUndefined();
         expect(map.getStyle().sprite).toBeUndefined();
         // a style layer draws the peaks of the fixture (Kazbek and its neighbors)
@@ -257,14 +257,32 @@ describe('Подложка OpenFreeMap Outdoor', () => {
             .toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
         // MapLibre puts the shorter attribution first
         expect(document.querySelector('.maplibregl-ctrl-attrib-inner')?.textContent).toBe(
-            'Terrain: Mapzen, sources | OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
+            'Terrain: Mapterhorn | OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
         );
     });
 
-    test('Terrain data not available', async () => {
-        tiles.respond(TERRARIUM, UNAVAILABLE_URL);
+    test('Map and terrain appear together', async () => {
         const { map } = await renderApp('#m=13/42.69/44.52&l=Of');
-        await expect.poll(() => tiles.requested.some((url) => TERRARIUM.test(url))).toBe(true);
+        const peaks = () => map.queryRenderedFeatures({ layers: ['Of-peaks'] }).length;
+        await expect.poll(peaks).toBeGreaterThan(0);
+
+        // another place: its map tiles come at once, its relief does not
+        const release = tiles.hold(TERRAIN);
+        const before = tiles.requested.length;
+        map.jumpTo({ center: [42.5, 43.1] });
+        await expect.poll(() => tiles.requested.slice(before).some((url) => url.endsWith('.pbf'))).toBe(true);
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        expect(peaks()).toBe(0);
+
+        release();
+        await expect.poll(peaks).toBeGreaterThan(0);
+        await expect.poll(() => map.areTilesLoaded()).toBe(true);
+    });
+
+    test('Terrain data not available', async () => {
+        tiles.respond(TERRAIN, UNAVAILABLE_URL);
+        const { map } = await renderApp('#m=13/42.69/44.52&l=Of');
+        await expect.poll(() => tiles.requested.some((url) => TERRAIN.test(url))).toBe(true);
         await expect.poll(() => map.queryRenderedFeatures({ layers: ['Of-peaks'] }).length).toBeGreaterThan(0);
         expect(map.getLayer('Of-relief')).toBeDefined();
         expect(map.getLayer('Tt')).toBeUndefined();

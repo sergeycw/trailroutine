@@ -442,17 +442,17 @@
 
 ### Requirement: Подложка OpenFreeMap Outdoor
 
-Подложка «OpenFreeMap Outdoor» (`Of` в `l=`) SHALL рисовать свой туристический векторный стиль по тайлам OpenFreeMap напрямую с `tiles.openfreemap.org` и рельефу AWS Terrain Tiles, без шрифтов и значков с других адресов. Тропы и грунтовки SHALL отличаться от дорог, вершины и перевалы SHALL подписываться высотой в метрах. Подпись карты SHALL называть источники данных. С зума 14 SHALL быть значки хижин, приютов, кемпингов, воды и смотровых.
+Подложка «OpenFreeMap Outdoor» (`Of` в `l=`) SHALL рисовать свой туристический векторный стиль по тайлам OpenFreeMap напрямую с `tiles.openfreemap.org` и рельефу Mapterhorn, без шрифтов и значков с других адресов. Тропы и грунтовки SHALL отличаться от дорог, вершины и перевалы SHALL подписываться высотой в метрах. Подпись карты SHALL называть источники данных. С зума 14 SHALL быть значки хижин, приютов, кемпингов, воды и смотровых.
 
 #### Scenario: Ссылка с OpenFreeMap Outdoor
 
 - **WHEN** приложение открыто по адресу с `l=Of`
-- **THEN** включена подложка «OpenFreeMap Outdoor», описание тайлов и тайлы запрошены у `tiles.openfreemap.org`, кроме рельефа AWS Terrain Tiles, других внешних запросов ради подложки нет, тайлы Tracestrack Topo не запрашиваются, в адресе `l=Of`
+- **THEN** включена подложка «OpenFreeMap Outdoor», описание тайлов и тайлы запрошены у `tiles.openfreemap.org`, кроме рельефа Mapterhorn других внешних запросов ради подложки нет, тайлы Tracestrack Topo не запрашиваются, в адресе `l=Of`
 
 #### Scenario: Атрибуция OpenFreeMap
 
 - **WHEN** включена подложка «OpenFreeMap Outdoor»
-- **THEN** в подписи карты — «OpenFreeMap © OpenMapTiles Data from OpenStreetMap» со ссылками на `https://openfreemap.org`, `https://www.openmaptiles.org/` и `https://www.openstreetmap.org/copyright` и ссылка на атрибуцию Terrain Tiles
+- **THEN** в подписи карты — «OpenFreeMap © OpenMapTiles Data from OpenStreetMap» со ссылками на `https://openfreemap.org`, `https://www.openmaptiles.org/` и `https://www.openstreetmap.org/copyright` и ссылка на атрибуцию Mapterhorn
 
 #### Scenario: Вершина с высотой
 
@@ -640,7 +640,7 @@ The basemap OpenFreeMap Outdoor SHALL have its own pale relief at any zoom and t
 
 #### Scenario: Terrain data not available
 
-- **WHEN** AWS Terrain Tiles answer with an error
+- **WHEN** Mapterhorn answers with an error
 - **THEN** OpenFreeMap Outdoor stays on the map, without a fallback to another basemap and without a message
 
 ### Requirement: Quiet details of OpenFreeMap Outdoor
@@ -656,3 +656,17 @@ OpenFreeMap Outdoor SHALL show small objects only on the detailed zooms: peaks w
 
 - **WHEN** a town has footways and steps, and a trail goes from the town to the mountains
 - **THEN** at zoom 14 of the address the map has the trail without the footways, and at zoom 15 it has them all
+
+### Requirement: Terrain appears with the map
+
+The quiet relief and the quiet contour lines of OpenFreeMap Outdoor SHALL appear together with the map tile under them, at the first load and when the map moves. A map tile that is ready SHALL wait for its terrain not longer than 3 seconds. A failure of the terrain data SHALL end the wait at once.
+
+#### Scenario: Map and terrain appear together
+
+- **WHEN** the map tiles of a place are loaded, and its relief is not
+- **THEN** the place stays empty, and then the map, the relief and the contour lines appear together
+
+#### Scenario: Slow terrain data
+
+- **WHEN** the terrain data do not come in 3 seconds after the map tile
+- **THEN** the map appears without them, and they appear when they come

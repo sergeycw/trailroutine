@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { type BrowserContext, test as base, expect, type Page, type Route } from '@playwright/test';
 import { makeConfig } from '../src/config.ts';
 import { buildCatalog, OPENFREEMAP_TILEJSON } from '../src/layers/catalog.ts';
+import { OUTDOOR_TERRAIN } from '../src/layers/outdoor-tiles.ts';
+import { TERRAIN_CODE } from '../src/layers/terrain.ts';
 import { COVERAGE_CODE, COVERAGE_TILES } from '../src/streetview/coverage.ts';
 
 const TILE_FIXTURE = fileURLToPath(new URL('../src/test/tile.png', import.meta.url));
@@ -161,6 +163,8 @@ const LAYER_TILES: [code: string, pattern: RegExp][] = [1, 2].flatMap((pixelRati
         (layer.source.tiles ?? []).map((template): [string, RegExp] => [layer.code, templateToRegExp(template)]),
     ),
 );
+// the relief and the contour lines inside Of
+LAYER_TILES.push([TERRAIN_CODE, templateToRegExp(OUTDOOR_TERRAIN.url)]);
 LAYER_TILES.push([COVERAGE_CODE, templateToRegExp(COVERAGE_TILES)]);
 const CUSTOM_TILE = new RegExp(`^https://${escapeRegExp(CUSTOM_TILE_HOST)}/`);
 const PROXIED_CUSTOM_TILE = new RegExp(`^${escapeRegExp(CORS_PROXY_URL)}https/${escapeRegExp(CUSTOM_TILE_HOST)}/`);
