@@ -324,7 +324,8 @@ describe('Склейка отрезков: отмена', () => {
         await expect.poll(() => waypoints(map)).toHaveLength(5);
         // the seam C–D is routed with the current activity at once
         await expect.poll(() => states(map)).toEqual(['routed', 'routed', 'routed', 'routed']);
-    });
+        // the longest path of the file: 3 s on a fast Mac, more than the common 15 s on a busy CI runner
+    }, 45_000);
 });
 
 describe('Срез участка', () => {
