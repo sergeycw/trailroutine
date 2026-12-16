@@ -34,6 +34,7 @@ import { TrackActionsContext } from '@/tracks/actions-context';
 import type { Place } from '@/tracks/auto-name';
 import { isTrackParam } from '@/tracks/links';
 import { CopyFallbackDialog, PointNameDialog } from '@/tracks/TrackDialogs';
+import { isFirstVisit } from './first-visit';
 import { BaseMap } from './map/BaseMap';
 import { loadPosition, refreshPosition } from './map/locate';
 import { MapActions } from './map/MapActions';
@@ -185,6 +186,8 @@ export function App({
             notify(notice, 'error');
         }
     }, [notice]);
+    // before the store: its start writes the first settings
+    const [firstVisit] = useState(() => isFirstVisit(localStorageOrNull(), window.location.hash));
     const [store] = useState(startStore);
     const [atPosition] = useState(() => startsAtPosition(window.location.hash));
     // whether to fall back from a basemap on an error of its source (layers/basemap-fallback.ts): it remembers which
@@ -351,7 +354,7 @@ export function App({
                                         <LayerSwitcher />
                                         <MapButtons notify={notify} storage={localStorageOrNull()} />
                                     </BaseMap>
-                                    <TopBar fetch={fetch} />
+                                    <TopBar fetch={fetch} firstVisit={firstVisit} />
                                     <MapActions fetch={fetch} />
                                     <FeedbackButton fetch={fetch} notify={notify} />
                                     <ElevationProfile />
