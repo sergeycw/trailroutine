@@ -1,5 +1,5 @@
 import { EllipsisIcon, EllipsisVerticalIcon, FolderOpenIcon, ListIcon, LoaderCircleIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -19,7 +19,7 @@ import { useAppStore } from '@/state/context';
 import { useTrackActions } from './actions-context';
 import { ColorPicker } from './ColorPicker';
 import { formatLength, tracksLength } from './geometry';
-import type { Track } from './model';
+import { keptTracks, type Track } from './model';
 import { SAVED_HINT, SAVED_TEXT } from './TrackCard';
 import { RenameTrackDialog } from './TrackDialogs';
 import { TrackMenuItems } from './TrackMenuItems';
@@ -77,7 +77,7 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
 // The track count is data, not a label, so it is a badge in the button corner; tests find the button by the aria-label
 // with the count
 export function TracksButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-    const count = useAppStore((state) => state.tracks.length);
+    const count = useAppStore((state) => keptTracks(state.tracks).length);
     const loading = useAppStore((state) => state.loadingTracks > 0);
     // waiting for routing after Finish editing: the editor row with the routing button is gone (spec route-editing,
     // «Ожидание прокладки в верхней строке»); the label stays «Tracks N», the wait shows in title and aria-busy
@@ -116,7 +116,8 @@ export function TracksButton({ open, onToggle }: { open: boolean; onToggle: () =
 // top row
 export function TrackList() {
     const actions = useTrackActions();
-    const tracks = useAppStore((state) => state.tracks);
+    const allTracks = useAppStore((state) => state.tracks);
+    const tracks = useMemo(() => keptTracks(allTracks), [allTracks]);
     // the track card under the top bar has the same text: one of the two is enough on the screen (TopBar)
     const saved = useAppStore(
         (state) => state.tracksSaved && !(state.selected && !state.routeEdit && !state.pointTool),

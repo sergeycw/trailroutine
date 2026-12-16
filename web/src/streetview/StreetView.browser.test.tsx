@@ -4,7 +4,7 @@ import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
 import { type FakeStreetView, fakeStreetView } from '@/test/fake-street-view';
-import { click, P, pressEscape, waypoints } from '@/test/map-events';
+import { click, editPanel, newTrack, P, pressEscape, rightClick, trackCard, waypoints } from '@/test/map-events';
 import { mapLayerIds, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { saveNktk } from '@/tracks/nktk';
@@ -19,6 +19,7 @@ let street: FakeStreetView;
 // panoramas along a street near Mtatsminda
 const ROAD = P(41.693, 44.78);
 const VIEW = '#m=15/41.693/44.78&l=O';
+const VIEWPORT = [window.innerWidth, window.innerHeight] as const;
 
 beforeEach(() => {
     localStorage.clear();
@@ -28,6 +29,7 @@ beforeEach(() => {
 
 afterEach(async () => {
     await cleanup();
+    await page.viewport(...VIEWPORT);
     expect(tiles.external, 'запросы мимо localhost и тайлов').toEqual([]);
 });
 
@@ -38,6 +40,15 @@ async function render(hash = '', options: Parameters<typeof renderApp>[2] = {}) 
         ...options,
     });
 }
+
+// the elevation API: 500 m at each point
+const elevations: typeof fetch = async (_input, init) =>
+    new Response(
+        String(init?.body)
+            .split('\n')
+            .map(() => '500')
+            .join('\n'),
+    );
 
 const button = () => page.getByRole('button', { name: 'Street View', exact: true });
 const panel = () => page.getByTestId('street-view-panel');
@@ -115,6 +126,31 @@ describe('Панорама по клику', () => {
         pressEscape();
     });
 
+    test('Click on a track line', async () => {
+        const nktk = saveNktk({ name: 'Walk', segments: [[P(41.69, 44.776), ROAD, P(41.692, 44.784)]], points: [] });
+        const { map } = await render(`&nktk=${nktk}`, { fetch: elevations });
+        // a track from the address is selected from the start
+        await expect.element(trackCard()).toBeVisible();
+        await click(map, P(41.688, 44.782));
+        await expect.element(trackCard()).not.toBeInTheDocument();
+        await button().click();
+        await click(map, ROAD);
+        await expect.element(panel()).toBeVisible();
+        expect(trackCard().elements()).toHaveLength(0);
+        expect(page.getByTestId('map-menu').elements()).toHaveLength(0);
+    });
+
+    test('Click during an edit', async () => {
+        const { map } = await render();
+        await newTrack(map, [P(41.69, 44.776), P(41.691, 44.778)]);
+        pressEscape();
+        await expect.element(editPanel()).not.toHaveAttribute('data-drawing');
+        await button().click();
+        await click(map, ROAD);
+        await expect.element(panel()).toBeVisible();
+        await expect.element(editPanel()).toBeVisible();
+    });
+
     test('без режима клик панораму не ищет', async () => {
         const { map } = await render();
         await click(map, ROAD);
@@ -152,14 +188,11 @@ describe('Панель панорамы', () => {
         await expect.poll(visibleMiddle, { timeout: 5000 }).toBe(true);
     });
 
-    test('Панорама и профиль высот', async () => {
-        const line = [P(41.69, 44.776), P(41.692, 44.784)];
-        const nktk = saveNktk({ name: 'Walk', segments: [line], points: [] });
-        const fetchFn: typeof fetch = async (_input, init) => {
-            const rows = String(init?.body).split('\n');
-            return new Response(rows.map(() => '500').join('\n'));
-        };
-        const { map } = await render(`&nktk=${nktk}`, { fetch: fetchFn });
+    // a track with an open profile, then a panorama
+    async function openBoth(width: number) {
+        await page.viewport(width, 800);
+        const nktk = saveNktk({ name: 'Walk', segments: [[P(41.69, 44.776), P(41.692, 44.784)]], points: [] });
+        const { map } = await render(`&nktk=${nktk}`, { fetch: elevations });
         await page.getByRole('button', { name: 'Actions for Walk' }).click();
         await page.getByRole('menuitem', { name: 'Show elevation profile' }).click();
         const profile = page.getByTestId('elevation-profile');
@@ -167,16 +200,27 @@ describe('Панель панорамы', () => {
         await button().click();
         await click(map, ROAD);
         await expect.element(panel()).toBeVisible();
-        const svRect = panel().element().getBoundingClientRect();
-        const profileRect = profile.element().getBoundingClientRect();
-        expect(svRect.bottom).toBeLessThanOrEqual(profileRect.top);
-        // the map is above both panels: the attribution and the track list use --bottom-inset
-        const inset = getComputedStyle(document.documentElement).getPropertyValue('--bottom-inset');
-        expect(inset).toContain('12rem');
-        // the elevation profile button is above the panorama
-        expect(page.getByTestId('map-actions').element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
-            svRect.top,
-        );
+        return {
+            street: panel().element().getBoundingClientRect(),
+            profile: profile.element().getBoundingClientRect(),
+            actions: page.getByTestId('map-actions').element().getBoundingClientRect(),
+        };
+    }
+
+    test('Панорама и профиль высот', async () => {
+        const rects = await openBoth(1000);
+        expect(rects.street.bottom).toBeLessThanOrEqual(rects.profile.top);
+        // the elevation profile button is above the panorama: --bottom-inset has both panels
+        expect(rects.actions.bottom).toBeLessThanOrEqual(rects.street.top);
+    });
+
+    test('Panorama and profile in a wide window', async () => {
+        const rects = await openBoth(1200);
+        expect(rects.profile.right).toBeLessThan(rects.street.left);
+        expect(rects.street.top).toBe(rects.profile.top);
+        expect(rects.street.bottom).toBe(rects.profile.bottom);
+        expect(Math.abs(rects.street.width - rects.profile.width)).toBeLessThan(1);
+        expect(rects.actions.bottom).toBeLessThanOrEqual(rects.street.top);
     });
 
     test('Закрыть панораму', async () => {
@@ -234,12 +278,14 @@ describe('Street View в ссылке', () => {
         await expect.poll(() => copied).toContain('n2=_g/g/41.693000/44.780000/90.0/0.0/1.0');
     });
 
-    test('клик по точке трека открывает её меню и панораму не ищет', async () => {
+    test('a click on a track point searches for a panorama, its menu is on a right click', async () => {
         const { map } = await render('&nktp=41.6925/44.7795/Spring');
         await button().click();
         await click(map, P(41.6925, 44.7795));
+        await expect.poll(() => street.searches).toHaveLength(1);
+        expect(page.getByTestId('map-menu').elements()).toHaveLength(0);
+        await rightClick(map, P(41.6925, 44.7795));
         await expect.element(page.getByTestId('map-menu')).toBeVisible();
-        expect(street.searches).toEqual([]);
     });
 });
 

@@ -671,10 +671,33 @@ describe('Name of a new track', () => {
 
     test('Ruler', () => {
         const ctx = setup(null, {}, [OMALO, DOCHU]);
-        ctx.editing.newTrack('Ruler', { measureTicksShown: true });
+        ctx.editing.measure();
+        ctx.editing.click(OMALO);
+        // one point is not a line: nothing to keep
+        ctx.editing.keepMeasurement();
+        expect(edit(ctx)?.ruler).toBe(true);
+        ctx.editing.click(DOCHU);
+        ctx.editing.keepMeasurement();
+        expect(tracks(ctx)).toHaveLength(1);
+        expect(name(ctx)).toBe('Omalo → Dochu');
+        expect(tracks(ctx)[0]).toMatchObject({ color: 0, measureTicksShown: true });
+        expect(tracks(ctx)[0].temporary).toBeUndefined();
+        expect(edit(ctx)).toBeNull();
+        expect(ctx.store.getState().selected?.trackId).toBe(tracks(ctx)[0].id);
+    });
+
+    test('the ruler goes away with its edit and asks no router', () => {
+        const ctx = setup();
+        ctx.editing.measure();
         ctx.editing.click(A);
         ctx.editing.click(B);
-        expect(name(ctx)).toBe('Ruler');
+        expect(ctx.calls).toHaveLength(0);
+        expect(ctx.warmUps()).toBe(0);
+        // the list operations do not see it
+        ctx.actions.removeAll();
+        expect(edit(ctx)?.ruler).toBe(true);
+        ctx.editing.newTrack('Walk');
+        expect(tracks(ctx).map((track) => track.name)).toEqual(['Walk']);
     });
 
     test('a track from a file keeps its name in an edit', () => {

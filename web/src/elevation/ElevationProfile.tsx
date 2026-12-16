@@ -1,8 +1,10 @@
 import { ChevronDownIcon, ChevronUpIcon, LoaderCircleIcon, RotateCwIcon, XIcon } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
+import { useBottomPanels } from '@/bottom-panels';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { config } from '@/config';
+import { cn } from '@/lib/utils';
 import { useAppStore } from '@/state/context';
 import type { ProfileData } from '@/state/store';
 import { formatLength } from '@/tracks/geometry';
@@ -12,14 +14,10 @@ import { meters, profileSections } from './format';
 import { ProfileGraph } from './ProfileGraph';
 import { type ProfileStats, profileStats, SLOPE_CLASSES, SLOPE_STEPS } from './profile';
 
-// The elevation profile panel (design add-web-elevation-profile, «Где живёт профиль»): full width at the bottom, the
-// height is PROFILE_HEIGHT; the attribution and the toasts go above it by --bottom-inset (App). The header takes the
+// The elevation profile panel (design add-web-elevation-profile, «Где живёт профиль»): full width at the bottom, or the
+// left half next to a panorama, the height is in bottom-panels.ts; the attribution and the toasts go above it by --bottom-inset (App). The header takes the
 // place of the profile button (MapActions) while the panel is open: the name, four numbers, the other numbers behind a
 // button, the cross at the right end (design profile-cleanup). On a phone the numbers are a second line.
-
-// in a low window (a phone in landscape), not more than 35% of the window height: otherwise the button column on the
-// right does not fit above the profile
-export const PROFILE_HEIGHT = 'min(12rem, 35dvh)';
 
 interface StatItem {
     key: string;
@@ -138,6 +136,7 @@ export function ElevationProfile() {
     const selection = useAppStore((state) => state.profileSelection);
     const stats = useStats(data);
     const [expanded, setExpanded] = useState(false);
+    const { profileHeight, sideBySide } = useBottomPanels();
     if (!target || !track) {
         return null;
     }
@@ -157,8 +156,11 @@ export function ElevationProfile() {
         <Card
             size="sm"
             // more opaque than the other glass: the graph and the numbers stay readable above a colorful map
-            className="pointer-events-auto absolute inset-x-3 bottom-3 z-10 gap-1 px-3 py-2 [--glass:oklch(1_0_0/0.9)]"
-            style={{ height: PROFILE_HEIGHT }}
+            className={cn(
+                'pointer-events-auto absolute bottom-3 left-3 z-10 gap-1 px-3 py-2 [--glass:oklch(1_0_0/0.9)]',
+                sideBySide ? 'right-[calc(50%+0.375rem)]' : 'right-3',
+            )}
+            style={{ height: profileHeight }}
             data-testid="elevation-profile"
             role="region"
             aria-label="Elevation profile"

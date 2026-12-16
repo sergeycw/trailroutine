@@ -204,6 +204,8 @@ export interface PointDialog {
 export interface RouteEditState {
     trackId: string;
     segment: number;
+    // the line is the ruler (Track.temporary): its own row and menu, no profile
+    ruler: boolean;
     line: RouteLine;
     // drawing: a click puts new points at this end of the line
     drawing: End | null;
@@ -447,6 +449,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                         visible: !item.hidden,
                         measureTicksShown: item.measureTicksShown ?? false,
                         ...(item.routes ? { routes: item.routes } : {}),
+                        ...(item.temporary ? { temporary: true } : {}),
                     };
                 });
                 set({ tracks: atStart ? [...added, ...get().tracks] : [...get().tracks, ...added], nextColor });

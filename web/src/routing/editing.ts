@@ -3,7 +3,7 @@ import type { AppStore, MenuTarget } from '@/state/store';
 import { NEW_TRACK_NAME, nearestPlace, type Place, routeName } from '@/tracks/auto-name';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import { prepareImport } from '@/tracks/import-result';
-import { type GeoData, geoData, type LatLng, type Track } from '@/tracks/model';
+import { geoData, type LatLng, type Track } from '@/tracks/model';
 import { saveActivity, savedActivity } from './activity';
 import { getActivity, RoutingError } from './brouter';
 import { createRouteEditor, type End, type RouteEditor } from './editor';
@@ -18,6 +18,9 @@ import { type Router, routerDownHint } from './router';
 // that they last wrote to the track: any external change (reverse, track removal, a new track from a file) gives a
 // different array, and such an editor is discarded: otherwise its response would overwrite another edit, and the
 // history would belong to a different line.
+
+// The line of the ruler: not a palette color, so that it does not look like a track of the user
+const RULER_COLOR = '#334155';
 
 export type Notify = (title: string, type?: 'error' | 'success') => void;
 
@@ -91,6 +94,7 @@ export function createRouteEditing({
         state().setRouteEdit({
             trackId: current.trackId,
             segment: located.index,
+            ruler: located.track.temporary === true,
             line: current.editor.line(),
             drawing,
             canUndo: current.editor.canUndo(),
@@ -232,6 +236,9 @@ export function createRouteEditing({
         });
     }
 
+    const isTemporary = (trackId: string | undefined) =>
+        state().tracks.some((track) => track.id === trackId && track.temporary);
+
     function stop() {
         const finished = current;
         current = null;
@@ -241,6 +248,10 @@ export function createRouteEditing({
         publish();
         if (finished) {
             cleanUp(finished);
+            // a measurement ends together with its edit (spec tracks, «Линейка»)
+            if (isTemporary(finished.trackId)) {
+                state().removeTracks([finished.trackId]);
+            }
             // the track stays selected after the edit: its card has the numbers and «Share» (spec tracks, «Selected
             // track»); a track that the cleanup removed or that is hidden is not selected
             state().selectTrack(finished.trackId, findSegment(finished)?.index ?? null);
@@ -261,7 +272,9 @@ export function createRouteEditing({
             return;
         }
         // a line edit without a hover on «New track» before it (a touch, a click on a track line)
-        prepare();
+        if (!track.temporary) {
+            prepare();
+        }
         const next = session(trackId, points, track.routes?.[segment] ?? null);
         if (!named) {
             next.autoName = { name: track.name, start: null, finish: null };
@@ -395,10 +408,37 @@ export function createRouteEditing({
             }
             start(trackId, index);
         },
-        // «New track»: a track and drawing at once (addTrackAndEdit of the old client); ruler: with distance ticks
-        newTrack(name: string, fields: Partial<GeoData> = {}) {
-            const [track] = state().addTracks(prepareImport([geoData(name || NEW_TRACK_NAME, fields)], true).tracks);
+        // «New track»: a track and drawing at once (addTrackAndEdit of the old client)
+        newTrack(name: string) {
+            const [track] = state().addTracks(prepareImport([geoData(name || NEW_TRACK_NAME)], true).tracks);
             addSegment(track.id, name !== '');
+        },
+        // «Measure distance»: a temporary line with distance ticks, always straight (design modes-and-ruler)
+        measure() {
+            const [track] = state().addTracks([
+                geoData('Ruler', { color: RULER_COLOR, measureTicksShown: true, temporary: true }),
+            ]);
+            addSegment(track.id);
+        },
+        // «Keep as track»: the measured line becomes an ordinary track with a palette color and a name as of «New
+        // track», and the edit ends: its card shows that the track is in the list
+        keepMeasurement() {
+            const measured = current && isTemporary(current.trackId) ? line() : null;
+            if (!measured || measured.waypoints.length < 2) {
+                return;
+            }
+            const { points, route } = segmentOf(measured);
+            const name = routeName(
+                nearestPlace(places(), points[0]),
+                nearestPlace(places(), points[points.length - 1]),
+                formatLength(tracksLength([points])),
+                now(),
+            );
+            stop();
+            const [track] = state().addTracks([
+                geoData(name, { segments: [points], routes: [route], measureTicksShown: true }),
+            ]);
+            state().selectTrack(track.id, 0);
         },
         isEditing: (trackId?: string) => current !== null && (trackId === undefined || current.trackId === trackId),
         drawing: () => drawing,
@@ -413,10 +453,11 @@ export function createRouteEditing({
             state().setRouteDrag(null);
             publish();
         },
-        // a map click while drawing; alt: a straight leg without the router
+        // a map click while drawing; alt: a straight leg without the router, as each leg of the ruler
         click(latlng: LatLng, alt = false) {
             if (drawing) {
-                editor()?.addWaypoint(drawing, latlng, alt ? null : state().routingActivity);
+                const straight = alt || isTemporary(current?.trackId);
+                editor()?.addWaypoint(drawing, latlng, straight ? null : state().routingActivity);
             }
         },
         removeLastDrawn() {
@@ -515,7 +556,7 @@ export function createRouteEditing({
         // preview stays straight)
         async previewRoute(from: LatLng, to: LatLng, signal: AbortSignal): Promise<LatLng[] | null> {
             const activity = getActivity(state().routingActivity);
-            if (!activity) {
+            if (!activity || isTemporary(current?.trackId)) {
                 return null;
             }
             try {

@@ -41,6 +41,14 @@ function useItems(menu: MapMenuState, edit: RouteEditState | null): { label?: st
     if (!edit) {
         return { items: [] };
     }
+    // the line tools and the profile are for tracks: the ruler has only its points
+    if (edit.ruler) {
+        const keep: Item = { text: 'Keep as track', run: editing.keepMeasurement };
+        if (target.kind === 'line') {
+            return { items: [keep] };
+        }
+        return { items: [{ text: 'Delete point', run: () => editing.removeWaypoint(target.index) }, '-', keep] };
+    }
     const segment: Item[] = [
         { text: 'Delete segment', run: editing.deleteSegment },
         { text: 'New track from segment', run: editing.newTrackFromSegment },
