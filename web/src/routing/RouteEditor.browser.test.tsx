@@ -118,6 +118,44 @@ describe('Начало и конец редактирования', () => {
     });
 });
 
+describe('Discard of a new track', () => {
+    const discard = () => page.getByRole('button', { name: 'Discard track' });
+    const tracksButton = (count: number) =>
+        page.getByRole('button', { name: count ? `Tracks ${count}` : 'Tracks', exact: true });
+
+    test('Discard and undo', async () => {
+        const { map } = await render(VIEW);
+        await newTrack(map, [A, B, C]);
+        await discard().click();
+        await expect.element(editPanel()).not.toBeInTheDocument();
+        await expect.element(trackCard()).not.toBeInTheDocument();
+        await expect.element(tracksButton(0)).toBeVisible();
+        await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(0);
+        await expect.element(page.getByText('Track deleted')).toBeVisible();
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect.element(tracksButton(1)).toBeVisible();
+        await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
+    });
+
+    test('Discard without a line', async () => {
+        const { map } = await render(VIEW);
+        await newTrack(map, [A]);
+        await discard().click();
+        await expect.element(editPanel()).not.toBeInTheDocument();
+        await expect.element(tracksButton(0)).toBeVisible();
+        expect(page.getByText('Track deleted').elements()).toHaveLength(0);
+    });
+
+    test('Edit of a finished track', async () => {
+        const { map } = await render(VIEW);
+        await newTrack(map, [A, C]);
+        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await trackCard().getByRole('button', { name: 'Edit' }).click();
+        await expect.element(editPanel()).toBeVisible();
+        expect(discard().elements()).toHaveLength(0);
+    });
+});
+
 describe('Название трека в панели редактирования', () => {
     test('Переименовать в редакторе', async () => {
         const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}`);

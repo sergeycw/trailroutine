@@ -103,6 +103,21 @@ describe('Действия со списком', () => {
         expect(edit(ctx)).toBeNull();
     });
 
+    test('only the first edit of a new track can discard it, also after a cut', () => {
+        const ctx = setup();
+        ctx.editing.newTrack('');
+        ctx.editing.click(A);
+        ctx.editing.click(B);
+        ctx.editing.click(C);
+        expect(edit(ctx)?.isNew).toBe(true);
+        ctx.editing.cut({ leg: 1, latlng: B });
+        expect(tracks(ctx)[0].segments).toHaveLength(2);
+        expect(edit(ctx)?.isNew).toBe(true);
+        ctx.editing.stop();
+        ctx.editing.edit(tracks(ctx)[0].id);
+        expect(edit(ctx)?.isNew).toBe(false);
+    });
+
     test('название из поля ввода', () => {
         const ctx = setup();
         ctx.editing.newTrack('Kazbegi');
