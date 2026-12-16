@@ -23,6 +23,7 @@ import {
 } from '@/tracks/style';
 import { buildCatalog, type LayerDef } from './catalog';
 import { withDate } from './dated';
+import { farPlacesLayers, PLACES_CODE } from './far-places';
 import { outdoorLayers } from './outdoor';
 import { BACKGROUND_LAYER, buildStyle, HILLSHADE_PAINT, layerCodeOfSource, overlaySources } from './style';
 import { TERRAIN_CODE } from './terrain';
@@ -102,7 +103,7 @@ test('Горизонтали над отмывкой: линии и подпис
 
 // the layer ids of the outdoor style with the terrain after the land cover
 function outdoorWith(...terrain: string[]) {
-    const own = outdoorLayers('Of').map((layer) => layer.id);
+    const own = outdoorLayers('Of', [], farPlacesLayers('Of')).map((layer) => layer.id);
     const at = own.indexOf('Of-landcover') + 1;
     return [...own.slice(0, at), ...terrain, ...own.slice(at)];
 }
@@ -337,7 +338,9 @@ describe('Quiet terrain of OpenFreeMap Outdoor', () => {
     test('the style is valid', () => {
         const { layers, sources } = buildStyle(pick('Of'));
         const own = layers.filter((layer) => layer.id.startsWith('Of-'));
-        const used = Object.entries(sources).filter(([id]) => id === 'Of' || layerCodeOfSource(id) === TERRAIN_CODE);
+        const used = Object.entries(sources).filter(([id]) =>
+            ['Of', TERRAIN_CODE, PLACES_CODE].includes(layerCodeOfSource(id)),
+        );
         expect(validateStyleMin({ version: 8, sources: Object.fromEntries(used), layers: own })).toEqual([]);
     });
 });

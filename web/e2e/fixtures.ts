@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type BrowserContext, test as base, expect, type Page, type Route } from '@playwright/test';
 import { makeConfig } from '../src/config.ts';
 import { buildCatalog, OPENFREEMAP_TILEJSON } from '../src/layers/catalog.ts';
+import { PLACES_URL } from '../src/layers/far-places.ts';
 import { OUTDOOR_TERRAIN } from '../src/layers/outdoor-tiles.ts';
 import { TERRAIN_CODE } from '../src/layers/terrain.ts';
 import { COVERAGE_CODE, COVERAGE_TILES } from '../src/streetview/coverage.ts';
@@ -33,6 +35,9 @@ export const elevationAt = (lat: number) => Math.round((lat - 41.6) * 10000 * 10
 export const CUSTOM_TILE_HOST = 'tiles.example.test';
 // loader of the CheerpJ runtime of the clone (CDN of Leaning Technologies)
 export const CHEERPJ_LOADER = makeConfig('clone').routingEngineRuntimeUrl;
+
+// the file of places for the far zooms of Of (functions/tiles on the site): the fixture of the browser tests, by Range
+const PLACES_FILE = readFileSync(new URL('../src/test/places.pmtiles', import.meta.url));
 
 // Stub of the CheerpJ runtime in place of the real one from the CDN (design add-web-route-editor, «Тесты»): the same
 // globals cheerpjInit and cheerpjRunLibrary, and WasmRouter.route answers with GeoJSON without a calculation: a line
@@ -363,6 +368,14 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                     }
                 },
             };
+            async function fulfillRange(route: Route, file: Buffer) {
+                const range = /^bytes=(\d+)-(\d+)$/.exec((await route.request().headerValue('range')) ?? '');
+                const [from, to] = range ? [Number(range[1]), Number(range[2]) + 1] : [0, file.length];
+                const body = file.subarray(from, to);
+                const headers = { 'Content-Range': `bytes ${from}-${from + body.length - 1}/${file.length}` };
+                return route.fulfill({ status: range ? 206 : 200, headers: range ? headers : {}, body });
+            }
+
             // The answer of vite preview, with the CheerpJ stub before the engine worker script. After the test the
             // context closes, and a route.fetch that still waits fails with «route.fetch: Test ended»: the page does
             // not need that answer any more, so the error is not a test failure.
@@ -412,6 +425,9 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                         if (ENGINE_WORKER.test(pathname)) {
                             network.engineLoads += 1;
                             return fulfillFromPreview(route, url);
+                        }
+                        if (pathname === PLACES_URL) {
+                            return fulfillRange(route, PLACES_FILE);
                         }
                         return route.continue();
                     }

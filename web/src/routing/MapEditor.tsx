@@ -2,6 +2,8 @@ import { useMap } from '@vis.gl/react-maplibre';
 import type { Point } from 'geojson';
 import type { GeoJSONSource, Map as MaplibreMap, MapMouseEvent, MapTouchEvent, PointLike } from 'maplibre-gl';
 import { useEffect } from 'react';
+import { OUTDOOR_CODE } from '@/layers/catalog';
+import { placeGroupAt } from '@/layers/far-places';
 import { useAppStoreApi } from '@/state/context';
 import type { AppStore, MenuTarget, RouteEditState } from '@/state/store';
 import { useStreetView } from '@/streetview/context';
@@ -300,14 +302,14 @@ function bind(
         (map.getSource(EDIT_PREVIEW) as GeoJSONSource | undefined)?.setData(data ?? previewData([], ''));
     }
 
-    function updateCursor(overWaypoint: boolean, overTrack = false) {
+    function updateCursor(overWaypoint: boolean, clickable = false) {
         const edit = state().routeEdit;
         let cursor = '';
         if (overWaypoint || dragging) {
             cursor = 'move';
         } else if (edit?.drawing || state().lineTool || state().pointTool) {
             cursor = DRAW_CURSOR;
-        } else if (overTrack) {
+        } else if (clickable) {
             cursor = 'pointer';
         }
         map.getCanvas().style.cursor = cursor;
@@ -774,6 +776,12 @@ function bind(
             editing.stop();
             return;
         }
+        // a group of places opens (far-places.ts); the selected track stays, the user only looks closer
+        const group = placeGroupAt(map, OUTDOOR_CODE, event.point);
+        if (group) {
+            map.easeTo(group);
+            return;
+        }
         state().selectTrack(null);
     };
 
@@ -805,7 +813,8 @@ function bind(
             return;
         }
         const overTrack = hover(event.point);
-        updateCursor(edit !== null && !edit.drawing && waypointUnderCursor(map, event.point), overTrack);
+        const clickable = overTrack || (!edit && placeGroupAt(map, OUTDOOR_CODE, event.point) !== null);
+        updateCursor(edit !== null && !edit.drawing && waypointUnderCursor(map, event.point), clickable);
         rubberBand(lngLat(event));
     };
 

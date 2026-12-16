@@ -187,7 +187,7 @@ Each component and each connection, with the file that confirms it. All diagrams
 | Worker `nakarte-tracks` | track storage for `nktl=` | [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml), [index.js](../../workers/tracks/src/index.js) |
 | Worker `trailroutine-feedback` | feedback form → email to the owner (`send_email` of Email Routing, recipient in the secret `FEEDBACK_TO`) | [workers/feedback/wrangler.toml](../../workers/feedback/wrangler.toml), [index.js](../../workers/feedback/src/index.js) |
 | Worker `nakarte-elevation` | elevation API (`POST /`), Rust → wasm; no elevation tiles | [workers/elevation/wrangler.toml](../../workers/elevation/wrangler.toml), [http.rs](../../workers/elevation/core/src/http.rs) |
-| R2 `nakarte-tiles` | BRouter tiles `*.rd5`, sync `manifest.json` | [wrangler.toml](../../wrangler.toml), [brouter-tiles-sync.mjs](../../scripts/brouter-tiles-sync.mjs) |
+| R2 `nakarte-tiles` | BRouter tiles `*.rd5`, sync `manifest.json`, the places of the map `places.pmtiles` ([scripts/places](../../scripts/places/build.mjs)) | [wrangler.toml](../../wrangler.toml), [brouter-tiles-sync.mjs](../../scripts/brouter-tiles-sync.mjs) |
 | R2 `nakarte-tracks` | objects `tracks/{key}` | [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml) |
 | R2 `nakarte-elevation` | degree objects `dem3/N43E042` | [grid.rs](../../workers/elevation/core/src/grid.rs), [elevation.md](elevation.md#data-in-r2-nakarte-elevation) |
 | BRouter in docker | `ghcr.io/abrensch/brouter:nightly` on `127.0.0.1:17777` | [docker-compose.yml](../../docker-compose.yml) |
@@ -202,6 +202,7 @@ Each component and each connection, with the file that confirms it. All diagrams
 | browser → Pages | `GET /`, static files of the build; `/next`, `/next/*` → `302` to the same path from the root | [wrangler.toml](../../wrangler.toml) (`pages_build_output_dir`), [_redirects](../../web/public/_redirects) |
 | in-browser engine → `functions/brouter-wasm` | `Range /brouter-wasm/lib/*.jar`, `/brouter-wasm/profiles/*` | [cheerpj-router.ts](../../web/src/engine/cheerpj-router.ts) (`BASE_DIR`), [engine.worker.ts](../../web/src/engine/engine.worker.ts) |
 | in-browser engine → `functions/tiles` | `Range /tiles/*.rd5`, empty `/tiles/storageconfig.txt` | [config.ts](../../web/src/config.ts) (`routingTilesPath`), [workers/tiles/src/index.js](../../workers/tiles/src/index.js) (`EMPTY_FILES`) |
+| browser → `functions/tiles` | `Range /tiles/places.pmtiles`: huts, campsites, water and viewpoints on the far zooms of the basemap `Of` | [far-places.ts](../../web/src/layers/far-places.ts) |
 | `functions/tiles` → R2 `nakarte-tiles` | `TILES.get(key, {range})`, `TILES.head` | [workers/tiles/src/index.js](../../workers/tiles/src/index.js) |
 | `functions/*/_middleware.js` → `nakarte-guard` | `GUARD.fetch` with `X-Client-IP`, response `204` or `429` | [client.js](../../workers/guard/src/client.js), [wrangler.toml](../../wrangler.toml) (`[[services]]`) |
 | browser → CheerpJ CDN | `GET https://cjrtnc.leaningtech.com/4.3/loader.js`, then the JDK in parts | [config.ts](../../web/src/config.ts) (`routingEngineRuntimeUrl`) |

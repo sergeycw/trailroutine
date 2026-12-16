@@ -8,8 +8,10 @@ import { PROFILE_LAYERS } from '@/elevation/style';
 import { maplibre, registerTileProtocols } from '@/map/maplibre';
 import { EDIT_LAYERS } from '@/routing/edit-style';
 import { TRACK_LAYERS } from '@/tracks/style';
+import { fixtureBytes } from './bytes';
 import { fakeStreetView } from './fake-street-view';
 import { memoryAutosave } from './memory-autosave';
+import placesBase64 from './places.pmtiles?bytes';
 import type { FixtureTiles } from './tiles';
 
 // The track network in browser tests: without a stub, each request to the storage or the proxy is a network error
@@ -32,6 +34,8 @@ interface RenderOptions {
     // length. Without this the name would depend on the tiles that the map has loaded at the time of a click.
     // 'map': the places of the map, as in the app
     places?: ComponentProps<typeof App>['places'] | 'map';
+    // the file of places for the far zooms; by default, the small fixture PLACES
+    placesFile?: PlacesSource;
     // the state of a first visit: no saved routing selection, so the default activity is on. By default the tests
     // start with routing «Off» (straight lines without a router), unless the test saved an activity itself
     firstVisit?: boolean;
@@ -67,10 +71,19 @@ export async function openTracks() {
 // attribution has no role)
 export const openAttribution = () => page.getByTitle('Toggle attribution').click();
 
+// The file of places for the far zooms, in memory: two huts, a campsite and water near Kazbegi
+// (scripts/places/fixture.mjs makes it)
+type PlacesSource = Parameters<typeof registerTileProtocols>[2];
+const placesFile = fixtureBytes(placesBase64);
+const PLACES: PlacesSource = {
+    getKey: () => 'fixture',
+    getBytes: async (offset, length) => ({ data: placesFile.slice(offset, offset + length).buffer as ArrayBuffer }),
+};
+
 // The terrain in browser tests: the production protocol handlers load it from a Blob worker past transformRequest, that
 // is, from the network. The test handlers load it on the main thread through the fixture. The protocols are global: set them before each render of App
-export async function fixtureTerrain(tiles: FixtureTiles) {
-    registerTileProtocols(await maplibre, tiles.transformRequest);
+export async function fixtureTerrain(tiles: FixtureTiles, places: PlacesSource = PLACES) {
+    registerTileProtocols(await maplibre, tiles.transformRequest, places);
 }
 
 // App with replaced tiles and a ready map. hash is the page address before the app starts (m=, l= …).
@@ -79,7 +92,7 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
     if (!options.firstVisit && localStorage.getItem(ROUTING_ACTIVITY_KEY) === null) {
         localStorage.setItem(ROUTING_ACTIVITY_KEY, '');
     }
-    await fixtureTerrain(tiles);
+    await fixtureTerrain(tiles, options.placesFile);
     const mapRef = createRef<MapRef>();
     const screen = await render(
         <App

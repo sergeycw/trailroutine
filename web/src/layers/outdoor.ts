@@ -187,13 +187,18 @@ function roadLayers(code: string): LayerSpecification[] {
     ];
 }
 
-function labelPaint(color = LABEL) {
+export function labelPaint(color = LABEL) {
     return { 'text-color': color, 'text-halo-color': HALO, 'text-halo-width': 1.4 };
 }
 
 // terrain: the relief and the contour lines (terrain.ts, style.ts). The style draws them above the land cover and under the water,
-// the roads and the labels (change outdoor-relief-in-style)
-export function outdoorLayers(code: string, terrain: LayerSpecification[] = []): LayerSpecification[] {
+// the roads and the labels (change outdoor-relief-in-style).
+// places: the places on the far zooms (far-places.ts), before the poi layer takes over
+export function outdoorLayers(
+    code: string,
+    terrain: LayerSpecification[] = [],
+    places: LayerSpecification[] = [],
+): LayerSpecification[] {
     const source = { source: code };
     return [
         // vector tiles do not fill the land: the land background is an own style layer above the gray map background
@@ -372,6 +377,7 @@ export function outdoorLayers(code: string, terrain: LayerSpecification[] = []):
             },
             paint: labelPaint(ROAD_LABEL),
         },
+        ...places,
         // POI icons from zoom 14, where the OpenMapTiles poi layer starts (layers/poi-icons.ts); the name is optional and
         // goes away first when the place is crowded
         {
