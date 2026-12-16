@@ -208,7 +208,7 @@ test.describe('первый заход', () => {
         // vector tile of 512 px: at MapLibre zoom 12 (m=13) the tile is z12
         await expect
             .poll(() => network.tilesOf('Of'))
-            .toContain(`${OPENFREEMAP_TILES}${tileOf(42.37889, 45.63, 12)}.pbf`);
+            .toContain(`${OPENFREEMAP_TILES}${tileOf(58.38901, 33.90683, 12)}.pbf`);
         await expect(page.getByText('Map tiles failed to load')).toHaveCount(0);
         const box = await page.locator(canvas).boundingBox();
         const viewport = page.viewportSize();
@@ -295,9 +295,11 @@ test('Неверный вид в ссылке', async ({ page, network }) => {
     // the second address differs only in #: the page does not reload, the app gets hashchange
     for (const hash of ['#m=99/49.44893/52.5547', '#m=11/49.44893/']) {
         await page.goto(`./${hash}`);
-        await expect.poll(() => new URL(page.url()).hash).toBe('#m=13/42.37889/45.63000&l=Of');
+        await expect.poll(() => new URL(page.url()).hash).toBe('#m=13/58.38901/33.90683&l=Of');
     }
-    await expect.poll(() => network.tilesOf('Of')).toContain(`${OPENFREEMAP_TILES}${tileOf(42.37889, 45.63, 12)}.pbf`);
+    await expect
+        .poll(() => network.tilesOf('Of'))
+        .toContain(`${OPENFREEMAP_TILES}${tileOf(58.38901, 33.90683, 12)}.pbf`);
 });
 
 test('Вид пишется в адрес', async ({ page, network }) => {
