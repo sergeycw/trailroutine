@@ -111,8 +111,12 @@ async function expectRerouted(page: Page, engineLoadsBefore: number, network: { 
     // a click on the line selects the track, «Edit» of its card starts the edit; the click is caught from the drawn
     // frame: right after the track loads, the frame can be missing
     await expect(async () => {
-        await clickMap(page, START);
-        await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
+        // on a slow runner the panel opens after the 1 s wait of the previous try: the card is gone then, and a new
+        // search for its «Edit» would never end
+        if ((await page.getByTestId('edit-panel').count()) === 0) {
+            await clickMap(page, START);
+            await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
+        }
         await expect(page.getByTestId('edit-panel')).toBeVisible({ timeout: 1000 });
     }).toPass();
     await dragMap(page, FINISH, MOVED);
