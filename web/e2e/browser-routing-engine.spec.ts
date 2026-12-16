@@ -7,7 +7,7 @@ test('Прокладка выключена', async ({ page, network }) => {
     const engineRequests: string[] = [];
     page.on('request', (request) => {
         const url = new URL(request.url());
-        if (url.hostname.endsWith('leaningtech.com') || /^\/(brouter-wasm|tiles)\//.test(url.pathname)) {
+        if (url.hostname.endsWith('leaningtech.com') || /^\/(brouter-wasm\/|tiles\/.*\.rd5$)/.test(url.pathname)) {
             engineRequests.push(request.url());
         }
     });

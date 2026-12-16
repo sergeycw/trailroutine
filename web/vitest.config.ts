@@ -75,6 +75,7 @@ export default mergeConfig(
                             'lucide-react',
                             'maplibre-contour',
                             'pbf',
+                            'pmtiles',
                             'zustand',
                             'zustand/vanilla',
                         ],

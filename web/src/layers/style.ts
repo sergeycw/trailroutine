@@ -6,6 +6,7 @@ import type { Track } from '@/tracks/model';
 import { TRACK_LAYERS, trackSources } from '@/tracks/style';
 import type { LayerDef } from './catalog';
 import { CONTOUR_ELEVATION, CONTOUR_LAYER, CONTOUR_LEVEL } from './contours';
+import { farPlacesLayers, farPlacesSources } from './far-places';
 import { outdoorLayers } from './outdoor';
 import { type TerrainParts, terrainLayers, terrainSources } from './terrain';
 
@@ -46,6 +47,7 @@ export function buildStyle(
         sources: {
             ...Object.fromEntries(sorted.flatMap(layerSources)),
             ...terrainSources(quietTerrain(sorted)),
+            ...(sorted.some(isVectorBasemap) && farPlacesSources()),
             ...overlay,
         },
         layers: [BACKGROUND_LAYER, ...catalogLayers(sorted), ...PROFILE_LAYERS, ...TRACK_LAYERS, ...EDIT_LAYERS],
@@ -63,7 +65,11 @@ function catalogLayers(sorted: readonly LayerDef[]): LayerSpecification[] {
     }
     const inside = overlays[0]?.source.type === 'raster-dem' ? overlays.slice(0, 1) : [];
     return [
-        ...outdoorLayers(base.code, [...inside.flatMap(layerSpecs), ...terrainLayers(base.code, quietTerrain(sorted))]),
+        ...outdoorLayers(
+            base.code,
+            [...inside.flatMap(layerSpecs), ...terrainLayers(base.code, quietTerrain(sorted))],
+            farPlacesLayers(base.code),
+        ),
         ...overlays.slice(inside.length).flatMap(layerSpecs),
     ];
 }

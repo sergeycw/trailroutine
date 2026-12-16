@@ -1,7 +1,8 @@
 const PATH_PREFIX = '/tiles/';
 const EMPTY_FILES = ['storageconfig.txt'];
-// Only tiles go outside; the Worker does not give the sync file manifest.json and the other bucket keys.
-const TILE_KEY = /^[EW]\d{1,3}_[NS]\d{1,2}\.rd5$/u;
+// Only the BRouter tiles and the file of places for the map (scripts/places) go outside; the Worker does not give the
+// sync file manifest.json and the other bucket keys.
+const TILE_KEY = /^(?:[EW]\d{1,3}_[NS]\d{1,2}\.rd5|places\.pmtiles)$/u;
 // The sync overwrites a tile under the same key, and the engine reads it in parts by Range.
 // With the browser cache (it was max-age=86400) Chrome joins a response from old cached bytes and new bytes
 // from the network, and BRouter gets the index of one tile version and the data of another. Thus no cache.
