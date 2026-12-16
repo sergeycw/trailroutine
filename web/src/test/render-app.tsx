@@ -65,6 +65,10 @@ export async function openTracks() {
     await expect.element(page.getByTestId('track-list')).toBeVisible();
 }
 
+// Expand the map attribution: in renderApp it is collapsed, as on each visit after the first one (a link of a collapsed
+// attribution has no role)
+export const openAttribution = () => page.getByTitle('Toggle attribution').click();
+
 // Contours in browser tests: the production protocol handler loads the terrain from a Blob worker past
 // transformRequest, that is, from the network. The test handler loads it on the main thread through the fixture. The
 // protocol is global: set it before each render of App

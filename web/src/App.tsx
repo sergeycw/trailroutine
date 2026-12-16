@@ -34,7 +34,7 @@ import { TrackActionsContext } from '@/tracks/actions-context';
 import type { Place } from '@/tracks/auto-name';
 import { isTrackParam } from '@/tracks/links';
 import { CopyFallbackDialog, PointNameDialog } from '@/tracks/TrackDialogs';
-import { isFirstVisit } from './first-visit';
+import { isNewBrowser, showsFirstVisitCard } from './first-visit';
 import { BaseMap } from './map/BaseMap';
 import { loadPosition, refreshPosition } from './map/locate';
 import { MapActions } from './map/MapActions';
@@ -187,7 +187,8 @@ export function App({
         }
     }, [notice]);
     // before the store: its start writes the first settings
-    const [firstVisit] = useState(() => isFirstVisit(localStorageOrNull(), window.location.hash));
+    const [newBrowser] = useState(() => isNewBrowser(localStorageOrNull()));
+    const [firstVisit] = useState(() => showsFirstVisitCard(localStorageOrNull(), window.location.hash));
     const [store] = useState(startStore);
     const [atPosition] = useState(() => startsAtPosition(window.location.hash));
     // whether to fall back from a basemap on an error of its source (layers/basemap-fallback.ts): it remembers which
@@ -352,7 +353,11 @@ export function App({
                                         {/* before MapButtons: the controls on the right go in the mount order
                                             (control-portal.tsx) */}
                                         <LayerSwitcher />
-                                        <MapButtons notify={notify} storage={localStorageOrNull()} />
+                                        <MapButtons
+                                            notify={notify}
+                                            storage={localStorageOrNull()}
+                                            attributionOpen={newBrowser}
+                                        />
                                     </BaseMap>
                                     <TopBar fetch={fetch} firstVisit={firstVisit} />
                                     <MapActions fetch={fetch} />

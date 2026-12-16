@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
-import { mapLayerIds, renderApp } from '@/test/render-app';
+import { mapLayerIds, openAttribution, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { serializeCustomLayer } from './custom';
 import { STORAGE_KEY } from './settings';
@@ -83,11 +83,13 @@ describe('Подложка и оверлеи', () => {
         await expect
             .poll(() => tiles.requested.some((url) => url.includes('elevation-tiles-prod/terrarium')))
             .toBe(true);
+        await openAttribution();
         await expect.element(page.getByRole('link', { name: 'Terrain: Mapzen, sources' })).toBeInTheDocument();
     });
 
     test('Атрибуция слоя', async () => {
         await renderApp(tiles, '#l=O/Wh');
+        await openAttribution();
         await expect.element(page.getByRole('link', { name: 'Waymarked Hiking Trails' })).toBeInTheDocument();
         await expect.element(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeInTheDocument();
     });

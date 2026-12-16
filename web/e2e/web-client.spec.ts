@@ -198,15 +198,22 @@ test('Иконка сайта', async ({ page }) => {
     expect([touch.readUInt32BE(16), touch.readUInt32BE(20)]).toEqual([180, 180]);
 });
 
-test('Первый заход', async ({ page, network }) => {
-    await page.goto('./');
-    await expect(page.getByRole('link', { name: 'OpenFreeMap', exact: true })).toBeVisible();
-    // vector tile of 512 px: at MapLibre zoom 12 (m=13) the tile is z12
-    await expect.poll(() => network.tilesOf('Of')).toContain(`${OPENFREEMAP_TILES}${tileOf(42.37889, 45.63, 12)}.pbf`);
-    await expect(page.getByText('Map tiles failed to load')).toHaveCount(0);
-    const box = await page.locator(canvas).boundingBox();
-    const viewport = page.viewportSize();
-    expect(box).toMatchObject({ x: 0, y: 0, width: viewport?.width, height: viewport?.height });
+test.describe('первый заход', () => {
+    // the attribution is expanded only on the first visit of a browser
+    test.use({ firstVisit: true });
+
+    test('Первый заход', async ({ page, network }) => {
+        await page.goto('./');
+        await expect(page.getByRole('link', { name: 'OpenFreeMap', exact: true })).toBeVisible();
+        // vector tile of 512 px: at MapLibre zoom 12 (m=13) the tile is z12
+        await expect
+            .poll(() => network.tilesOf('Of'))
+            .toContain(`${OPENFREEMAP_TILES}${tileOf(42.37889, 45.63, 12)}.pbf`);
+        await expect(page.getByText('Map tiles failed to load')).toHaveCount(0);
+        const box = await page.locator(canvas).boundingBox();
+        const viewport = page.viewportSize();
+        expect(box).toMatchObject({ x: 0, y: 0, width: viewport?.width, height: viewport?.height });
+    });
 });
 
 test.describe('на телефоне', () => {
