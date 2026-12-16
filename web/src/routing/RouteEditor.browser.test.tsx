@@ -1025,7 +1025,7 @@ describe('Name of a new track', () => {
             router: fakeRouter({ auto: true }),
             places: 'map',
         });
-        const peaks = () => loadedPlaces(map, 'en').filter((place) => place.name === 'Kazbegi');
+        const peaks = () => loadedPlaces(map).filter((place) => place.name === 'Kazbegi');
         await expect.poll(() => peaks().length, { timeout: 20_000 }).toBeGreaterThan(0);
         const center = map.getCenter();
         const far = (place: LatLng) => Math.hypot(place.lat - center.lat, place.lng - center.lng);

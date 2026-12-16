@@ -1,4 +1,9 @@
-import { createExpression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec';
+import {
+    createExpression,
+    latest,
+    type StylePropertySpecification,
+    validateStyleMin,
+} from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, test } from 'vitest';
 import { PROFILE_SELECTION } from '@/elevation/style';
 import { EDIT_LAYERS, EDIT_LEGS, EDIT_PREVIEW, EDIT_WAYPOINTS } from '@/routing/edit-style';
@@ -20,6 +25,7 @@ import { buildCatalog, type LayerDef } from './catalog';
 import { withDate } from './dated';
 import { outdoorLayers } from './outdoor';
 import { BACKGROUND_LAYER, buildStyle, HILLSHADE_PAINT, layerCodeOfSource, overlaySources } from './style';
+import { TERRAIN_CODE } from './terrain';
 
 // the track and editor layers are above all map layers (always present, empty without tracks)
 // the selected section of the elevation profile is under the tracks, the tracks are under the edited line
@@ -94,28 +100,27 @@ test('Горизонтали над отмывкой: линии и подпис
     });
 });
 
-// the layer ids of the outdoor style with the relief Hs after the land cover
-function withRelief(own: string[]) {
+// the layer ids of the outdoor style with the terrain after the land cover
+function outdoorWith(...terrain: string[]) {
+    const own = outdoorLayers('Of').map((layer) => layer.id);
     const at = own.indexOf('Of-landcover') + 1;
-    return [...own.slice(0, at), 'Hs', ...own.slice(at)];
+    return [...own.slice(0, at), ...terrain, ...own.slice(at)];
 }
 
 test('Подложка OpenFreeMap Outdoor: слои своего стиля одним источником, горизонтали над ней — свои', () => {
     const [of] = pick('Of');
-    const ru = { ...of, labelLanguage: 'ru-RU' };
-    const style = buildStyle([...pick('Ct', 'Hs'), ru]);
-    const own = outdoorLayers('Of', 'ru-RU').map((layer) => layer.id);
+    const style = buildStyle(pick('Ct', 'Hs', 'Of'));
     // the relief is inside the style of the basemap (Relief inside OpenFreeMap Outdoor)
     expect(style.layers.map((layer) => layer.id)).toEqual([
         'background',
-        ...withRelief(own),
+        ...outdoorWith('Hs'),
         'Ct',
         'Ct-labels',
         ...TRACKS,
     ]);
     expect(style.sources.Of).toEqual(of.source);
     expect(style.layers.filter((layer) => 'source' in layer && layer.source === 'Of').length).toBeGreaterThan(10);
-    expect(style.layers).toEqual(expect.arrayContaining(outdoorLayers('Of', 'ru-RU')));
+    expect(style.layers).toEqual(expect.arrayContaining(outdoorLayers('Of')));
     expect(style).not.toHaveProperty('glyphs');
     expect(style).not.toHaveProperty('sprite');
 });
@@ -272,7 +277,7 @@ describe('Relief inside OpenFreeMap Outdoor', () => {
     test('Relief under the roads of the basemap', () => {
         const style = buildStyle(pick('Of', 'Hs'));
         const ids = style.layers.map((layer) => layer.id);
-        expect(ids).toEqual(['background', ...withRelief(outdoorLayers('Of', '').map((layer) => layer.id)), ...TRACKS]);
+        expect(ids).toEqual(['background', ...outdoorWith('Hs', 'Of-contours'), ...TRACKS]);
         expect(ids.indexOf('Hs')).toBeLessThan(ids.indexOf('Of-water'));
         expect(ids.indexOf('Hs')).toBeLessThan(ids.indexOf('Of-path'));
         expect(ids.indexOf('Hs')).toBeLessThan(ids.indexOf('Of-places'));
@@ -283,7 +288,46 @@ describe('Relief inside OpenFreeMap Outdoor', () => {
 
     test('Relief above an overlay', () => {
         const ids = buildStyle(pick('Of', 'Hs', 'Nm')).layers.map((layer) => layer.id);
-        const own = outdoorLayers('Of', '').map((layer) => layer.id);
-        expect(ids).toEqual(['background', ...own, 'Nm', 'Hs', ...TRACKS]);
+        expect(ids).toEqual(['background', ...outdoorWith('Of-contours'), 'Nm', 'Hs', ...TRACKS]);
+    });
+});
+
+describe('Quiet terrain of OpenFreeMap Outdoor', () => {
+    const terrainOf = (...codes: string[]) => {
+        const style = buildStyle(pick(...codes));
+        return {
+            sources: Object.keys(style.sources).filter((id) => layerCodeOfSource(id) === TERRAIN_CODE),
+            layers: style.layers.map((layer) => layer.id),
+        };
+    };
+
+    test('Terrain of the default map', () => {
+        const { sources, layers } = terrainOf('Of');
+        expect(sources).toEqual(['terrain@relief', 'terrain@contours']);
+        expect(layers).toEqual(['background', ...outdoorWith('Of-relief', 'Of-contours'), ...TRACKS]);
+        expect(layers.indexOf('Of-contours')).toBeLessThan(layers.indexOf('Of-water'));
+        expect(layers.indexOf('Of-contours')).toBeLessThan(layers.indexOf('Of-minor-casing'));
+    });
+
+    test('Strong versions replace the quiet ones', () => {
+        expect(terrainOf('Of', 'Hs').sources).toEqual(['terrain@contours']);
+        expect(terrainOf('Of', 'Ct').sources).toEqual(['terrain@relief']);
+        const { sources, layers } = terrainOf('Of', 'Hs', 'Ct');
+        expect(sources).toEqual([]);
+        expect(layers).toEqual(['background', ...outdoorWith('Hs'), 'Ct', 'Ct-labels', ...TRACKS]);
+    });
+
+    test('Terrain only on this basemap', () => {
+        for (const base of ['L', 'O', 'Tt']) {
+            expect(terrainOf(base, 'Nm').sources, base).toEqual([]);
+            expect(terrainOf(base).layers, base).toEqual(['background', base, ...TRACKS]);
+        }
+    });
+
+    test('the style is valid', () => {
+        const { layers, sources } = buildStyle(pick('Of'));
+        const own = layers.filter((layer) => layer.id.startsWith('Of-'));
+        const used = Object.entries(sources).filter(([id]) => id === 'Of' || layerCodeOfSource(id) === TERRAIN_CODE);
+        expect(validateStyleMin({ version: 8, sources: Object.fromEntries(used), layers: own })).toEqual([]);
     });
 });

@@ -1,5 +1,4 @@
 import type { Map as MaplibreMap } from 'maplibre-gl';
-import { labelLanguage } from '@/layers/outdoor';
 import { PEAK_REACH, type Place, SETTLEMENT_REACH } from '@/tracks/auto-name';
 
 // The named places in the vector tiles that the map has loaded (the OpenMapTiles schema of the OpenFreeMap basemap):
@@ -13,10 +12,9 @@ const PLACE_LAYERS: readonly (readonly [string, number])[] = [
 ];
 const REGIONS = new Set(['continent', 'country', 'state', 'province', 'ocean', 'sea']);
 
-// The name as the map labels show it: the browser language, then the Latin script, then the local name
-// (layers/outdoor.ts)
-function placeName(properties: Record<string, unknown>, language: string): string | null {
-    for (const key of [`name:${labelLanguage(language)}`, 'name:latin', 'name']) {
+// The name as the map labels show it: the Latin script, then the local name (layers/outdoor.ts)
+function placeName(properties: Record<string, unknown>): string | null {
+    for (const key of ['name:latin', 'name']) {
         const value = properties[key];
         if (typeof value === 'string' && value.trim()) {
             return value.trim();
@@ -25,7 +23,7 @@ function placeName(properties: Record<string, unknown>, language: string): strin
     return null;
 }
 
-export function loadedPlaces(map: MaplibreMap | null | undefined, language: string): Place[] {
+export function loadedPlaces(map: MaplibreMap | null | undefined): Place[] {
     // not isStyleLoaded: it is false while any layer loads a tile, and the user often clicks at that time
     const sources = map?.getStyle()?.sources;
     if (!map || !sources) {
@@ -38,7 +36,7 @@ export function loadedPlaces(map: MaplibreMap | null | undefined, language: stri
         }
         for (const [sourceLayer, reach] of PLACE_LAYERS) {
             for (const feature of map.querySourceFeatures(id, { sourceLayer })) {
-                const name = placeName(feature.properties, language);
+                const name = placeName(feature.properties);
                 if (feature.geometry.type !== 'Point' || !name || REGIONS.has(String(feature.properties.class))) {
                     continue;
                 }

@@ -1,5 +1,5 @@
 import type { AddProtocolAction, RequestTransformFunction, ResourceType } from 'maplibre-gl';
-import { TERRARIUM_MAX_ZOOM, TERRARIUM_TILES } from './catalog';
+import { TERRARIUM_MAX_ZOOM, TERRARIUM_TILES } from './catalog.ts';
 
 // Contour line tiles (the Ct overlay, design add-contour-lines): the handler of the catalog protocol CONTOUR_PROTOCOL.
 // maplibre-contour (BSD-3) loads the Terrarium relief tiles and builds the lines; the app imports the library at the

@@ -214,8 +214,6 @@ describe('Каталог слоёв', () => {
                 'Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         });
         expect(OPENFREEMAP_TILEJSON).toBe('https://tiles.openfreemap.org/planet');
-        const ru = buildCatalog({ pixelRatio: 1, language: 'ru-RU', corsProxyUrl: PROXY });
-        expect(ru.find((layer) => layer.code === 'Of')?.labelLanguage).toBe('ru-RU');
     });
 
     test('Атрибуция Sentinel-2: подпись EOX с годом мозаики из адреса и лицензия', () => {

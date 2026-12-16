@@ -7,7 +7,7 @@ import {
     validateStyleMin,
 } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, test } from 'vitest';
-import { labelLanguage, labelText, outdoorLayers, peakText } from './outdoor';
+import { labelText, outdoorLayers, peakText, placeText } from './outdoor';
 import { poiFilter, poiIcon } from './poi-icons';
 
 // The object properties come from OpenFreeMap tiles (planet 20261004_113936_pt), decoded on 2026-10-12: z14 at
@@ -30,7 +30,7 @@ const KAZBEK = {
     ele: 5054,
 };
 const KAZBEK_PASS = { class: 'saddle', name: 'Kazbekskiy pass', 'name:latin': 'Kazbekskiy pass', ele: 4478 };
-// no Latin script and no translation: only the local name
+// no Latin script: only the local name
 const PASTUKHOVA = { class: 'peak', name: 'Пастухова', ele: 4312 };
 
 const TEXT_FIELD = latest.layout_symbol['text-field'] as unknown as StylePropertySpecification;
@@ -45,43 +45,71 @@ function lines(expression: unknown, properties: Record<string, unknown>): string
     return value.toString().split('\n');
 }
 
-describe('Подписи OpenFreeMap Outdoor', () => {
-    test('Браузер на русском в Грузии', () => {
-        expect(lines(labelText('ru-RU'), STEPANTSMINDA)).toEqual(['სტეფანწმინდა', 'Степанцминда']);
+describe('Latin labels of OpenFreeMap Outdoor', () => {
+    test('Town in Georgia', () => {
+        expect(lines(placeText(), STEPANTSMINDA)).toEqual(['Stepantsminda', 'სტეფანწმინდა']);
+        expect(lines(placeText(), UPPER_LARS)).toEqual(['Verkhniy Lars', 'Верхний Ларс']);
     });
 
-    test('Нет перевода на язык браузера', () => {
-        // Stepantsminda has no name:fi, so the second line is in Latin script
-        expect(lines(labelText('fi-FI'), STEPANTSMINDA)).toEqual(['სტეფანწმინდა', 'Stepantsminda']);
-        expect(lines(labelText('en-US'), STEPANTSMINDA)).toEqual(['სტეფანწმინდა', 'Stepantsminda']);
+    test('Peak, river or street', () => {
+        expect(lines(peakText(), KAZBEK)).toEqual(['▲', 'Kazbegi', '5054']);
+        expect(lines(peakText(), KAZBEK_PASS)).toEqual([')(', 'Kazbekskiy pass', '4478']);
+        expect(labelText()).toEqual(['coalesce', ['get', 'name:latin'], ['get', 'name'], '']);
+        // a part of a town has one line, as a street
+        expect(lines(placeText(), { ...STEPANTSMINDA, class: 'suburb' })).toEqual(['Stepantsminda']);
     });
 
-    test('Название уже на языке браузера', () => {
-        expect(lines(labelText('ru-RU'), UPPER_LARS)).toEqual(['Верхний Ларс']);
-        expect(lines(labelText('ka-GE'), STEPANTSMINDA)).toEqual(['სტეფანწმინდა']);
-        expect(lines(labelText('ru-RU'), PASTUKHOVA)).toEqual(['Пастухова']);
+    test('No Latin name', () => {
+        expect(lines(placeText(), { class: 'village', name: 'Прогресс' })).toEqual(['Прогресс']);
+        expect(lines(peakText(), PASTUKHOVA)).toEqual(['▲', 'Пастухова', '4312']);
     });
 
-    test('без местного названия — одна строка перевода', () => {
-        expect(lines(labelText('ru'), { 'name:ru': 'Казбек' })).toEqual(['Казбек']);
+    test('the same name in both scripts is one line', () => {
+        expect(lines(placeText(), { class: 'town', name: 'Chamonix', 'name:latin': 'Chamonix' })).toEqual(['Chamonix']);
+        expect(lines(placeText(), { class: 'town', 'name:latin': 'Chamonix' })).toEqual(['Chamonix']);
     });
 
-    test('язык — основной подтег navigator.language', () => {
-        expect(labelLanguage('ru-RU')).toBe('ru');
-        expect(labelLanguage('EN')).toBe('en');
+    test('a peak without a name has the mark and the rounded elevation', () => {
+        expect(lines(peakText(), { class: 'peak' })).toEqual(['▲']);
+        expect(lines(peakText(), { class: 'peak', ele: 2494.3 })).toEqual(['▲', '2494']);
+    });
+});
+
+describe('Quiet details of OpenFreeMap Outdoor', () => {
+    // MapLibre zoom: the address zoom is 1 more
+    function shown(layerId: string, zoom: number, properties: Record<string, unknown>): boolean {
+        const layer = outdoorLayers('Of').find((item) => item.id === layerId) as { filter?: never } | undefined;
+        if (!layer?.filter) {
+            throw new Error(`no filter: ${layerId}`);
+        }
+        return featureFilter(layer.filter, 'filter').filter({ zoom }, { type: 1, properties } as never);
+    }
+
+    test('Peak without a name', () => {
+        expect(shown('Of-peaks', 13, { class: 'peak', ele: 2494 })).toBe(false);
+        expect(shown('Of-peaks', 14, { class: 'peak', ele: 2494 })).toBe(true);
+        expect(shown('Of-peaks', 10, KAZBEK)).toBe(true);
+    });
+
+    test('Footways of a town', () => {
+        for (const subclass of ['footway', 'steps', 'pedestrian', 'cycleway']) {
+            expect(shown('Of-path', 13, { class: 'path', subclass }), subclass).toBe(false);
+            expect(shown('Of-path', 14, { class: 'path', subclass }), subclass).toBe(true);
+        }
+        expect(shown('Of-path', 12, { class: 'path', subclass: 'path' })).toBe(true);
+        expect(shown('Of-path', 15, { class: 'path', subclass: 'path', brunnel: 'tunnel' })).toBe(false);
+    });
+
+    test('the parts of a town are on the detailed zooms', () => {
+        expect(shown('Of-places', 13, { class: 'suburb', name: 'Vake' })).toBe(false);
+        expect(shown('Of-places', 14, { class: 'suburb', name: 'Vake' })).toBe(true);
+        expect(shown('Of-places', 8, STEPANTSMINDA)).toBe(true);
     });
 });
 
 describe('Подложка OpenFreeMap Outdoor', () => {
-    test('Вершина с высотой', () => {
-        expect(lines(peakText('ru-RU'), KAZBEK)).toEqual(['მყინვარწვერი - Казбек', 'Казбек', '▲ 5054 m']);
-        expect(lines(peakText('en-US'), KAZBEK_PASS)).toEqual(['Kazbekskiy pass', ')( 4478 m']);
-        expect(lines(peakText('en-US'), { class: 'peak' })).toEqual(['▲']);
-        expect(lines(peakText('en-US'), { class: 'peak', ele: 2494.3 })).toEqual(['▲ 2494 m']);
-    });
-
     test('стиль проходит проверку спецификации, без glyphs и sprite', () => {
-        const layers = outdoorLayers('Of', 'ru-RU');
+        const layers = outdoorLayers('Of');
         const style = {
             version: 8 as const,
             sources: { Of: { type: 'vector' as const, url: 'https://tiles.openfreemap.org/planet' } },
