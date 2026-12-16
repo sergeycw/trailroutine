@@ -31,8 +31,9 @@ import { type LinePlace, placePoint, shortcutRemoved, toolOrigin } from './line-
 // - keys on keydown: on macOS, while Cmd is down, other keys send no keyup (docs/architecture/route-editor.md,
 //   «History»);
 // - the drag preview and the rubber band: setData of the preview source past the style (edit-style.ts);
-// - line tools and track points (design add-web-line-tools): a right click and a long press open the menu, a click on
-//   a track point opens the point menu, the Join and Shortcut choice and the point modes take the map clicks.
+// - line tools and track points (design add-web-line-tools): a right click and a long press open the menu, also on the
+//   empty map (design map-context-menu), a click on a track point opens the point menu, the Join and Shortcut choice
+//   and the point modes take the map clicks.
 
 // hit tolerance for a point and a line, px: the waypoint circle is radius 6 + outline 2; on the line for an insertion,
 // 7 px to both sides of the thin editor line
@@ -231,16 +232,20 @@ function bind(
 
     // What is under the menu: a waypoint or a leg of the edited line, a track point, another segment of the edited
     // track (its editing starts). A line of a track that is not in editing has no menu: the track is selected
-    // ('selected'), and its card has the actions (design selected-track-card). null: nothing under the pointer.
+    // ('selected'), and its card has the actions (design selected-track-card). Else the empty map. null: no menu here.
     function menuTarget(point: ScreenPoint, latlng: LatLng): MenuTarget | 'selected' | null {
         let edit = state().routeEdit;
         const place = edit && placeAt(edit, point, latlng);
         if (place) {
             return 'waypoint' in place ? { kind: 'waypoint', index: place.waypoint } : { kind: 'line', place };
         }
+        // the choice of Join and Shortcut takes the clicks past the line
+        const empty: MenuTarget | null = state().lineTool
+            ? null
+            : { kind: 'map', latlng, reach: panoramaReach(point, latlng) };
         // past the line of the ruler: another target would end the edit, and with it the measurement
         if (edit?.ruler) {
-            return null;
+            return empty;
         }
         const trackPoint = trackPointAt(map, store, point);
         if (trackPoint) {
@@ -248,7 +253,7 @@ function bind(
         }
         const track = hitTrack(map, point);
         if (!track) {
-            return null;
+            return empty;
         }
         if (track.trackId !== edit?.trackId) {
             selectOnMap(track);
@@ -260,6 +265,12 @@ function bind(
         return edit && leg !== null && leg !== undefined
             ? { kind: 'line', place: { leg, latlng: nearTo(latlng, edit.line.waypoints[leg]) } }
             : null;
+    }
+
+    // 24 px of the screen at this place in meters
+    function panoramaReach(point: ScreenPoint, latlng: LatLng): number {
+        const edge = map.unproject([point.x + PANORAMA_SEARCH_PX, point.y]);
+        return distance(latlng, { lat: edge.lat, lng: edge.lng });
     }
 
     // a click, a right click or a long press on a line of a track that is not in editing: the edit of another track
@@ -600,7 +611,7 @@ function bind(
         ownLongPress = false;
     };
 
-    // Right click (MapLibre contextmenu): the menu of a waypoint, a line or a track point; preventDefault on the
+    // Right click (MapLibre contextmenu): the menu of a waypoint, a line, a track point or the empty map; preventDefault on the
     // browser event stops its own menu. During a touch, the map contextmenu is the long press of MapLibre itself
     // (MapLibre stops the native browser event on a touch, ui/handler/map_event.ts); right after a touch, an echo.
     const onContextMenu = (event: MapMouseEvent) => {
@@ -693,8 +704,7 @@ function bind(
         const edited = state().routeEdit;
         if (state().streetView.enabled && !busy && !(edited && waypointAt(map, edited, event.point) !== null)) {
             const at = lngLat(event);
-            const edge = map.unproject([event.point.x + PANORAMA_SEARCH_PX, event.point.y]);
-            void streetView.searchAt(at, distance(at, { lat: edge.lat, lng: edge.lng }));
+            void streetView.searchAt(at, panoramaReach(event.point, at));
             return;
         }
         // a map click past the search placemark removes it (onMapClick of the old placemark), but not a busy click: the

@@ -573,6 +573,30 @@ describe('инструменты линии', () => {
         expect(ctx.store.getState().lineTool).toBeNull();
     });
 
+    test('the menu of the empty map does not end the drawing and does not close with the edit', () => {
+        const ctx = setup(null);
+        ctx.editing.newTrack('');
+        ctx.editing.openMenu(10, 20, { kind: 'map', latlng: A, reach: 30 });
+        expect(edit(ctx)?.drawing).toBe('end');
+        ctx.editing.stop();
+        expect(ctx.store.getState().mapMenu).not.toBeNull();
+    });
+
+    test('a point of the map menu: the track in edit, the selected track, a new track', () => {
+        const ctx = setup(null);
+        const [one, two] = ctx.store
+            .getState()
+            .addTracks([geoData('One', { segments: [[A, B]] }), geoData('Two', { segments: [[B, C]] })]);
+        const created = ctx.editing.trackForPoint(A);
+        expect(tracks(ctx).at(-1)).toMatchObject({ id: created, name: 'Dec 14, points' });
+        expect(ctx.store.getState().selected?.trackId).toBe(created);
+        expect(ctx.editing.trackForPoint(B)).toBe(created);
+        ctx.store.getState().selectTrack(two.id);
+        expect(ctx.editing.trackForPoint(A)).toBe(two.id);
+        ctx.editing.start(one.id, 0);
+        expect(ctx.editing.trackForPoint(A)).toBe(one.id);
+    });
+
     test('режим точек кончается, когда трек или переносимую точку удалили', () => {
         const ctx = setup(null);
         const [track] = ctx.store

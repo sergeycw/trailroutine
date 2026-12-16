@@ -35,7 +35,7 @@ import { createTrackActions, type NoticeAction, type TrackActionsDeps } from '@/
 import { TrackActionsContext } from '@/tracks/actions-context';
 import type { Place } from '@/tracks/auto-name';
 import { isTrackParam } from '@/tracks/links';
-import { CopyFallbackDialog, PointNameDialog } from '@/tracks/TrackDialogs';
+import { CopyFallbackDialog } from '@/tracks/TrackDialogs';
 import { isNewBrowser, showsFirstVisitCard } from './first-visit';
 import { BaseMap } from './map/BaseMap';
 import { loadPosition, refreshPosition } from './map/locate';
@@ -379,7 +379,6 @@ export function App({
                                     <ElevationProfile />
                                     <StreetViewPanel />
                                     <MapMenu />
-                                    <PointNameDialog />
                                     <CopyFallbackDialog />
                                 </main>
                             </Toaster>

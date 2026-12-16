@@ -151,14 +151,6 @@ describe('Меню опорной точки и линии', () => {
         expect(waypoints(map)).toHaveLength(3);
     });
 
-    test('правый клик мимо линий меню не открывает', async () => {
-        const { map } = await render();
-        await drawABC(map);
-        await rightClick(map, P(41.684, 44.79));
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        await expect.element(mapMenu()).not.toBeInTheDocument();
-    });
-
     test('Долгое нажатие', async () => {
         const { map } = await render();
         await drawABC(map);

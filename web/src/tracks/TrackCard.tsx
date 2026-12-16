@@ -94,12 +94,12 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
             </div>
             <p className="text-muted-foreground text-xs tabular-nums" data-testid="track-card-stats">
                 {pending && <span aria-hidden="true">≈ </span>}
-                {formatLength(tracksLength(track.segments))}
+                {hasLines && formatLength(tracksLength(track.segments))}
                 {stats && ` · ↑ ${meters(stats.ascent)} · ↓ ${meters(stats.descent)}`}
                 {routed && ` · ${formatDuration(routed.time)}`}
                 {activity && ` · ${activity.title}`}
                 {track.points.length > 0 &&
-                    ` · ${track.points.length} ${track.points.length === 1 ? 'point' : 'points'}`}
+                    `${hasLines ? ' · ' : ''}${track.points.length} ${track.points.length === 1 ? 'point' : 'points'}`}
             </p>
             <div className="flex flex-wrap items-center gap-1">
                 <Button size="sm" onClick={() => editing.edit(track.id, segment)}>

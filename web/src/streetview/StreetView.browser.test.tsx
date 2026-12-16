@@ -4,7 +4,17 @@ import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
 import { type FakeStreetView, fakeStreetView } from '@/test/fake-street-view';
-import { click, editPanel, newTrack, P, pressEscape, rightClick, trackCard, waypoints } from '@/test/map-events';
+import {
+    chooseFromMenu,
+    click,
+    editPanel,
+    newTrack,
+    P,
+    pressEscape,
+    rightClick,
+    trackCard,
+    waypoints,
+} from '@/test/map-events';
 import { mapLayerIds, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { saveNktk } from '@/tracks/nktk';
@@ -304,6 +314,25 @@ describe('Maps JavaScript API по требованию', () => {
         await button().click();
         await click(map, ROAD);
         await expect.element(page.getByText('Street View is unavailable')).toBeVisible();
+        await expect.element(panel()).not.toBeVisible();
+    });
+});
+
+describe('Panorama from the map menu', () => {
+    test('Panorama at the place', async () => {
+        const { map } = await render();
+        await rightClick(map, ROAD);
+        await chooseFromMenu('Street View here');
+        await expect.element(button()).toHaveAttribute('aria-pressed', 'true');
+        await expect.element(panel()).toBeVisible();
+    });
+
+    test('No panorama at the place', async () => {
+        const { map } = await render();
+        await rightClick(map, P(41.689, 44.786));
+        await chooseFromMenu('Street View here');
+        await expect.element(page.getByText('No Street View here')).toBeVisible();
+        await expect.poll(() => mapLayerIds(map)).toContain(COVERAGE_CODE);
         await expect.element(panel()).not.toBeVisible();
     });
 });

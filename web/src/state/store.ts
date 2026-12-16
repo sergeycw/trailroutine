@@ -62,7 +62,7 @@ export interface AppState {
     routeEdit: RouteEditState | null;
     routeDrag: number | null;
     // line tools and track points (design add-web-line-tools): the map choice for Join and Shortcut, the menu at a map
-    // point, the mode to place or move a track point and its name dialog
+    // point, the mode to place or move a track point and the name field at the point
     lineTool: LineTool | null;
     mapMenu: MapMenu | null;
     pointTool: PointTool | null;
@@ -163,11 +163,13 @@ export interface ProfileData {
 // Map choice: Join from the end of the edited line, Shortcut from a place on it
 export type LineTool = { kind: 'join'; end: End } | { kind: 'shortcut'; from: LinePlace };
 
-// What is under the menu: a waypoint or a place on the line of the edited segment, a track point
+// What is under the menu: a waypoint or a place on the line of the edited segment, a track point, the empty map. reach:
+// the panorama search radius of the place in meters (it depends on the zoom)
 export type MenuTarget =
     | { kind: 'waypoint'; index: number }
     | { kind: 'line'; place: { leg: number; latlng: LatLng } }
-    | { kind: 'point'; trackId: string; point: Waypoint };
+    | { kind: 'point'; trackId: string; point: Waypoint }
+    | { kind: 'map'; latlng: LatLng; reach: number };
 
 // x, y: screen coordinates (clientX/clientY), the menu stands there
 export interface MapMenu {

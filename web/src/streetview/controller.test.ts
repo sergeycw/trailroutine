@@ -4,7 +4,7 @@ import { EMPTY_SETTINGS } from '@/layers/settings';
 import { createAppStore } from '@/state/store';
 import type { LatLng } from '@/tracks/model';
 import type { StreetViewApi } from './api';
-import { createStreetView, UNAVAILABLE_MESSAGE } from './controller';
+import { createStreetView, NOT_FOUND_MESSAGE, UNAVAILABLE_MESSAGE } from './controller';
 
 const catalog = buildCatalog({ pixelRatio: 1, language: 'en', corsProxyUrl: 'https://proxy.test/' });
 
@@ -41,6 +41,22 @@ describe('поиск панорамы по клику', () => {
         const { store, streetView } = setup(async () => null);
         streetView.toggle();
         await streetView.searchAt({ lat: 41.693, lng: 44.78 }, 30);
+        expect(store.getState().streetView).toEqual({ enabled: true, pano: null, request: null });
+    });
+
+    it('Panorama at the place: the mode turns on, the radius is not less than 50 m', async () => {
+        const { store, streetView, api } = setup(async () => ({ lat: 41.6931, lng: 44.7801 }));
+        await streetView.openAt({ lat: 41.693, lng: 44.78 }, 8);
+        expect(api.findPanorama).toHaveBeenLastCalledWith({ lat: 41.693, lng: 44.78 }, 50);
+        expect(store.getState().streetView.pano).toMatchObject({ lat: 41.6931, lng: 44.7801 });
+        await streetView.openAt({ lat: 41.693, lng: 44.78 }, 300);
+        expect(api.findPanorama).toHaveBeenLastCalledWith({ lat: 41.693, lng: 44.78 }, 300);
+    });
+
+    it('No panorama at the place: a notice, the mode stays on', async () => {
+        const { store, streetView, notify } = setup(async () => null);
+        await streetView.openAt({ lat: 41.693, lng: 44.78 }, 30);
+        expect(notify).toHaveBeenCalledWith(NOT_FOUND_MESSAGE);
         expect(store.getState().streetView).toEqual({ enabled: true, pano: null, request: null });
     });
 

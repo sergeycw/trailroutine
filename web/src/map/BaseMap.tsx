@@ -18,6 +18,7 @@ import { COVERAGE_LAYER } from '@/streetview/coverage';
 import { StreetViewOnMap } from '@/streetview/StreetViewOnMap';
 import { provideTrackArrow } from '@/tracks/arrow-image';
 import { trackColor } from '@/tracks/model';
+import { PointNameOnMap } from '@/tracks/PointNameOnMap';
 import { TRACK_TICKS, trackSources } from '@/tracks/style';
 import { ticksData } from '@/tracks/ticks';
 import { maplibre } from './maplibre';
@@ -208,6 +209,7 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 <ProfileOnMap />
                 <PlacemarkOnMap />
                 <StreetViewOnMap />
+                <PointNameOnMap />
             </MapLibreMap>
         </div>
     );
