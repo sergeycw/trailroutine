@@ -137,7 +137,7 @@ describe('Линейка', () => {
         await page.getByRole('button', { name: 'Measure distance' }).click();
         await click(map, A);
         await click(map, END);
-        await panel().getByRole('button', { name: 'Finish measuring' }).click();
+        await panel().getByRole('button', { name: 'Done, finish measuring' }).click();
         await expect.element(panel()).not.toBeInTheDocument();
         await expect.poll(() => lines(map)).toHaveLength(0);
         await expect.element(page.getByRole('button', { name: 'Tracks', exact: true })).toBeVisible();

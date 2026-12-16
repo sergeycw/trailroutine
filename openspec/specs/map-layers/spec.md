@@ -7,7 +7,7 @@
 
 ### Requirement: Каталог слоёв
 
-Приложение SHALL предлагать слои старого клиента с теми же кодами, названиями и группами, кроме удалённых (`Y`, `S`, `W`, `Ng`, `Q`, `Z`, `E`, `I`), и SHALL добавлять оверлеи «Relief shading» (`Hs`) и «Contour lines» (`Ct`), подложку «Tracestrack Topo» (`Tt`, первой в группе `Default layers`), подложки «Sentinel-2 cloudless» (`S2`) и «Satellite by date» (`Hls`) сразу после «OpenStreetMap». Каждый показанный слой SHALL иметь свою атрибуцию в подписи карты.
+Приложение SHALL предлагать слои старого клиента с теми же кодами, группами и названиями (без учёта регистра), кроме удалённых (`Y`, `S`, `W`, `Ng`, `Q`, `Z`, `E`, `I`), и SHALL добавлять оверлеи «Relief shading» (`Hs`) и «Contour lines» (`Ct`), подложку «Tracestrack Topo» (`Tt`, первой в группе `Default layers`), подложки «Sentinel-2 cloudless» (`S2`) и «Satellite by date» (`Hls`) сразу после «OpenStreetMap». Каждый показанный слой SHALL иметь свою атрибуцию в подписи карты.
 
 #### Scenario: Список слоёв
 
@@ -110,7 +110,7 @@
 
 #### Scenario: Скрыть слой из списка
 
-- **WHEN** пользователь снимает «CyclOSM» в настройке списка и нажимает «Ok»
+- **WHEN** пользователь снимает «CyclOSM» в настройке списка и нажимает «Save»
 - **THEN** CyclOSM пропадает из `All layers` и остаётся скрытым после перезагрузки
 
 #### Scenario: Кнопок столбца в настройке нет
@@ -186,7 +186,7 @@
 
 #### Scenario: Слой с минимальным зумом
 
-- **WHEN** включён «Great Britain Topo» на зуме старого клиента 10
+- **WHEN** включён «Great Britain topo» на зуме старого клиента 10
 - **THEN** его тайлы не запрашиваются, в переключателе у слоя подпись «zoom ≥ 12»
 
 ### Requirement: Отмывка рельефа
@@ -614,3 +614,12 @@ Under the column buttons there SHALL be the button `All layers`. It opens one fl
 
 - **WHEN** the user opens `All layers` with the basemap OpenStreetMap
 - **THEN** the previews are visible, no tiles of the other basemaps are requested
+
+### Requirement: Search in Configure layers
+
+`Configure layers` SHALL have a search field with the same rules as the search of `All layers`. The query SHALL NOT change the check boxes of the hidden rows. The query SHALL be empty when the dialog opens again.
+
+#### Scenario: Find a layer in the settings
+
+- **WHEN** the user types `topo swe` in the search field, selects the check box of Sweden topo and presses «Save»
+- **THEN** Sweden topo is in the list of `All layers`, and the other layers of the list stay

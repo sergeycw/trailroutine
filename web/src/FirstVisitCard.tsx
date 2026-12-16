@@ -1,6 +1,7 @@
 import { XIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { LabelTooltip } from '@/components/ui/tooltip';
 
 // The card of the first visit under the top bar: how to make a route and how to open a file (spec web-client, «First
 // visit card»; design first-visit-card). A press outside, a key or a file drop closes it. A wheel zoom does not: it is
@@ -49,9 +50,11 @@ export function FirstVisitCard({ onClose, onOpenFile }: { onClose: () => void; o
                     .
                 </p>
             </div>
-            <Button size="icon-xs" variant="ghost" aria-label="Close" title="Close" onClick={onClose}>
-                <XIcon className="size-4" />
-            </Button>
+            <LabelTooltip label="Close" side="bottom">
+                <Button size="icon-xs" variant="ghost" aria-label="Close" onClick={onClose}>
+                    <XIcon className="size-4" />
+                </Button>
+            </LabelTooltip>
         </section>
     );
 }

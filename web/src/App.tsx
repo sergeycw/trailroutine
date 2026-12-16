@@ -15,12 +15,13 @@ import { FeedbackButton } from '@/feedback/FeedbackButton';
 import { createFallbackGate } from '@/layers/basemap-fallback';
 import { buildCatalog } from '@/layers/catalog';
 import { LayerSwitcher } from '@/layers/LayerSwitcher';
+import { isImagery } from '@/layers/quick-layers';
 import { BASEMAP_FALLBACKS } from '@/layers/selection';
 import { createRouteEditing } from '@/routing/editing';
 import { RouteEditingContext } from '@/routing/editing-context';
 import { MapMenu } from '@/routing/MapMenu';
 import { createRouter, type Router } from '@/routing/router';
-import { AppStoreContext } from '@/state/context';
+import { AppStoreContext, useAppStore } from '@/state/context';
 import { parseHash, parseView } from '@/state/hash';
 import type { AppStore } from '@/state/store';
 import { bindAppStore, startAppStore } from '@/state/sync';
@@ -119,6 +120,17 @@ function BottomInset() {
             root.style.removeProperty('--bottom-inset');
         };
     }, [profile, panorama, sideBySide, profileHeight, panoramaHeight]);
+    return null;
+}
+
+// <html> has the attribute data-imagery while the basemap is satellite imagery: index.css makes the glass more opaque.
+// On <html>, as the variables above: menus, dialogs and tooltips are in portals
+function GlassOverImagery() {
+    const imagery = useAppStore((state) => isImagery(state.layers.get(state.selection.base)));
+    useEffect(() => {
+        document.documentElement.toggleAttribute('data-imagery', imagery);
+        return () => document.documentElement.removeAttribute('data-imagery');
+    }, [imagery]);
     return null;
 }
 
@@ -333,6 +345,7 @@ export function App({
                     <ElevationProfileContext value={elevationProfile}>
                         <StreetViewContext value={streetViewMode}>
                             <BottomInset />
+                            <GlassOverImagery />
                             <Toaster>
                                 <main
                                     className="fixed inset-0 overflow-hidden"

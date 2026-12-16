@@ -25,6 +25,13 @@ export const QUICK_BASE_GROUPS: readonly QuickLayerGroup[] = [
 // others), the button turns it on and off. The column has no hillshade (owner 2026-10-29): it is in All layers
 export const QUICK_OVERLAY_GROUPS: readonly QuickLayerGroup[] = [{ codes: ['Sa', 'Sr', 'Sb', 'Sw'] }];
 
+// the satellite circle: the glass of the interface is more opaque over these basemaps (App.tsx)
+const IMAGERY = QUICK_BASE_GROUPS[2];
+
+export function isImagery(layer: { code: string; dated?: unknown } | undefined): boolean {
+    return layer !== undefined && (Boolean(layer.dated) || IMAGERY.codes.includes(layer.code));
+}
+
 export const QUICK_BASES = QUICK_BASE_GROUPS.map((group) => group.codes[0]);
 
 // The first layer of a group is the column button itself: it is always in the list and in the column, and the Configure

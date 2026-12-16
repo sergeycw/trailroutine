@@ -70,7 +70,7 @@ async function trackMenu(name: string, item: string) {
 async function confirmName(map: MaplibreMap, name: string) {
     await expect.element(nameField()).toBeVisible();
     await nameField().fill(name);
-    await page.getByRole('button', { name: 'Ok' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
     await expect.element(nameField()).not.toBeInTheDocument();
     await expect.poll(() => names(map)).toContain(name);
 }
@@ -85,10 +85,10 @@ describe('Добавление точек трека', () => {
         await expect.element(page.getByTestId('point-panel')).toBeVisible();
         await click(map, ELSEWHERE);
         await expect.element(nameField()).toHaveValue('001');
-        await page.getByRole('button', { name: 'Ok' }).click();
+        await page.getByRole('button', { name: 'Save' }).click();
         await click(map, FAR);
         await expect.element(nameField()).toHaveValue('002');
-        await page.getByRole('button', { name: 'Ok' }).click();
+        await page.getByRole('button', { name: 'Save' }).click();
         await expect.poll(() => names(map)).toEqual(['Spring', '001', '002']);
         expect(near(points(map)[1].at, ELSEWHERE) && near(points(map)[2].at, FAR)).toBe(true);
         pressEscape();

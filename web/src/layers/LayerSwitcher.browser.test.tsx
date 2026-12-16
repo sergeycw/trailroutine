@@ -364,8 +364,9 @@ describe('Контраст кнопок столбца', () => {
             expect(shadow).toMatch(/rgba\(0, 0, 0, 0\.35\) 0px 1px 4px/u);
         }
         const group = page.getByRole('group', { name: 'Quick layers' }).element();
-        // the menus of the column are gone (design layers-one-list)
-        expect(group.querySelectorAll('button[aria-haspopup]')).toHaveLength(0);
+        // the menus of the column are gone (design layers-one-list), only All layers opens a list
+        const popups = [...group.querySelectorAll('button[aria-haspopup]')];
+        expect(popups.map((button) => button.getAttribute('aria-label'))).toEqual(['All layers']);
     });
 });
 
@@ -419,7 +420,7 @@ describe('Настройка списка слоёв: слой на карте',
         await switcher.getByText('Configure layers').click();
         const dialog = page.getByRole('dialog');
         await dialog.getByText('OpenTopoMap').click();
-        await dialog.getByRole('button', { name: 'Ok' }).click();
+        await dialog.getByRole('button', { name: 'Save' }).click();
         await expect.element(dialog).not.toBeInTheDocument();
         // the reload uses the own address of the previous visit: the app wrote l=Otm into it
         const hash = location.hash;
@@ -529,7 +530,7 @@ describe('Настройка списка слоёв', () => {
         await switcher.getByText('Configure layers').click();
         const dialog = page.getByRole('dialog');
         await dialog.getByText('CyclOSM').click();
-        await dialog.getByRole('button', { name: 'Ok' }).click();
+        await dialog.getByRole('button', { name: 'Save' }).click();
         await expect.element(dialog).not.toBeInTheDocument();
         expect(rowNames(await openSwitcher(), 'Basemaps')).not.toContain('CyclOSM');
 
@@ -537,6 +538,36 @@ describe('Настройка списка слоёв', () => {
         await cleanup();
         await renderApp(tiles);
         expect(rowNames(await openSwitcher(), 'Basemaps')).not.toContain('CyclOSM');
+    });
+});
+
+describe('Search in Configure layers', () => {
+    test('Find a layer in the settings', async () => {
+        await renderApp(tiles);
+        const switcher = await openSwitcher();
+        await switcher.getByText('Configure layers').click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('searchbox', { name: 'Find a layer' }).fill('topo swe');
+        expect(dialog.getByRole('checkbox').elements()).toHaveLength(1);
+        await dialog.getByText('Sweden topo').click();
+        await dialog.getByRole('button', { name: 'Save' }).click();
+        await expect.element(dialog).not.toBeInTheDocument();
+        // the layers that the query hid keep their check boxes
+        const list = await openSwitcher();
+        expect(rowNames(list, 'Overlays')).toContain('Sweden topo');
+        expect(rowNames(list, 'Basemaps')).toContain('CyclOSM');
+    });
+});
+
+describe('Glass over satellite imagery', () => {
+    test('Satellite basemap', async () => {
+        await renderApp(tiles);
+        const glass = () => getComputedStyle(document.documentElement).getPropertyValue('--glass');
+        const usual = glass();
+        await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
+        await expect.poll(glass).not.toBe(usual);
+        await page.getByRole('button', { name: 'Google Map', exact: true }).click();
+        await expect.poll(glass).toBe(usual);
     });
 });
 

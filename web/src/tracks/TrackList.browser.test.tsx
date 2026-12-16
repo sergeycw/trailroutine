@@ -306,12 +306,12 @@ describe('Действия с треком', () => {
         await trackMenu('Old name', 'Rename');
         const input = page.getByRole('textbox', { name: 'Track name' });
         await input.fill('New name');
-        await page.getByRole('button', { name: 'Ok' }).click();
+        await page.getByRole('button', { name: 'Save' }).click();
         await expect.element(page.getByRole('button', { name: 'New name' })).toBeVisible();
         // an empty name does not change the track
         await trackMenu('New name', 'Rename');
         await input.fill('  ');
-        await page.getByRole('button', { name: 'Ok' }).click();
+        await page.getByRole('button', { name: 'Save' }).click();
         await expect.element(page.getByRole('button', { name: 'New name' })).toBeVisible();
     });
 

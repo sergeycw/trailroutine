@@ -80,7 +80,7 @@ describe('Начало и конец редактирования', () => {
         await expect.element(editPanel()).toBeVisible();
         await expect.element(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
         await expect.element(page.getByRole('button', { name: 'Redo' })).toBeDisabled();
-        await expect.element(page.getByRole('button', { name: 'Finish editing' })).toBeVisible();
+        await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         await expect.poll(() => waypoints(map)).toHaveLength(2);
         // the card gives its place to the editor row
         await expect.element(trackCard()).not.toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('Discard of a new track', () => {
     test('Edit of a finished track', async () => {
         const { map } = await render(VIEW);
         await newTrack(map, [A, C]);
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await trackCard().getByRole('button', { name: 'Edit' }).click();
         await expect.element(editPanel()).toBeVisible();
         expect(discard().elements()).toHaveLength(0);
@@ -165,7 +165,7 @@ describe('Название трека в панели редактировани
         await userEvent.keyboard('{Enter}');
         await expect.element(name).toHaveValue('Kazbek');
         await expect.element(editPanel()).toBeVisible();
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await openTracks();
         await expect.element(page.getByRole('button', { name: 'Kazbek' })).toBeVisible();
     });
@@ -254,7 +254,7 @@ describe('Цвет трека в панели редактирования', () 
         await expect
             .poll(() => legs(map).map((leg) => leg.properties?.color))
             .toEqual([TRACK_COLORS[2], TRACK_COLORS[2]]);
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await openTracks();
         await expect
             .poll(() =>
@@ -319,8 +319,8 @@ describe('Клик при рисовании', () => {
         expect(Math.hypot(start.x - from.x, start.y - from.y)).toBeLessThan(12);
         expect(Math.hypot(end.x - to.x, end.y - to.y)).toBeLessThan(12);
         // the end of the edit does not cancel the request: the dots and the badge wait until the leg is routed
-        await page.getByRole('button', { name: 'Finish editing' }).click();
-        await expect.poll(() => page.getByRole('button', { name: 'Finish editing' }).query()).toBeNull();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
+        await expect.poll(() => page.getByRole('button', { name: 'Done, finish editing' }).query()).toBeNull();
         fire(map, 'mousemove', C);
         await expect.element(badge()).toBeInTheDocument();
         await expect.element(pendingLeg()).toBeInTheDocument();
@@ -461,17 +461,19 @@ describe('Ожидание прокладки в верхней строке', (
         const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
         await expect.element(routingButton()).toHaveAttribute('aria-busy', 'true');
-        await expect.element(routingButton()).toHaveAttribute('title', 'Routing: Hiking. Calculating route');
+        await expect.element(routingButton()).toHaveAttribute('aria-label', 'Routing: Hiking. Calculating route');
         router.live()[0].resolve([]);
         await expect.element(routingButton()).not.toHaveAttribute('aria-busy');
-        await expect.element(routingButton()).toHaveAttribute('title', 'Routing: Hiking');
+        await expect.element(routingButton()).toHaveAttribute('aria-label', 'Routing: Hiking');
     });
 
     test('Ожидание, пока движок загружается', async () => {
         const { map } = await render(VIEW, fakeRouter({ status: 'loading' }), 'hiking');
         await newTrack(map, [A, B]);
         await expect.element(routingButton()).toHaveAttribute('aria-busy', 'true');
-        await expect.element(routingButton()).toHaveAttribute('title', 'Routing: Hiking. BRouter engine is loading');
+        await expect
+            .element(routingButton())
+            .toHaveAttribute('aria-label', 'Routing: Hiking. BRouter engine is loading');
     });
 
     test('Engine loads during an edit', async () => {
@@ -497,27 +499,28 @@ describe('Ожидание прокладки в верхней строке', (
         await newTrack(map, [A, B]);
         await routingButton().click();
         await page.getByRole('menuitemradio', { name: 'Off: straight lines' }).click();
-        await expect.element(routingButton()).toHaveAttribute('title', 'Routing is off. Calculating route');
+        await expect.element(routingButton()).toHaveAttribute('aria-label', 'Routing is off. Calculating route');
         await expect.element(routingButton()).toHaveAttribute('aria-busy', 'true');
         router.live()[0].resolve([]);
-        await expect.element(routingButton()).toHaveAttribute('title', 'Routing is off: lines are straight');
+        await expect.element(routingButton()).toHaveAttribute('aria-label', 'Routing is off: lines are straight');
     });
 
     test('Ожидание после конца правки', async () => {
         const { map } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.element(tracksButton()).toHaveAttribute('aria-busy', 'true');
+        await expect.element(tracksButton()).toHaveAttribute('aria-description', 'Calculating route');
     });
 
     test('Ответ снимает ожидание', async () => {
         const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.element(tracksButton()).toHaveAttribute('aria-busy', 'true');
         router.live()[0].resolve([]);
         await expect.element(tracksButton()).not.toHaveAttribute('aria-busy');
-        await expect.element(tracksButton()).toHaveAttribute('title', 'Tracks 1');
+        await expect.element(tracksButton()).not.toHaveAttribute('aria-description');
     });
 
     test('Ошибка снимает ожидание', async () => {
@@ -526,7 +529,7 @@ describe('Ожидание прокладки в верхней строке', (
         await expect.element(routingButton()).toHaveAttribute('aria-busy', 'true');
         router.live()[0].reject(new RoutingError('no route found'));
         await expect.element(routingButton()).not.toHaveAttribute('aria-busy');
-        await expect.element(routingButton()).toHaveAttribute('title', 'Routing: Hiking');
+        await expect.element(routingButton()).toHaveAttribute('aria-label', 'Routing: Hiking');
     });
 });
 
@@ -548,7 +551,7 @@ describe('Вид ожидания прокладки', () => {
         expect(routingButton().element().querySelector('.animate-spin')).toBeNull();
         expect(stroke().animationName).toBe('route-thread');
         // after the end of the edit, on Tracks
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.element(tracksButton().getByTestId('route-thread')).toBeInTheDocument();
         router.live()[0].resolve([]);
         await expect.element(tracksButton().getByTestId('route-thread')).not.toBeInTheDocument();
@@ -888,7 +891,7 @@ describe('Действия с треком', () => {
     test('Новый трек', async () => {
         const { map } = await render(VIEW);
         await newTrack(map, [A, B]);
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.element(page.getByRole('button', { name: 'New track', exact: true }).last()).toBeVisible();
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
     });
@@ -899,7 +902,7 @@ describe('Действия с треком', () => {
         await page.getByRole('menuitem', { name: 'Add segment' }).click();
         await click(map, C);
         await click(map, D);
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.poll(() => features(map, TRACK_LINES).map((f) => f.properties?.segment)).toEqual([0, 1]);
     });
 });
@@ -974,7 +977,7 @@ describe('Name of a new track', () => {
         expect(nameField().value).toBe('New track');
         await click(map, C);
         await expect.poll(() => nameField().value).toBe('Omalo → Dochu');
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.element(trackCard()).toHaveAttribute('data-track', 'Omalo → Dochu');
     });
 
