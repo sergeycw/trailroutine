@@ -1,16 +1,12 @@
 // The layer groups of the right column. Three basemap circles, one for each type (owner 2026-10-28, design
-// three-quick-bases), and the Strava heatmap button; each has its own layer group for the menu under its badge (owner
-// 2026-10-29, design quick-layer-menus). No imports: both the column (QuickLayers.tsx) and the preview script
+// three-quick-bases), and the Strava heatmap button; each button selects a layer of its group. The order of the groups
+// and of their codes is also the order of the basemaps in All layers (design layers-one-list). No imports: both the column (QuickLayers.tsx) and the preview script
 // scripts/layer-thumbnails.mjs read the groups, and the script cannot import .tsx. Google Map has no license (backlog,
 // «Лицензии слоёв и поиска»): if the tiles disappear, replace the first code of the group here, set the place in
 // PLACES of the script and capture the preview image again
 
 export interface QuickLayerGroup {
-    // the name of the menu badge and of the menu itself (aria-label); it differs from the All layers sections (they
-    // have the overlays "Topo maps")
-    name: string;
-    // the first code is the circle itself (for basemaps, also the preview image), the order is the order of the menu
-    // items
+    // the first code is the circle itself (for basemaps, also the preview image)
     codes: readonly string[];
 }
 
@@ -20,20 +16,18 @@ export interface QuickLayerGroup {
 // first, the circle would show its image while Of is on, and after a group change it would return to Tracestrack and
 // spend its quota
 export const QUICK_BASE_GROUPS: readonly QuickLayerGroup[] = [
-    { name: 'Topo layers', codes: ['Of', 'Tt', 'Otm', 'Oso', 'Ocm', 'Co'] },
-    { name: 'Map layers', codes: ['G', 'O', 'P'] },
-    { name: 'Satellite layers', codes: ['L', 'S2'] },
+    { codes: ['Of', 'Tt', 'Otm', 'Oso', 'Ocm', 'Co'] },
+    { codes: ['G', 'O', 'P'] },
+    { codes: ['L', 'S2'] },
 ];
 
-// Overlays with a button in the column: the map has one layer of the group (a choice in the menu turns off the
+// Overlays with a button in the column: the map has one layer of the group (a choice in the list turns off the
 // others), the button turns it on and off. The column has no hillshade (owner 2026-10-29): it is in All layers
-export const QUICK_OVERLAY_GROUPS: readonly QuickLayerGroup[] = [
-    { name: 'Strava heatmaps', codes: ['Sa', 'Sr', 'Sb', 'Sw'] },
-];
+export const QUICK_OVERLAY_GROUPS: readonly QuickLayerGroup[] = [{ codes: ['Sa', 'Sr', 'Sb', 'Sw'] }];
 
 export const QUICK_BASES = QUICK_BASE_GROUPS.map((group) => group.codes[0]);
 
-// The first layer of a group is the column button itself: it is always in the menu and in the column, and the Configure
+// The first layer of a group is the column button itself: it is always in the list and in the column, and the Configure
 // layers check box has no effect on it
 export function isColumnButton(code: string): boolean {
     return quickGroupOf(code)?.codes[0] === code;
@@ -55,17 +49,17 @@ export function rememberQuickLayer(memory: Readonly<Record<string, string>>, cod
 
 // The layer that a click on the circle turns on. current is the group layer that is on the map now: a marked circle
 // stays on it, otherwise after a link or old settings without memory it would switch to another layer of the same
-// type. The first layer of the group replaces a remembered layer that is not in the menu (hidden in Configure layers,
+// type. The first layer of the group replaces a remembered layer that is not in choices (hidden in Configure layers,
 // gone from the catalog)
 export function quickTarget(
     group: QuickLayerGroup,
     memory: Readonly<Record<string, string>>,
     current: string | undefined,
-    menu: readonly string[],
+    choices: readonly string[],
 ): string {
     if (current !== undefined) {
         return current;
     }
     const remembered = memory[group.codes[0]];
-    return remembered && menu.includes(remembered) ? remembered : group.codes[0];
+    return remembered && choices.includes(remembered) ? remembered : group.codes[0];
 }

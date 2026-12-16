@@ -236,8 +236,8 @@ The map attribution SHALL be at the bottom left and SHALL collapse into the (i) 
 
 #### Scenario: Строки списка и пункты меню одной высоты
 
-- **WHEN** пользователь открывает `All layers`, меню круга топокарты, меню списка треков и Configure layers
-- **THEN** строка оверлея, пункт меню круга, пункт меню списка и строка Configure layers — по 24 px высотой со шрифтом 14 px
+- **WHEN** пользователь открывает `All layers`, меню списка треков и Configure layers
+- **THEN** строка подложки и оверлея, пункт меню списка и строка Configure layers — по 24 px высотой со шрифтом 14 px
 
 ### Requirement: Иконка сайта
 

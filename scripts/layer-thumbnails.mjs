@@ -1,12 +1,12 @@
-// Basemap thumbnails for the column on the right (change layer-thumbnails, design «Превью — картинки в сборке»; change
-// three-quick-bases): one tile of each of the three basemaps of the column (QUICK_BASES), half a tile around the
-// place → 72 px (a circle of 36 CSS px on a 2x screen), WebP. Each basemap has its own place and zoom (PLACES): over
-// one place the topo map and the regular map look the same, and without labels the thumbnails must differ by the
-// image. The images are in web/src/layers/thumbnails/<code>.webp and go into the build; the app does not request tiles
-// for them.
+// Basemap thumbnails for the circles of the column on the right and for the rows of All layers (change layer-thumbnails,
+// design «Превью — картинки в сборке»; changes three-quick-bases and layers-one-list): one tile of each basemap of the
+// groups in quick-layers.ts, half a tile around the place → 72 px (a circle of 36 CSS px on a 2x screen), WebP. Each
+// group has its own place and zoom (PLACES): over one place the topo map and the regular map look the same, and
+// without labels the thumbnails must differ by the image. The images are in web/src/layers/thumbnails/<code>.webp and
+// go into the build; the app does not request tiles for them.
 //
 // Run from the root: PATH=/usr/local/bin:$PATH node --experimental-strip-types scripts/layer-thumbnails.mjs [code…]
-// Without codes, all three. It needs the Playwright Chromium from web/node_modules (npm ci in web/) and the network.
+// Without codes, all of them. It needs the Playwright Chromium from web/node_modules (npm ci in web/) and the network.
 // The page is an empty stub on the origin of the clone: the providers see the usual Referer of the site.
 //
 // The topo map circle is the vector OpenFreeMap Outdoor (design openfreemap-default-basemap): the tile is data, not an
@@ -20,16 +20,16 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildCatalog} from '../web/src/layers/catalog.ts';
 import {outdoorLayers} from '../web/src/layers/outdoor.ts';
-import {QUICK_BASES} from '../web/src/layers/quick-layers.ts';
+import {QUICK_BASE_GROUPS} from '../web/src/layers/quick-layers.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT_DIR = join(ROOT, 'web/src/layers/thumbnails');
+const OUT_DIR = process.env.OUT_DIR ?? join(ROOT, 'web/src/layers/thumbnails');
 const require = createRequire(join(ROOT, 'web/package.json'));
 const {chromium} = require('playwright');
 // MapLibre 6 is ESM only: the page imports the build and sets the worker URL, as src/map/maplibre.ts of the app does
 const MAPLIBRE_DIST = join(ROOT, 'web/node_modules/maplibre-gl/dist');
 
-// Thumbnail places by type (design three-quick-bases, the candidates were compared in sets of three on 36 px circles):
+// Thumbnail places by the first code of the group (design three-quick-bases, the candidates were compared in sets of three on 36 px circles):
 // topo map — the slopes of Gudauri (light meadows, a road, contour lines: the forest above Mestia gives a dark spot on
 // the circle, similar to the satellite image; the place was selected for Tracestrack Topo, OpenFreeMap Outdoor is
 // captured at the same place), regular map — the center of Tbilisi (blocks, a river, streets), satellite — the Mestia
@@ -39,6 +39,11 @@ const PLACES = {
     G: {lat: 41.705, lng: 44.795, zoom: 14},
     L: {lat: 43.0467, lng: 42.7286, zoom: 12},
 };
+// the place of the group is the place of each basemap in it: the rows of All layers show how the same land looks on them.
+// Google Terrain has the topo place: in the city it looks the same as Google Map
+const placeOf = (code) =>
+    code === 'P' ? PLACES.Of : PLACES[QUICK_BASE_GROUPS.find((group) => group.codes.includes(code))?.codes[0]];
+const CODES = QUICK_BASE_GROUPS.flatMap((group) => group.codes);
 const ORIGIN = 'https://trailroutine.com';
 const CORS_PROXY_URL = 'https://nakarte-cors-proxy.nakarte-routing.workers.dev/';
 
@@ -71,14 +76,14 @@ function tileUrl(template, tile) {
 }
 
 const only = new Set(process.argv.slice(2));
-// before, the script captured a code outside the column silently (all catalog basemaps), now nothing shows its image
-const unknown = [...only].filter((code) => !QUICK_BASES.includes(code));
+// nothing shows the image of a code outside the groups
+const unknown = [...only].filter((code) => !CODES.includes(code));
 if (unknown.length > 0) {
-    console.error(`not in QUICK_BASES (web/src/layers/quick-layers.ts): ${unknown.join(' ')}`);
+    console.error(`not in QUICK_BASE_GROUPS (web/src/layers/quick-layers.ts): ${unknown.join(' ')}`);
     process.exit(1);
 }
 const bases = buildCatalog({pixelRatio: 1, language: 'en', corsProxyUrl: CORS_PROXY_URL}).filter(
-    (layer) => QUICK_BASES.includes(layer.code) && (only.size === 0 || only.has(layer.code)),
+    (layer) => CODES.includes(layer.code) && (only.size === 0 || only.has(layer.code)),
 );
 
 const browser = await chromium.launch();
@@ -96,14 +101,15 @@ try {
     );
     await page.goto(`${ORIGIN}/__thumbnails`);
     for (const layer of bases) {
-        // a new basemap in QUICK_BASES without a place gives a clear error, not a script failure on tileOf(undefined)
-        if (!PLACES[layer.code]) {
+        // a new group without a place gives a clear error, not a script failure on tileOf(undefined)
+        const place = placeOf(layer.code);
+        if (!place) {
             failed++;
             console.error(`${layer.code} ${layer.title}: no place in PLACES`);
             continue;
         }
         if (layer.source.type === 'vector') {
-            const result = await vectorThumbnail(page, layer, PLACES[layer.code]);
+            const result = await vectorThumbnail(page, layer, place);
             if (result.error) {
                 failed++;
                 console.error(`${layer.code} ${layer.title}: ${result.error}`);
@@ -113,7 +119,7 @@ try {
             console.log(`${layer.code} ${layer.title}: ${result.bytes.length} bytes`);
             continue;
         }
-        const tile = tileOf(PLACES[layer.code]);
+        const tile = tileOf(place);
         const url = tileUrl(layer.source.tiles[0], tile);
         // an error of one basemap (no CORS, not an image, network) does not stop the others
         const result = await page.evaluate(

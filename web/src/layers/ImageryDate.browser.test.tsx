@@ -199,9 +199,8 @@ describe('Снимки по датам', () => {
         const search = fakeGranules([ok]);
         await renderApp(tiles, `#m=12/${AT}&l=Hls&d=2026-10-05`, { fetch: search.fetch, tracksOpen: false });
         await expect.element(dateButton()).toBeVisible();
-        // OpenStreetMap is a menu item of the standard map circle (design quick-layer-menus)
-        await page.getByRole('button', { name: 'Map layers', exact: true }).click();
-        await page.getByRole('menuitemradio', { name: 'OpenStreetMap' }).click();
+        await page.getByTestId('layers-button').click();
+        await page.getByTestId('layer-switcher').getByText('OpenStreetMap', { exact: true }).click();
         await expect.poll(hashDate).toBeNull();
         expect(new URLSearchParams(location.hash.slice(1)).get('l')).toBe('O');
         await expect.element(dateButton()).not.toBeInTheDocument();
