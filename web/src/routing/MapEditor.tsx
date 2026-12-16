@@ -10,7 +10,7 @@ import type { TrackActions } from '@/tracks/actions';
 import { useTrackActions } from '@/tracks/actions-context';
 import { distance } from '@/tracks/geometry';
 import { type LatLng, trackColor, type Waypoint } from '@/tracks/model';
-import { TRACK_LINES, TRACK_POINTS, TRACK_UNROUTED } from '@/tracks/style';
+import { TRACK_HOVER, TRACK_LINES, TRACK_POINTS, TRACK_UNROUTED } from '@/tracks/style';
 import { DRAW_CURSOR, EDIT_PREVIEW, EDIT_WAYPOINTS, previewData, toolPreviewData, waypointRole } from './edit-style';
 import type { RouteEditing } from './editing';
 import { useRouteEditing } from './editing-context';
@@ -289,15 +289,52 @@ function bind(
         (map.getSource(EDIT_PREVIEW) as GeoJSONSource | undefined)?.setData(data ?? previewData([], ''));
     }
 
-    function updateCursor(overWaypoint: boolean) {
+    function updateCursor(overWaypoint: boolean, overTrack = false) {
         const edit = state().routeEdit;
         let cursor = '';
         if (overWaypoint || dragging) {
             cursor = 'move';
         } else if (edit?.drawing || state().lineTool || state().pointTool) {
             cursor = DRAW_CURSOR;
+        } else if (overTrack) {
+            cursor = 'pointer';
         }
         map.getCanvas().style.cursor = cursor;
+    }
+
+    // The track under the mouse (design track-at-rest): its lines glow and the cursor is a pointer, because a click
+    // selects it. A feature state, not the style: a style update compares the data of all tracks
+    let hovered: string | null = null;
+    function setHovered(trackId: string | null) {
+        if (trackId === hovered) {
+            return;
+        }
+        // at the end of the map the source is not there any more
+        if (map.getLayer(TRACK_HOVER)) {
+            if (hovered !== null) {
+                map.setFeatureState({ source: TRACK_LINES, id: hovered }, { hover: false });
+            }
+            if (trackId !== null) {
+                map.setFeatureState({ source: TRACK_LINES, id: trackId }, { hover: true });
+            }
+        }
+        hovered = trackId;
+    }
+
+    // What a click would take, outside drawing and the tools: a track point (its menu) or a track line. In the Street
+    // View mode a click takes neither
+    function hover(point: ScreenPoint): boolean {
+        const { routeEdit, lineTool, pointTool, streetView: view } = state();
+        // after a tap the browser sends a mousemove, and the glow would stay: a finger has no hover
+        const touched = performance.now() - lastTouch < TOUCH_ECHO_MS;
+        const busy = routeEdit?.drawing || routeEdit?.ruler || lineTool || pointTool || view.enabled;
+        if (touched || busy || map.isMoving()) {
+            setHovered(null);
+            return false;
+        }
+        const track = hitTrack(map, point);
+        setHovered(track && track.trackId !== routeEdit?.trackId ? track.trackId : null);
+        return track !== null || trackPointAt(map, store, point) !== null;
     }
 
     function rubberBand(cursor: LatLng | null) {
@@ -757,7 +794,8 @@ function bind(
             toolPreview(edit, event.point, lngLat(event));
             return;
         }
-        updateCursor(edit !== null && !edit.drawing && waypointUnderCursor(map, event.point));
+        const overTrack = hover(event.point);
+        updateCursor(edit !== null && !edit.drawing && waypointUnderCursor(map, event.point), overTrack);
         rubberBand(lngLat(event));
     };
 
@@ -787,7 +825,10 @@ function bind(
         setPreview(toolPreviewData([from, end ?? nearTo(cursor, from)], Boolean(removed), removed));
     }
 
-    const onMouseOut = () => rubberBand(null);
+    const onMouseOut = () => {
+        setHovered(null);
+        rubberBand(null);
+    };
 
     const onKeyDown = (event: KeyboardEvent) => {
         // an open map menu takes the keys (Escape closes it, not editing)

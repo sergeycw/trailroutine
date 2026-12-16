@@ -6,6 +6,8 @@ import type {
     LineLayerSpecification,
 } from 'maplibre-gl';
 import type { SegmentRoute } from '@/routing/line';
+import { arrowImageId } from './arrow-image';
+import { distance } from './geometry';
 import { type LatLng, type Track, trackColor } from './model';
 
 // Tracks on the map (design add-web-tracks, «Треки на карте»): GeoJSON sources for all tracks, above all layers.
@@ -24,12 +26,18 @@ export const TRACK_LINES = 'tracks';
 // the glow of the selected track under its casing (design selected-track-card): the track color, half-transparent,
 // so it shows on a light map (where the white casing is lost) and on satellite imagery
 export const TRACK_SELECTED = 'tracks-selected';
+// the same glow, weaker, under the pointer: the feature state `hover` of the track turns it on, so a hover does not
+// rebuild the style (MapEditor; design track-at-rest)
+export const TRACK_HOVER = 'tracks-hover';
 // line casing: the same source, a layer under the lines; clicks look only for TRACK_LINES (MapEditor)
 export const TRACK_CASING = 'tracks-casing';
 export const TRACK_UNROUTED = 'tracks-unrouted';
 // casing of the dashed line of an unrouted leg: on satellite imagery, the error mark must not be harder to see than
 // the track line
 export const TRACK_UNROUTED_CASING = 'tracks-unrouted-casing';
+// arrows along the line in the direction of travel, and the start and the finish of the track (design track-at-rest)
+export const TRACK_ARROWS = 'tracks-arrows';
+export const TRACK_ENDS = 'track-ends';
 export const TRACK_POINTS = 'track-points';
 export const TRACK_LABELS = 'track-labels';
 // distance ticks (tracks/ticks.ts): the map builds the source at an integer zoom
@@ -37,6 +45,10 @@ export const TRACK_TICKS = 'track-ticks';
 
 // mark of an unrouted leg (the owner's decision 2026-10-09: a red dashed line always, also outside editing)
 export const UNROUTED_COLOR = '#e11d48';
+
+// the same colors as the end waypoints of the editor (routing/edit-style.ts)
+export const START_COLOR = '#33bf33';
+export const FINISH_COLOR = '#e63333';
 
 export interface SegmentRef {
     trackId: string;
@@ -88,6 +100,29 @@ export function segmentPieces(points: readonly LatLng[], route: SegmentRoute | n
     return pieces;
 }
 
+// a loop: the finish is so near the start that its marker would hide the start marker
+const LOOP_METERS = 30;
+
+// The start of the first line and the finish of the last line: a track with several segments is one trip, and a marker
+// at each segment would look like several tracks
+function trackEnds(track: Track): Feature<Point>[] {
+    const lines = track.segments.filter((points) => points.length > 1);
+    const start = lines[0]?.[0];
+    const finish = lines.at(-1)?.at(-1);
+    if (!start || !finish) {
+        return [];
+    }
+    const loop = distance(start, finish) < LOOP_METERS;
+    return [
+        { role: 'start', at: start },
+        { role: 'finish', at: finish },
+    ].map(({ role, at }) => ({
+        type: 'Feature',
+        properties: { id: track.id, role, ...(loop && { loop }) },
+        geometry: { type: 'Point', coordinates: [at.lng, at.lat] },
+    }));
+}
+
 const toCoordinates = (line: readonly LatLng[]) => line.map((p) => [p.lng, p.lat]);
 
 function line(coordinates: readonly LatLng[], properties: Record<string, unknown>): Feature<LineString> {
@@ -133,7 +168,20 @@ export function trackSources(
     );
     return {
         sources: {
-            [TRACK_LINES]: { type: 'geojson', data: { type: 'FeatureCollection', features: lines } },
+            [TRACK_LINES]: {
+                type: 'geojson',
+                data: { type: 'FeatureCollection', features: lines },
+                // the feature state needs a feature id: all lines of a track have one
+                promoteId: 'id',
+            },
+            // the editor draws the ends of the line in editing as waypoints
+            [TRACK_ENDS]: {
+                type: 'geojson',
+                data: {
+                    type: 'FeatureCollection',
+                    features: visible.filter((track) => track.id !== skip?.trackId).flatMap(trackEnds),
+                },
+            },
             [TRACK_UNROUTED]: { type: 'geojson', data: { type: 'FeatureCollection', features: unrouted } },
             [TRACK_POINTS]: { type: 'geojson', data: { type: 'FeatureCollection', features: points } },
             // tick data depends on the zoom, and the map sets it (BaseMap); here the source is empty, so that the
@@ -185,6 +233,18 @@ const LINE_LAYOUT: LineLayerSpecification['layout'] = { 'line-cap': 'round', 'li
 
 export const TRACK_LAYERS: LayerSpecification[] = [
     {
+        id: TRACK_HOVER,
+        type: 'line',
+        source: TRACK_LINES,
+        layout: LINE_LAYOUT,
+        paint: {
+            'line-color': ['get', 'color'],
+            'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.3, 0],
+            'line-width': 14,
+            'line-offset': TRACK_LINE_OFFSET,
+        },
+    },
+    {
         id: TRACK_SELECTED,
         type: 'line',
         source: TRACK_LINES,
@@ -222,6 +282,51 @@ export const TRACK_LAYERS: LayerSpecification[] = [
         type: 'line',
         source: TRACK_UNROUTED,
         paint: UNROUTED_PAINT,
+    },
+    {
+        id: TRACK_ARROWS,
+        type: 'symbol',
+        source: TRACK_LINES,
+        layout: {
+            'symbol-placement': 'line',
+            'symbol-spacing': 200,
+            'icon-image': arrowImageId(['get', 'color']),
+            // a symbol does not follow line-offset: the arrow moves to its lane itself
+            'icon-offset': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                TRACK_OFFSET_ZOOM - 1,
+                ['literal', [0, 0]],
+                TRACK_OFFSET_ZOOM,
+                ['literal', [0, TRACK_OFFSET_PX]],
+            ],
+            // the arrows do not push out the labels of the basemap, and the labels do not hide them
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+        },
+    },
+    {
+        id: TRACK_ENDS,
+        type: 'circle',
+        source: TRACK_ENDS,
+        paint: {
+            // on a loop, the finish is a dot inside the start
+            'circle-radius': [
+                'case',
+                ['boolean', ['get', 'loop'], false],
+                ['match', ['get', 'role'], 'finish', 2.5, 5.5],
+                5,
+            ],
+            'circle-stroke-width': [
+                'case',
+                ['all', ['boolean', ['get', 'loop'], false], ['==', ['get', 'role'], 'finish']],
+                1,
+                2,
+            ],
+            'circle-color': ['match', ['get', 'role'], 'start', START_COLOR, FINISH_COLOR],
+            'circle-stroke-color': CASING_COLOR,
+        },
     },
     // A label across the line, at a distance from it (.measure-tick-icon-text of the old client: padding-left 0.7em,
     // bold 10 px, white halo); above all labels, and it does not push them out: the ticks are at least 15 mm apart

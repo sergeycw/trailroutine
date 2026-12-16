@@ -4,7 +4,10 @@ import { PROFILE_SELECTION } from '@/elevation/style';
 import { EDIT_LAYERS, EDIT_LEGS, EDIT_PREVIEW, EDIT_WAYPOINTS } from '@/routing/edit-style';
 import { TRACK_COLORS } from '@/tracks/model';
 import {
+    TRACK_ARROWS,
     TRACK_CASING,
+    TRACK_ENDS,
+    TRACK_HOVER,
     TRACK_LABELS,
     TRACK_LINES,
     TRACK_POINTS,
@@ -22,11 +25,14 @@ import { BACKGROUND_LAYER, buildStyle, HILLSHADE_PAINT, layerCodeOfSource, overl
 // the selected section of the elevation profile is under the tracks, the tracks are under the edited line
 const TRACKS = [
     PROFILE_SELECTION,
+    TRACK_HOVER,
     TRACK_SELECTED,
     TRACK_CASING,
     TRACK_LINES,
     TRACK_UNROUTED_CASING,
     TRACK_UNROUTED,
+    TRACK_ARROWS,
+    TRACK_ENDS,
     TRACK_TICKS,
     TRACK_POINTS,
     TRACK_LABELS,
@@ -34,6 +40,7 @@ const TRACKS = [
 ];
 const OVERLAY_SOURCES = [
     TRACK_LINES,
+    TRACK_ENDS,
     TRACK_UNROUTED,
     TRACK_POINTS,
     TRACK_TICKS,

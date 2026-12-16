@@ -16,6 +16,7 @@ import { PlacemarkOnMap } from '@/search/PlacemarkOnMap';
 import { useAppStore } from '@/state/context';
 import { COVERAGE_LAYER } from '@/streetview/coverage';
 import { StreetViewOnMap } from '@/streetview/StreetViewOnMap';
+import { provideTrackArrow } from '@/tracks/arrow-image';
 import { trackColor } from '@/tracks/model';
 import { TRACK_TICKS, trackSources } from '@/tracks/style';
 import { ticksData } from '@/tracks/ticks';
@@ -60,11 +61,15 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     const setMapRef = useCallback(
         (instance: MapRef | null) => {
             mapRef.current = instance;
-            // the POI icons of OpenFreeMap Outdoor: the style has no sprite, the app draws them on request. MapLibre 6
+            // the POI icons of OpenFreeMap Outdoor and the arrows of the tracks: the style has no sprite, the app draws
+            // them on request. MapLibre 6
             // asks the resolver (the event styleimagemissing cannot add an image any more), and it is set before the
             // first tiles, when react-maplibre gives the reference
             const map = instance?.getMap();
-            map?.setMissingStyleImageResolver((id) => providePoiIcon(map, id));
+            map?.setMissingStyleImageResolver((id) => {
+                providePoiIcon(map, id);
+                provideTrackArrow(map, id);
+            });
             if (typeof ref === 'function') {
                 ref(instance);
             } else if (ref) {

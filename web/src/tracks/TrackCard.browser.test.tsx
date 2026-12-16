@@ -6,11 +6,11 @@ import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
 import type { SegmentRoute } from '@/routing/line';
-import { click, editPanel, features, newTrack, P, pressEscape, trackCard } from '@/test/map-events';
+import { click, editPanel, features, fire, idle, newTrack, P, pressEscape, trackCard } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
 import { openTracks, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
-import type { LatLng } from './model';
+import { type LatLng, TRACK_COLORS } from './model';
 import { parseNktk, saveNktk } from './nktk';
 import { TRACK_LINES } from './style';
 
@@ -60,6 +60,41 @@ const glowing = (map: MaplibreMap) => [
             .map((f) => f.properties?.id),
     ),
 ];
+
+// the glow under the pointer is a feature state of the track lines
+const hovered = (map: MaplibreMap, id: string) => Boolean(map.getFeatureState({ source: TRACK_LINES, id }).hover);
+const cursor = (map: MaplibreMap) => map.getCanvas().style.cursor;
+
+describe('Track at rest', () => {
+    test('Pointer over a track line', async () => {
+        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}/${link('B', [EAST])}`);
+        await expect.poll(() => features<LineString>(map, TRACK_LINES)).toHaveLength(2);
+        const [a, b] = features<LineString>(map, TRACK_LINES).map((f) => f.properties?.id as string);
+        await idle(map);
+        fire(map, 'mousemove', middle(EAST));
+        expect(cursor(map)).toBe('pointer');
+        expect([hovered(map, a), hovered(map, b)]).toEqual([false, true]);
+        fire(map, 'mousemove', PAST);
+        expect(cursor(map)).toBe('');
+        expect(hovered(map, b)).toBe(false);
+    });
+
+    test('Pointer over a track line while drawing', async () => {
+        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+        await expect.poll(() => features<LineString>(map, TRACK_LINES)).toHaveLength(1);
+        const id = features<LineString>(map, TRACK_LINES)[0].properties?.id as string;
+        await page.getByRole('button', { name: 'New track' }).first().click();
+        await idle(map);
+        fire(map, 'mousemove', middle(WEST));
+        expect(cursor(map)).toContain('crosshair');
+        expect(hovered(map, id)).toBe(false);
+    });
+
+    test('Direction of a track', async () => {
+        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+        await expect.poll(() => map.hasImage(`track-arrow-${TRACK_COLORS[0]}`)).toBe(true);
+    });
+});
 
 describe('Selected track', () => {
     test('Select a track on the map', async () => {

@@ -2,7 +2,14 @@ import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { CircleLayerSpecification, GeoJSONSourceSpecification, LayerSpecification } from 'maplibre-gl';
 import type { RouteEditState } from '@/state/store';
 import type { LatLng } from '@/tracks/model';
-import { CASING_COLOR, TRACK_LINE_OFFSET, UNROUTED_CASING_PAINT, UNROUTED_PAINT } from '@/tracks/style';
+import {
+    CASING_COLOR,
+    FINISH_COLOR,
+    START_COLOR,
+    TRACK_LINE_OFFSET,
+    UNROUTED_CASING_PAINT,
+    UNROUTED_PAINT,
+} from '@/tracks/style';
 import { legPath } from './line';
 
 // The edited line on the map (design add-web-route-editor, «Отрисовка»): the sources are always in the style (empty
@@ -128,7 +135,7 @@ export function toolPreviewData(band: readonly LatLng[], valid: boolean, removed
 
 const WAYPOINT_PAINT = {
     'circle-radius': 6,
-    'circle-color': ['match', ['get', 'role'], 'start', '#33bf33', 'end', '#e63333', '#fff'],
+    'circle-color': ['match', ['get', 'role'], 'start', START_COLOR, 'end', FINISH_COLOR, '#fff'],
     'circle-stroke-color': '#333',
     'circle-stroke-width': 2,
 } as const satisfies CircleLayerSpecification['paint'];
