@@ -8,14 +8,16 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { useElevationProfile } from '@/elevation/context';
-import { useAppStore } from '@/state/context';
+import { useAppStore, useAppStoreApi } from '@/state/context';
 import type { MapMenu as MapMenuState, RouteEditState } from '@/state/store';
+import { useStreetView } from '@/streetview/context';
 import { useTrackActions } from '@/tracks/actions-context';
 import { useRouteEditing } from './editing-context';
 import type { LinePlace } from './line-tools';
 
 // The map menu (design add-web-line-tools, «Меню на карте»): one per app, it opens at the screen point where the user
-// right-clicked, long-pressed with a finger or clicked a track point. The items and texts are onNodeRightClickShowMenu,
+// right-clicked, long-pressed with a finger or clicked a track point. The empty map has its own items (design
+// map-context-menu). The other items and texts are onNodeRightClickShowMenu,
 // onSegmentRightClickShowMenu and onMarkerClick of the old client; «Delete point» removes a waypoint on a phone, where
 // a double tap zooms the map.
 
@@ -25,6 +27,7 @@ function useItems(menu: MapMenuState, edit: RouteEditState | null): { label?: st
     const editing = useRouteEditing();
     const actions = useTrackActions();
     const profile = useElevationProfile();
+    const streetView = useStreetView();
     const { target } = menu;
     if (target.kind === 'point') {
         const { trackId, point } = target;
@@ -37,6 +40,41 @@ function useItems(menu: MapMenuState, edit: RouteEditState | null): { label?: st
                 { text: 'Delete', run: () => actions.removePoint(trackId, point) },
             ],
         };
+    }
+    if (target.kind === 'map') {
+        const { latlng, reach } = target;
+        const items: Item[] = [];
+        // a new line would end the edit of the current one, so during an edit the menu has only the actions next to it
+        if (!edit) {
+            items.push({
+                text: 'Route from here',
+                run: () => {
+                    editing.newTrack('');
+                    editing.click(latlng);
+                },
+            });
+        }
+        // the line of the ruler is not a track
+        if (!edit?.ruler) {
+            items.push({
+                text: 'Add point here',
+                run: () => actions.addPoint(editing.trackForPoint(latlng), latlng),
+            });
+        }
+        if (!edit) {
+            items.push({
+                text: 'Measure from here',
+                run: () => {
+                    editing.measure();
+                    editing.click(latlng);
+                },
+            });
+        }
+        items.push(
+            { text: 'Street View here', run: () => streetView.openAt(latlng, reach) },
+            { text: 'Copy coordinates', run: () => actions.copyPointCoordinates(latlng) },
+        );
+        return { items };
     }
     if (!edit) {
         return { items: [] };
@@ -88,6 +126,7 @@ function useItems(menu: MapMenuState, edit: RouteEditState | null): { label?: st
 
 function Menu({ menu }: { menu: MapMenuState }) {
     const editing = useRouteEditing();
+    const store = useAppStoreApi();
     const edit = useAppStore((state) => state.routeEdit);
     const { label, items } = useItems(menu, edit);
     // a virtual element at the click point: Base UI Menu.Positioner takes it as an anchor (useAnchorPositioning.d.ts)
@@ -107,7 +146,13 @@ function Menu({ menu }: { menu: MapMenuState }) {
     }
     return (
         <DropdownMenu open onOpenChange={(open) => !open && editing.closeMenu()}>
-            <DropdownMenuContent anchor={anchor} className="w-auto" data-testid="map-menu">
+            <DropdownMenuContent
+                anchor={anchor}
+                className="w-auto"
+                data-testid="map-menu"
+                // «Rename» and «Add point here» open the name field: the menu that closes must not take its focus
+                finalFocus={() => store.getState().pointDialog === null}
+            >
                 {label !== undefined && (
                     <>
                         <DropdownMenuGroup>

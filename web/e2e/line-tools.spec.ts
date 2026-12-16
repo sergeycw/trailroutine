@@ -268,6 +268,17 @@ test('Долгое нажатие', async ({ browser, browserName, network }) =>
         await page.waitForTimeout(500);
         await expect(page.getByTestId('track-card')).toBeVisible();
         await expect(page.getByTestId('map-menu')).toHaveCount(0);
+        // a long press on the empty map: the menu stays after the finger is released, and the name field that opens
+        // from it stays after the compatibility events of the tap
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 640 }] });
+        await expect(page.getByTestId('map-menu')).toBeVisible();
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(500);
+        await page.getByRole('menuitem', { name: 'Add point here' }).tap();
+        await page.waitForTimeout(500);
+        await expect(page.getByRole('textbox', { name: 'Point name' })).toBeFocused();
+        await page.getByRole('button', { name: 'Camp' }).tap();
+        await expect.poll(async () => (await saved(page))?.[0].points).toEqual(['Camp']);
         await expect(page.getByTestId('edit-panel')).toHaveCount(0);
     } finally {
         await phone.close();

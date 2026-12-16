@@ -1,6 +1,6 @@
 import type { RoutingEngine } from '@/config';
 import type { AppStore, MenuTarget } from '@/state/store';
-import { NEW_TRACK_NAME, nearestPlace, type Place, routeName } from '@/tracks/auto-name';
+import { NEW_TRACK_NAME, nearestPlace, type Place, pointsName, routeName } from '@/tracks/auto-name';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import { prepareImport } from '@/tracks/import-result';
 import { geoData, type LatLng, type Track } from '@/tracks/model';
@@ -172,7 +172,8 @@ export function createRouteEditing({
         if (state().lineTool) {
             state().setLineTool(null);
         }
-        if (state().mapMenu?.target.kind !== 'point' && state().mapMenu) {
+        const target = state().mapMenu?.target.kind;
+        if (target === 'waypoint' || target === 'line') {
             state().setMapMenu(null);
         }
     }
@@ -424,6 +425,17 @@ export function createRouteEditing({
             newTrackId = track.id;
             publish();
         },
+        // «Add point here» of the map menu (design map-context-menu): the track that gets the point. The track in edit,
+        // else the selected track, else a new one, which becomes selected: the next point goes to it too
+        trackForPoint(at: LatLng): string {
+            const known = current?.trackId ?? state().selected?.trackId;
+            if (known) {
+                return known;
+            }
+            const [track] = state().addTracks([geoData(pointsName(nearestPlace(places(), at), now()))]);
+            state().selectTrack(track.id);
+            return track.id;
+        },
         // «Measure distance»: a temporary line with distance ticks, always straight (design modes-and-ruler)
         measure() {
             const [track] = state().addTracks([
@@ -547,9 +559,10 @@ export function createRouteEditing({
             return true;
         },
         cancelTool: () => state().setLineTool(null),
-        // a menu at the screen point x, y; drawing ends (contextmenu of the old editor: stopDrawingLine)
+        // a menu at the screen point x, y. The menu of the line ends drawing (contextmenu of the old editor:
+        // stopDrawingLine); the menu of a track point and of the empty map does not
         openMenu(x: number, y: number, target: MenuTarget) {
-            if (target.kind !== 'point' && drawing) {
+            if ((target.kind === 'waypoint' || target.kind === 'line') && drawing) {
                 drawing = null;
                 state().setRouteDrag(null);
                 publish();

@@ -7,6 +7,9 @@ import type { StreetViewApi } from './api';
 // from the store.
 
 export const UNAVAILABLE_MESSAGE = 'Street View is unavailable';
+export const NOT_FOUND_MESSAGE = 'No Street View here';
+// «Street View here» on a large zoom: 24 px are a few meters there, less than the width of a road
+const MIN_REACH = 50;
 
 export interface StreetViewDeps {
     store: AppStore;
@@ -21,6 +24,33 @@ export function createStreetView({ store, api, notify }: StreetViewDeps) {
     let seq = 0;
     const state = () => store.getState();
 
+    // the nearest panorama in the radius; if found, the window goes there with the same view (showPano of the old
+    // client: heading of the window, pitch 0, zoom 1)
+    async function searchAt(at: LatLng, radius: number, onNotFound?: () => void) {
+        if (!state().streetView.enabled) {
+            return;
+        }
+        seq += 1;
+        const current = seq;
+        let found: LatLng | null;
+        try {
+            found = await api.findPanorama(at, radius);
+        } catch {
+            if (current === seq) {
+                notify(UNAVAILABLE_MESSAGE, 'error');
+            }
+            return;
+        }
+        if (current !== seq || !state().streetView.enabled) {
+            return;
+        }
+        if (!found) {
+            onNotFound?.();
+            return;
+        }
+        state().requestPano({ ...found, heading: state().streetView.pano?.heading ?? 0, pitch: 0, zoom: 1 });
+    }
+
     return {
         api,
         notify,
@@ -32,27 +62,12 @@ export function createStreetView({ store, api, notify }: StreetViewDeps) {
             seq += 1;
             state().setPano(null);
         },
-        // the nearest panorama in the radius; if found, the window goes there with the same view (showPano of the old
-        // client: heading of the window, pitch 0, zoom 1)
-        async searchAt(at: LatLng, radius: number) {
-            if (!state().streetView.enabled) {
-                return;
-            }
-            seq += 1;
-            const current = seq;
-            let found: LatLng | null;
-            try {
-                found = await api.findPanorama(at, radius);
-            } catch {
-                if (current === seq) {
-                    notify(UNAVAILABLE_MESSAGE, 'error');
-                }
-                return;
-            }
-            if (current !== seq || !found || !state().streetView.enabled) {
-                return;
-            }
-            state().requestPano({ ...found, heading: state().streetView.pano?.heading ?? 0, pitch: 0, zoom: 1 });
+        searchAt: (at: LatLng, radius: number) => searchAt(at, radius),
+        // «Street View here» of the map menu: it turns on the mode; here the user asked for a panorama at a place
+        // without its coverage on the screen, so an empty result is not silent (design map-context-menu)
+        openAt(at: LatLng, radius: number) {
+            state().setStreetViewEnabled(true);
+            return searchAt(at, Math.max(radius, MIN_REACH), () => notify(NOT_FOUND_MESSAGE));
         },
     };
 }

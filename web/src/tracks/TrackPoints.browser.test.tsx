@@ -133,6 +133,62 @@ describe('Добавление точек трека', () => {
     });
 });
 
+describe('Name field at the point', () => {
+    async function adding() {
+        const { map } = await render(pointLink);
+        await trackMenu('Spring', 'Add point');
+        await click(map, ELSEWHERE);
+        await expect.element(nameField()).toHaveValue('001');
+        return map;
+    }
+
+    test('Preset', async () => {
+        const map = await adding();
+        await page.getByRole('button', { name: 'Water' }).click();
+        await expect.poll(() => names(map)).toEqual(['Spring', 'Water']);
+        await expect.element(nameField()).not.toBeInTheDocument();
+    });
+
+    test('Next point without a confirmation', async () => {
+        const map = await adding();
+        await nameField().fill('Camp');
+        await click(map, FAR);
+        await expect.element(nameField()).toHaveValue('001');
+        await expect.poll(() => names(map)).toEqual(['Spring', 'Camp', '001']);
+    });
+
+    test('Escape in the field', async () => {
+        const map = await adding();
+        await nameField().fill('Camp');
+        await userEvent.keyboard('{Escape}');
+        await expect.element(nameField()).not.toBeInTheDocument();
+        expect(names(map)).toEqual(['Spring', '001']);
+        // the same Escape does not end the point mode
+        await expect.element(page.getByTestId('point-panel')).toBeVisible();
+    });
+
+    test('Click outside during an edit', async () => {
+        const { map } = await render(pointLink);
+        await newTrack(map, [ELSEWHERE, FAR]);
+        pressEscape();
+        await click(map, SPOT);
+        await chooseFromMenu('Rename');
+        await nameField().fill('Pass');
+        await click(map, P(41.689, 44.78));
+        await expect.element(nameField()).not.toBeInTheDocument();
+        await expect.poll(() => names(map)).toEqual(['Pass']);
+        await expect.element(editPanel()).toBeVisible();
+    });
+
+    test('the field follows the point when the map moves', async () => {
+        const map = await adding();
+        const top = () => page.getByTestId('point-name').element().getBoundingClientRect().top;
+        const before = top();
+        map.panBy([0, 60], { animate: false });
+        await expect.poll(() => Math.round(before - top())).toBe(60);
+    });
+});
+
 describe('Меню точки трека', () => {
     test('меню по клику: название и пункты', async () => {
         const { map } = await render(pointLink);

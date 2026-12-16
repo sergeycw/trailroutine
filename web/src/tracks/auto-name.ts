@@ -36,6 +36,11 @@ export function nearestPlace(places: readonly Place[], at: LatLng): string | nul
 // «Dec 14»: the interface is in English, so the date does not follow the browser language
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 
+// «Omalo, points» or «Dec 14, points»: a new track that has only track points (the map menu)
+export function pointsName(place: string | null, date: Date): string {
+    return `${place ?? DAY.format(date)}, points`;
+}
+
 // «Omalo → Dochu» for two places; «Omalo, 8.4 km» for one place or a loop; «Dec 14, 8.4 km» without places. length is
 // the formatted length of the track.
 export function routeName(start: string | null, finish: string | null, length: string, date: Date): string {

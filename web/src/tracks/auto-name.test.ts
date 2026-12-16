@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { nearestPlace, PEAK_REACH, type Place, routeName, SETTLEMENT_REACH } from './auto-name';
+import { nearestPlace, PEAK_REACH, type Place, pointsName, routeName, SETTLEMENT_REACH } from './auto-name';
 
 // Spec tracks, «Name of a new track»: the pure parts, the place of a point and the form of the name
 
@@ -28,6 +28,13 @@ describe('nearestPlace', () => {
         const village: Place = { name: 'Village', lat: 42.31, lng: 45.52, reach: SETTLEMENT_REACH };
         expect(nearestPlace([PASS, village], at)).toBe('Village');
         expect(nearestPlace([], at)).toBeNull();
+    });
+});
+
+describe('pointsName', () => {
+    test('the place or the date', () => {
+        expect(pointsName('Omalo', DATE)).toBe('Omalo, points');
+        expect(pointsName(null, DATE)).toBe('Dec 14, points');
     });
 });
 

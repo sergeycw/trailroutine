@@ -207,7 +207,7 @@ export function createTrackActions({
 
     return {
         // Track points (spec tracks, «Добавление точек трека», «Меню точки трека»). Adding is the store mode pointTool:
-        // a map click calls addPoint, the name window is pointDialog.
+        // a map click calls addPoint, the name field is pointDialog (PointNameOnMap.tsx).
         startAddPoint(track: Track) {
             if (!track.visible) {
                 state().updateTrack(track.id, { visible: true });
@@ -216,9 +216,9 @@ export function createTrackActions({
         },
         startMovePoint: (trackId: string, point: Waypoint) => state().setPointTool({ kind: 'move', trackId, point }),
         stopPointTool: () => state().setPointTool(null),
-        // point name window (Rename in the point menu)
+        // point name field (Rename in the point menu)
         startRenamePoint: (trackId: string, point: Waypoint) => state().setPointDialog({ trackId, point }),
-        // new point with a ready number or the name of the search placemark; the name window opens at once
+        // new point with a ready number or the name of the search placemark; the name field opens at once
         // (createNewPoint of the old client)
         addPoint(trackId: string, latlng: LatLng, name?: string): Waypoint | null {
             const track = state().tracks.find((item) => item.id === trackId);
