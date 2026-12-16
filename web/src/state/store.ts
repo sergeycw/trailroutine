@@ -206,6 +206,8 @@ export interface RouteEditState {
     segment: number;
     // the line is the ruler (Track.temporary): its own row and menu, no profile
     ruler: boolean;
+    // the first edit of a track of «New track»: the row has «Discard track»
+    isNew: boolean;
     line: RouteLine;
     // drawing: a click puts new points at this end of the line
     drawing: End | null;

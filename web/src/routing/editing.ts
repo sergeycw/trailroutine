@@ -78,6 +78,8 @@ export function createRouteEditing({
     const sessions = new WeakMap<readonly LatLng[], Session>();
     let current: Session | null = null;
     let drawing: End | null = null;
+    // the track of «New track» until its first edit ends: only then the row has «Discard track»
+    let newTrackId: string | null = null;
 
     function findSegment(session: Session): { track: Track; index: number } | null {
         const track = state().tracks.find((item) => item.id === session.trackId);
@@ -95,6 +97,7 @@ export function createRouteEditing({
             trackId: current.trackId,
             segment: located.index,
             ruler: located.track.temporary === true,
+            isNew: current.trackId === newTrackId,
             line: current.editor.line(),
             drawing,
             canUndo: current.editor.canUndo(),
@@ -157,6 +160,7 @@ export function createRouteEditing({
         if (session === current) {
             current = null;
             drawing = null;
+            newTrackId = null;
             state().setRouteDrag(null);
             closeTools();
             publish();
@@ -243,6 +247,7 @@ export function createRouteEditing({
         const finished = current;
         current = null;
         drawing = null;
+        newTrackId = null;
         state().setRouteDrag(null);
         closeTools();
         publish();
@@ -337,6 +342,8 @@ export function createRouteEditing({
             return;
         }
         const { track, index } = located;
+        // the store subscription below discards the old editor and with it this mark
+        const keptNew = newTrackId;
         const built = parts.map(segmentOf);
         const segments: LatLng[][] = [];
         const routes: (SegmentRoute | null)[] = [];
@@ -361,6 +368,8 @@ export function createRouteEditing({
         state().updateTrack(track.id, { segments, routes });
         if (editIndex >= 0) {
             start(track.id, editIndex);
+            newTrackId = keptNew;
+            publish();
         } else {
             stop();
         }
@@ -412,6 +421,8 @@ export function createRouteEditing({
         newTrack(name: string) {
             const [track] = state().addTracks(prepareImport([geoData(name || NEW_TRACK_NAME)], true).tracks);
             addSegment(track.id, name !== '');
+            newTrackId = track.id;
+            publish();
         },
         // «Measure distance»: a temporary line with distance ticks, always straight (design modes-and-ruler)
         measure() {

@@ -6,6 +6,7 @@ import { meters } from '@/elevation/format';
 import { useProfileAscent } from '@/elevation/profile-ascent';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/state/context';
+import { useTrackActions } from '@/tracks/actions-context';
 import { ColorPicker } from '@/tracks/ColorPicker';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import { TrackExportItems } from '@/tracks/TrackExportItems';
@@ -29,6 +30,7 @@ export function EditPanel() {
     const loading = useAppStore((state) => state.loadingTracks > 0);
     const activity = useAppStore((state) => state.routingActivity);
     const engineStatus = useSyncExternalStore(editing.subscribeEngine, editing.engineStatus);
+    const actions = useTrackActions();
     const profileAscent = useProfileAscent(track?.id ?? null);
     if (!edit || !track) {
         return null;
@@ -40,6 +42,12 @@ export function EditPanel() {
     const ascent = profileAscent ?? stats?.ascent;
     // the cold start of the engine in the browser takes 10 to 20 s: without the text, the first route looks hung
     const engineLoading = activity !== null && engineStatus === 'loading';
+    // A new track that the user does not want (feedback of a tester, 2026-12-15): the track goes away with the notice
+    // «Track deleted · Undo». stop() first: it removes a line of fewer than two points without a notice
+    const discard = () => {
+        editing.stop();
+        actions.remove(track);
+    };
     return (
         // data-drawing is the drawing mode for tests: before, tests detected it by the hint text
         <div className="w-full" data-testid="edit-panel" data-drawing={edit.drawing || undefined}>
@@ -118,16 +126,29 @@ export function EditPanel() {
                         <span className="max-sm:hidden">Cancel</span>
                     </Button>
                 ) : (
-                    // a --primary fill, not the glass of the round map buttons: glass on a glass row is hard to see
-                    <Button
-                        size="icon-sm"
-                        className="rounded-full"
-                        aria-label="Finish editing"
-                        title="Finish editing"
-                        onClick={editing.stop}
-                    >
-                        <CheckIcon />
-                    </Button>
+                    <>
+                        {edit.isNew && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label="Discard track"
+                                title="Discard track"
+                                onClick={discard}
+                            >
+                                <XIcon />
+                            </Button>
+                        )}
+                        {/* a --primary fill, not the glass of the round map buttons: glass on a glass row is hard to see */}
+                        <Button
+                            size="icon-sm"
+                            className="rounded-full"
+                            aria-label="Finish editing"
+                            title="Finish editing"
+                            onClick={editing.stop}
+                        >
+                            <CheckIcon />
+                        </Button>
+                    </>
                 )}
             </div>
             {engineLoading && (
