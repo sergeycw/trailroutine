@@ -1,5 +1,6 @@
 import { CheckIcon, ListPlusIcon, Redo2Icon, RulerIcon, Undo2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { useAppStore } from '@/state/context';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import { useRouteEditing } from './editing-context';
@@ -16,7 +17,7 @@ export function RulerPanel() {
     }
     return (
         <div
-            className="glass pointer-events-auto flex h-13 w-full items-center gap-1 rounded-xl px-2"
+            className="glass pointer-events-auto flex h-13 w-full items-center gap-1 rounded-xl px-2 animate-in fade-in-0 animation-duration-150 motion-reduce:animate-none"
             data-testid="ruler-panel"
             data-drawing={edit.drawing || undefined}
         >
@@ -28,26 +29,28 @@ export function RulerPanel() {
                 {/* on a phone the row has no room for it */}
                 <span className="truncate text-muted-foreground text-xs max-sm:hidden">Straight-line distance</span>
             </div>
-            <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Undo"
-                title="Undo (Cmd/Ctrl+Z)"
-                disabled={!edit.canUndo}
-                onClick={editing.undo}
-            >
-                <Undo2Icon />
-            </Button>
-            <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Redo"
-                title="Redo (Cmd/Ctrl+Shift+Z)"
-                disabled={!edit.canRedo}
-                onClick={editing.redo}
-            >
-                <Redo2Icon />
-            </Button>
+            <LabelTooltip label="Undo (Cmd/Ctrl+Z)" side="bottom">
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Undo"
+                    disabled={!edit.canUndo}
+                    onClick={editing.undo}
+                >
+                    <Undo2Icon />
+                </Button>
+            </LabelTooltip>
+            <LabelTooltip label="Redo (Cmd/Ctrl+Shift+Z)" side="bottom">
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Redo"
+                    disabled={!edit.canRedo}
+                    onClick={editing.redo}
+                >
+                    <Redo2Icon />
+                </Button>
+            </LabelTooltip>
             {/* a text button also on a phone: it is the only way to save the line */}
             <Button
                 variant="ghost"
@@ -58,15 +61,17 @@ export function RulerPanel() {
                 <ListPlusIcon />
                 Keep as track
             </Button>
-            <Button
-                size="icon-sm"
-                className="rounded-full"
-                aria-label="Finish measuring"
-                title="Finish measuring (Esc)"
-                onClick={editing.stop}
-            >
-                <CheckIcon />
-            </Button>
+            <LabelTooltip label="Finish measuring (Esc)" side="bottom">
+                <Button
+                    size="sm"
+                    className="max-sm:size-7 max-sm:px-0"
+                    aria-label="Done, finish measuring"
+                    onClick={editing.stop}
+                >
+                    <CheckIcon />
+                    <span className="max-sm:hidden">Done</span>
+                </Button>
+            </LabelTooltip>
         </div>
     );
 }

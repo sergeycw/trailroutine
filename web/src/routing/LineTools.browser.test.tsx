@@ -209,7 +209,7 @@ describe('Разрез отрезка', () => {
         expect(near(waypoints(map)[1], B)).toBe(true);
         expect(states(map)).toEqual(['routed']);
         await expect.element(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.poll(() => segmentsOnMap(map)).toHaveLength(2);
     });
 
@@ -251,7 +251,7 @@ describe('Склейка отрезков', () => {
         expect(near(router.calls[0].from, Z[4]) && near(router.calls[0].to, OTHER[2])).toBe(true);
         expect(router.calls[0].activity.id).toBe('hiking');
         // the choice is over (Cancel changed to the check mark), the edit continues without drawing
-        await expect.element(page.getByRole('button', { name: 'Finish editing' })).toBeVisible();
+        await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         await expect.element(editPanel()).not.toHaveAttribute('data-drawing');
     });
 
@@ -278,7 +278,7 @@ describe('Склейка отрезков', () => {
         await chooseFromMenu('Join');
         await click(map, OTHER[0]);
         await expect.poll(() => waypoints(map)).toHaveLength(8);
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.poll(() => segmentsOnMap(map)).toHaveLength(1);
     });
 
@@ -290,7 +290,7 @@ describe('Склейка отрезков', () => {
         fire(map, 'mousemove', P(41.684, 44.79));
         await expect.poll(() => features<LineString>(map, EDIT_PREVIEW)).toHaveLength(1);
         pressEscape();
-        await expect.element(page.getByRole('button', { name: 'Finish editing' })).toBeVisible();
+        await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         expect(features<LineString>(map, EDIT_PREVIEW)).toHaveLength(0);
         // a click on the line of another track is now not a join: the edit ends, and that track is selected
         await click(map, OTHER[1]);
@@ -306,7 +306,7 @@ describe('Склейка отрезков: отмена', () => {
         await rightClick(map, Z[4]);
         await chooseFromMenu('Join');
         await click(map, P(41.684, 44.79));
-        await expect.element(page.getByRole('button', { name: 'Finish editing' })).toBeVisible();
+        await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         expect(waypoints(map)).toHaveLength(5);
         await expect.element(rows()).toHaveLength(2);
     });
@@ -317,7 +317,7 @@ describe('Склейка отрезков: отмена', () => {
         // the second segment of the same track: D–E, routed
         const D = P(41.686, 44.786);
         const E = P(41.684, 44.79);
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await page.getByRole('button', { name: AUTO_ACTIONS }).click();
         await page.getByRole('menuitem', { name: 'Add segment' }).click();
         await click(map, D);
@@ -342,7 +342,7 @@ describe('Срез участка', () => {
         await rightClick(map, Z[1]);
         await chooseFromMenu('Shortcut');
         key({ key: 'Enter', code: 'Enter' });
-        await expect.element(page.getByRole('button', { name: 'Finish editing' })).toBeVisible();
+        await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         await click(map, Z[3]);
         expect(waypoints(map)).toHaveLength(5);
     });
@@ -387,7 +387,7 @@ describe('Срез участка', () => {
         expect(waypoints(map)).toHaveLength(5);
         await expect.element(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
         await click(map, P(41.694, 44.79));
-        await expect.element(page.getByRole('button', { name: 'Finish editing' })).toBeVisible();
+        await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         expect(waypoints(map)).toHaveLength(5);
     });
 });
@@ -430,7 +430,7 @@ describe('Разворот отрезка', () => {
         await chooseFromMenu('Reverse');
         await expect.poll(() => near(waypoints(map)[0], Z[4])).toBe(true);
         await expect.element(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await editTrack(map, OTHER[1]);
         expect(near(waypoints(map)[0], OTHER[0])).toBe(true);
     });
@@ -464,7 +464,7 @@ describe('Удаление и вынос отрезка', () => {
         await expect.element(rows()).toHaveLength(2);
         await expect.element(rows().nth(1)).toHaveAttribute('data-track', 'New track');
         await expect.element(editPanel()).toBeVisible();
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         // the source track is removed, routing is off: a drag of a waypoint of the copy routes its leg again with its
         // own activity, so the markup is copied
         await page.getByRole('button', { name: AUTO_ACTIONS }).click();

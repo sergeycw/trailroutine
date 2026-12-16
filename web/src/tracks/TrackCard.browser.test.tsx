@@ -224,7 +224,7 @@ describe('Track card', () => {
         // no card while the line is in editing: the editor row has the numbers
         await expect.element(editPanel()).toBeVisible();
         expect(trackCard().query()).toBeNull();
-        await page.getByRole('button', { name: 'Finish editing' }).click();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.element(trackCard()).toHaveAttribute('data-track', 'Oct 9, 1.00 km');
         await expect.element(cardStats()).toHaveTextContent('1.00 km');
     });

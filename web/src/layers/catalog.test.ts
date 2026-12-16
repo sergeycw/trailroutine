@@ -237,7 +237,7 @@ describe('Каталог слоёв', () => {
         for (const code of ['Np', 'Nm', 'Nr', 'Fmk', 'Se', 'Gbt', 'St', 'Sp', 'Si', 'Mt']) {
             expect(byCode.get(code)?.source.bounds, code).toHaveLength(4);
         }
-        // MapLibre map zoom = Leaflet zoom - 1: Great Britain Topo from Leaflet 12, Slovakia from 10
+        // MapLibre map zoom = Leaflet zoom - 1: Great Britain topo from Leaflet 12, Slovakia from 10
         expect(byCode.get('Gbt')?.minZoom).toBe(11);
         expect(byCode.get('St')?.minZoom).toBe(9);
         expect(byCode.get('Si')?.source).toMatchObject({ tileSize: 128 });

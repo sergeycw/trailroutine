@@ -1,8 +1,7 @@
-import { LayersIcon, MapIcon, PencilIcon, PlusIcon, SatelliteIcon, SearchIcon, Settings2Icon } from 'lucide-react';
+import { LayersIcon, MapIcon, PencilIcon, PlusIcon, SatelliteIcon, Settings2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { LabelTooltip } from '@/components/ui/tooltip';
@@ -12,7 +11,8 @@ import { ConfigureLayersDialog } from './ConfigureLayersDialog';
 import { CustomLayerDialog } from './CustomLayerDialog';
 import type { LayerDef } from './catalog';
 import { isCustomLayerCode } from './custom';
-import { COLUMN_BUTTON, QuickBases, QuickDated, QuickOverlays, thumbnailOf } from './QuickLayers';
+import { LayerSearch, matches } from './LayerSearch';
+import { CAPSULE_BUTTON, QuickBases, QuickDated, QuickOverlays, thumbnailOf } from './QuickLayers';
 import { isColumnButton, QUICK_BASE_GROUPS, quickGroupOf } from './quick-layers';
 import { isListed } from './settings';
 
@@ -35,15 +35,6 @@ function baseRank(layer: LayerDef): number {
         return index;
     }
     return layer.dated ? BASE_ORDER.length : BASE_ORDER.length + 1;
-}
-
-// each word of the query is in the name, in any case and order: «topo norway» finds Norway topo
-function matches(layer: LayerDef, query: string): boolean {
-    const title = layer.title.toLowerCase();
-    return query
-        .toLowerCase()
-        .split(/\s+/)
-        .every((word) => title.includes(word));
 }
 
 // The image is from the build (scripts/layer-thumbnails.mjs), the list requests no tiles. Dated imagery has the icon of
@@ -166,113 +157,110 @@ export function LayerSwitcher() {
     }
 
     return (
-        // the map is between the circles: the container lets the pointer through, the buttons (COLUMN_BUTTON) do not.
+        // the map is between the circles: the container lets the pointer through, the buttons do not.
         // pointer-events with !: the MapLibre CSS outside @layer sets pointer-events: auto on .maplibregl-ctrl
         <ControlPortal className="pointer-events-none! flex flex-col items-center gap-2" first>
             {/* the map buttons above the bottom panels have priority over the quick layers: what does not fit in height
                 goes to the second column of the wrapper and is cut off (flex-wrap + overflow-hidden), so Street View,
-                zoom and geolocation do not go under the profile and the panorama. 15rem is All layers, Street View,
+                zoom and geolocation do not go under the profile and the panorama. 16rem is All layers, Street View,
                 zoom, geolocation with gaps. Negative margins cancel the paddings, and the column keeps the width of a
                 circle: p-1 is for the outline of the marked circle. gap-x-4 moves the wrapped part fully out of the
-                cut: with gap-2, its outlines stuck out into the right padding and received clicks */}
-            <fieldset className="-m-1 flex max-h-[calc(100dvh-var(--bottom-inset)-15rem)] w-11 flex-col flex-wrap items-center gap-x-4 gap-y-2 overflow-hidden p-1">
+                cut: with gap-2, its outlines stuck out into the right padding and received clicks. In the capsule, the
+                heatmap and the dated imagery get what is left after the three circles (3 × 44 px) */}
+            <fieldset className="flex flex-col items-center gap-2">
                 <legend className="sr-only">Quick layers</legend>
                 {/* the column functions, always present */}
-                <QuickBases />
-                <QuickOverlays />
-                <QuickDated />
-            </fieldset>
-            <Popover open={open} onOpenChange={setListOpen}>
-                <LabelTooltip label="All layers">
-                    <PopoverTrigger
-                        render={
-                            <Button
-                                variant="ghost"
-                                size="icon-lg"
-                                className={COLUMN_BUTTON}
-                                aria-label="All layers"
-                                data-testid="layers-button"
-                            />
-                        }
-                    >
-                        <LayersIcon />
-                    </PopoverTrigger>
-                </LabelTooltip>
-                {/* to the left of the column, not down over Street View and zoom. The width is constant, else the panel
+                <div className="-m-1 flex max-h-[calc(100dvh-var(--bottom-inset)-16rem)] w-11 flex-col flex-wrap items-center gap-x-4 gap-y-2 overflow-hidden p-1">
+                    <QuickBases />
+                </div>
+                {/* one capsule for what goes over the basemap and for the full list (design chrome-polish): ten equal
+                    circles in a column did not show what belongs together */}
+                <div className="glass pointer-events-auto flex flex-col items-center rounded-full">
+                    <div className="flex max-h-[round(down,calc(100dvh-var(--bottom-inset)-16rem-132px),34px)] w-[34px] flex-col flex-wrap gap-x-4 overflow-hidden">
+                        <QuickOverlays />
+                        <QuickDated />
+                    </div>
+                    <Popover open={open} onOpenChange={setListOpen}>
+                        <LabelTooltip label="All layers">
+                            <PopoverTrigger
+                                render={
+                                    <Button
+                                        variant="ghost"
+                                        size="icon-lg"
+                                        className={CAPSULE_BUTTON}
+                                        aria-label="All layers"
+                                        data-testid="layers-button"
+                                    />
+                                }
+                            >
+                                <LayersIcon />
+                            </PopoverTrigger>
+                        </LabelTooltip>
+                        {/* to the left of the column, not down over Street View and zoom. The width is constant, else the panel
                     jumps with each letter of the query, and is not more than the window without the button column on
                     the right (4.5rem). The height is not more than the space that the Base UI positioner gives
                     (--available-height): the rows scroll between the search and the buttons */}
-                <PopoverContent
-                    side="left"
-                    align="start"
-                    className="max-h-(--available-height) w-[min(18.5rem,calc(100vw-4.5rem))] gap-1 p-1.5"
-                    data-testid="layer-switcher"
-                >
-                    <div className="relative">
-                        <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                        {/* text-base on a phone: iOS zooms the page into a field with a smaller font */}
-                        <Input
-                            type="search"
-                            aria-label="Find a layer"
-                            placeholder="Find a layer"
-                            autoComplete="off"
-                            className="h-7 pl-7"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                        />
-                    </div>
-                    <div className="min-h-0 overflow-y-auto overscroll-contain">
-                        {bases.length > 0 && (
-                            <fieldset>
-                                <legend className={LIST_LABEL}>Basemaps</legend>
-                                <RadioGroup
-                                    aria-label="Base layer"
-                                    value={selection.base}
-                                    onValueChange={(code) => selectBase(String(code))}
-                                    className="gap-0"
+                        <PopoverContent
+                            side="left"
+                            align="start"
+                            className="max-h-(--available-height) w-[min(18.5rem,calc(100vw-4.5rem))] gap-1 p-1.5"
+                            data-testid="layer-switcher"
+                        >
+                            <LayerSearch value={query} onChange={setQuery} />
+                            <div className="min-h-0 overflow-y-auto overscroll-contain">
+                                {bases.length > 0 && (
+                                    <fieldset>
+                                        <legend className={LIST_LABEL}>Basemaps</legend>
+                                        <RadioGroup
+                                            aria-label="Base layer"
+                                            value={selection.base}
+                                            onValueChange={(code) => selectBase(String(code))}
+                                            className="gap-0"
+                                        >
+                                            {bases.map((layer) => row(layer))}
+                                        </RadioGroup>
+                                    </fieldset>
+                                )}
+                                {overlays.length > 0 && (
+                                    <fieldset>
+                                        <legend className={LIST_LABEL}>Overlays</legend>
+                                        {overlays.map((layer) => row(layer))}
+                                    </fieldset>
+                                )}
+                                {shown.length === 0 && (
+                                    <p className="px-1 py-1 text-muted-foreground text-sm" role="status">
+                                        No layers found
+                                    </p>
+                                )}
+                            </div>
+                            <div className="flex flex-col border-border border-t pt-0.5">
+                                <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    className="justify-start font-normal"
+                                    onClick={() => {
+                                        setOpen(false);
+                                        setConfigOpen(true);
+                                    }}
                                 >
-                                    {bases.map((layer) => row(layer))}
-                                </RadioGroup>
-                            </fieldset>
-                        )}
-                        {overlays.length > 0 && (
-                            <fieldset>
-                                <legend className={LIST_LABEL}>Overlays</legend>
-                                {overlays.map((layer) => row(layer))}
-                            </fieldset>
-                        )}
-                        {shown.length === 0 && (
-                            <p className="px-1 py-1 text-muted-foreground text-sm" role="status">
-                                No layers found
-                            </p>
-                        )}
-                    </div>
-                    <div className="flex flex-col border-border border-t pt-0.5">
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            className="justify-start font-normal"
-                            onClick={() => {
-                                setOpen(false);
-                                setConfigOpen(true);
-                            }}
-                        >
-                            <Settings2Icon /> Configure layers
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            className="justify-start font-normal"
-                            onClick={() => {
-                                setOpen(false);
-                                setCustomCode('');
-                            }}
-                        >
-                            <PlusIcon /> Add custom layer
-                        </Button>
-                    </div>
-                </PopoverContent>
-            </Popover>
+                                    <Settings2Icon /> Configure layers
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    className="justify-start font-normal"
+                                    onClick={() => {
+                                        setOpen(false);
+                                        setCustomCode('');
+                                    }}
+                                >
+                                    <PlusIcon /> Add custom layer
+                                </Button>
+                            </div>
+                        </PopoverContent>
+                    </Popover>
+                </div>
+            </fieldset>
             <ConfigureLayersDialog open={configOpen} onOpenChange={setConfigOpen} />
             {customCode !== null && <CustomLayerDialog code={customCode || null} onClose={() => setCustomCode(null)} />}
         </ControlPortal>

@@ -16,6 +16,7 @@ import {
     DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/state/context';
 import { ACTIVITIES, getActivity } from './brouter';
@@ -78,27 +79,28 @@ export function RoutingButton({ labeled = false }: { labeled?: boolean }) {
                 }
             }}
         >
-            <DropdownMenuTrigger
-                render={
-                    <Button
-                        variant="ghost"
-                        size={labeled ? 'sm' : 'icon-sm'}
-                        aria-label={title}
-                        title={title}
-                        className={cn(tone, labeled && 'max-sm:size-7 max-sm:px-0')}
-                        data-state={down ? 'down' : loading ? 'loading' : activity ? 'on' : 'off'}
-                        aria-busy={routing || undefined}
-                    />
-                }
-            >
-                {loading || routing ? <RouteThread variant="icon" /> : <RouteIcon />}
-                {labeled && (
-                    <>
-                        <span className="hidden max-w-24 truncate sm:inline">{activity?.title ?? 'Off'}</span>
-                        <ChevronDownIcon className="hidden opacity-60 sm:block" />
-                    </>
-                )}
-            </DropdownMenuTrigger>
+            <LabelTooltip label={title} side="bottom">
+                <DropdownMenuTrigger
+                    render={
+                        <Button
+                            variant="ghost"
+                            size={labeled ? 'sm' : 'icon-sm'}
+                            aria-label={title}
+                            className={cn(tone, labeled && 'max-sm:size-7 max-sm:px-0')}
+                            data-state={down ? 'down' : loading ? 'loading' : activity ? 'on' : 'off'}
+                            aria-busy={routing || undefined}
+                        />
+                    }
+                >
+                    {loading || routing ? <RouteThread variant="icon" /> : <RouteIcon />}
+                    {labeled && (
+                        <>
+                            <span className="hidden max-w-24 truncate sm:inline">{activity?.title ?? 'Off'}</span>
+                            <ChevronDownIcon className="hidden opacity-60 sm:block" />
+                        </>
+                    )}
+                </DropdownMenuTrigger>
+            </LabelTooltip>
             <DropdownMenuContent align="start" className="w-auto">
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>Routing</DropdownMenuLabel>

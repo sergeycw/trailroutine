@@ -496,7 +496,7 @@ function definitions(env: CatalogEnv): Def[] {
         },
         {
             code: 'Fmk',
-            title: 'Finland Topo',
+            title: 'Finland topo',
             group: 'Topo maps',
             isOverlay: true,
             isDefault: false,
@@ -512,7 +512,7 @@ function definitions(env: CatalogEnv): Def[] {
         },
         {
             code: 'Gbt',
-            title: 'Great Britain Topo',
+            title: 'Great Britain topo',
             group: 'Topo maps',
             isOverlay: true,
             isDefault: false,

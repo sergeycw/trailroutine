@@ -31,7 +31,7 @@ function ProfileButton() {
     return (
         <button
             type="button"
-            className="glass pointer-events-auto flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 font-medium text-sm transition-colors hover:bg-white/90 [&_svg]:size-4 [&_svg]:shrink-0"
+            className="glass pointer-events-auto flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 font-medium text-sm transition-colors hover:bg-white [&_svg]:size-4 [&_svg]:shrink-0"
             onClick={() => profile.open(trackId)}
         >
             <MountainIcon aria-hidden="true" />

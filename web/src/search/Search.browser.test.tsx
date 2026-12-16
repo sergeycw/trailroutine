@@ -395,7 +395,7 @@ describe('Метка найденного места', () => {
         await placemark().click();
         // the name window of the new point has the placemark name
         await expect.element(page.getByRole('textbox', { name: 'Point name' })).toHaveValue('Mtatsminda');
-        await page.getByRole('button', { name: 'Ok' }).click();
+        await page.getByRole('button', { name: 'Save' }).click();
         await expect
             .poll(() =>
                 features<Point>(map, TRACK_POINTS).map((f) => [

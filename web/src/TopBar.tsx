@@ -2,6 +2,7 @@ import { PlusIcon, RulerIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { config } from '@/config';
 import { cn } from '@/lib/utils';
 import { EditPanel } from '@/routing/EditPanel';
@@ -20,16 +21,17 @@ import { FirstVisitCard } from './FirstVisitCard';
 function RulerButton() {
     const editing = useRouteEditing();
     return (
-        <Button
-            variant="ghost"
-            size="icon-lg"
-            className={ROUND_BUTTON}
-            aria-label="Measure distance"
-            title="Measure distance"
-            onClick={editing.measure}
-        >
-            <RulerIcon />
-        </Button>
+        <LabelTooltip label="Measure distance" side="bottom">
+            <Button
+                variant="ghost"
+                size="icon-lg"
+                className={ROUND_BUTTON}
+                aria-label="Measure distance"
+                onClick={editing.measure}
+            >
+                <RulerIcon />
+            </Button>
+        </LabelTooltip>
     );
 }
 
@@ -65,7 +67,7 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
     let bar = (
         // each button is its own glass, and the gaps between them show the map (design layout-three-zones,
         // «Зоны и компоненты»)
-        <div className="flex w-full items-center gap-1">
+        <div className="flex w-full animate-in items-center gap-1 fade-in-0 animation-duration-150 motion-reduce:animate-none">
             {/* relative z-20: the glass has its own stacking context (backdrop-filter), and without it the open list
                 below the bar would draw above the search results */}
             <div
@@ -75,21 +77,22 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
                 <SearchBox sources={{ fetch, corsProxyUrl: config.corsProxyUrl }} onOpenFile={openFile} />
             </div>
             <TracksButton open={tracksOpen} onToggle={() => setTracksOpen(!tracksOpen)} />
-            <Button
-                variant="ghost"
-                size="icon-lg"
-                // the accent of the main button (mock-up 4a) is the icon color: the button stays glass, as the buttons
-                // next to it
-                className={cn(ROUND_BUTTON, 'text-primary hover:text-primary')}
-                aria-label="New track"
-                title="New track"
-                // the routing engine loads while the pointer goes to the map (spec browser-routing-engine)
-                onPointerEnter={editing.prepare}
-                onFocus={editing.prepare}
-                onClick={() => editing.newTrack('')}
-            >
-                <PlusIcon />
-            </Button>
+            <LabelTooltip label="New track" side="bottom">
+                <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    // the accent of the main button (mock-up 4a) is the icon color: the button stays glass, as the buttons
+                    // next to it
+                    className={cn(ROUND_BUTTON, 'text-primary hover:text-primary')}
+                    aria-label="New track"
+                    // the routing engine loads while the pointer goes to the map (spec browser-routing-engine)
+                    onPointerEnter={editing.prepare}
+                    onFocus={editing.prepare}
+                    onClick={() => editing.newTrack('')}
+                >
+                    <PlusIcon />
+                </Button>
+            </LabelTooltip>
             <RulerButton />
         </div>
     );

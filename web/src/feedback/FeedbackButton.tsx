@@ -12,6 +12,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { config } from '@/config';
 import { useAppStore } from '@/state/context';
 import { keptTracks } from '@/tracks/model';
@@ -80,20 +81,21 @@ export function FeedbackButton({ fetch, notify }: FeedbackButtonProps) {
 
     return (
         <>
-            <Button
-                variant="ghost"
-                size="icon-lg"
-                // the bottom is level with the attribution and the profile button (12 px), above the bottom panels
-                className={`${ROUND_BUTTON} absolute right-3 bottom-[calc(var(--bottom-inset,0px)+0.75rem)] z-10`}
-                title="Send feedback"
-                aria-label="Send feedback"
-                onClick={() => {
-                    setError(null);
-                    setOpen(true);
-                }}
-            >
-                <MessageSquareTextIcon />
-            </Button>
+            <LabelTooltip label="Send feedback" side="bottom">
+                <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    // the bottom is level with the attribution and the profile button (12 px), above the bottom panels
+                    className={`${ROUND_BUTTON} absolute right-3 bottom-[calc(var(--bottom-inset,0px)+0.75rem)] z-10`}
+                    aria-label="Send feedback"
+                    onClick={() => {
+                        setError(null);
+                        setOpen(true);
+                    }}
+                >
+                    <MessageSquareTextIcon />
+                </Button>
+            </LabelTooltip>
             <Dialog open={open} onOpenChange={(value) => !sending && setOpen(value)}>
                 <DialogContent>
                     <DialogHeader>

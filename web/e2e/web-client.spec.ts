@@ -279,7 +279,7 @@ test.describe('в тёмной теме системы', () => {
         await expect(toast).toBeVisible();
         await expect.poll(() => background(toast)).toMatch(LIGHT_GLASS);
         // the system theme does not turn on the dark: classes of shadcn components (@custom-variant dark in index.css)
-        await expect.poll(() => background(page.getByTestId('layers-button'))).toMatch(LIGHT_GLASS);
+        await expect.poll(() => background(page.getByRole('button', { name: 'New track' }))).toMatch(LIGHT_GLASS);
     });
 });
 

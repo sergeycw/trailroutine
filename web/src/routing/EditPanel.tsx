@@ -2,6 +2,7 @@ import { CheckIcon, LoaderCircleIcon, Redo2Icon, Share2Icon, Undo2Icon, XIcon } 
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { meters } from '@/elevation/format';
 import { useProfileAscent } from '@/elevation/profile-ascent';
 import { cn } from '@/lib/utils';
@@ -50,7 +51,11 @@ export function EditPanel() {
     };
     return (
         // data-drawing is the drawing mode for tests: before, tests detected it by the hint text
-        <div className="w-full" data-testid="edit-panel" data-drawing={edit.drawing || undefined}>
+        <div
+            className="w-full animate-in fade-in-0 animation-duration-150 motion-reduce:animate-none"
+            data-testid="edit-panel"
+            data-drawing={edit.drawing || undefined}
+        >
             <div className="glass pointer-events-auto flex h-13 w-full items-center gap-1 rounded-xl px-2">
                 <ColorPicker track={track} />
                 {/* the name above its numbers, as in the track card: in one line with the ascent and the time the
@@ -78,44 +83,47 @@ export function EditPanel() {
                     </span>
                 </div>
                 <RoutingButton labeled />
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Undo"
-                    title="Undo (Cmd/Ctrl+Z)"
-                    // the Join and Shortcut choice on the map (design add-web-line-tools): a line edit would shift the
-                    // index of the point that the choice starts from
-                    disabled={!edit.canUndo || tool !== null}
-                    onClick={editing.undo}
-                >
-                    <Undo2Icon />
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Redo"
-                    title="Redo (Cmd/Ctrl+Shift+Z)"
-                    disabled={!edit.canRedo || tool !== null}
-                    onClick={editing.redo}
-                >
-                    <Redo2Icon />
-                </Button>
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="Share track"
-                                title="Share track"
-                                aria-busy={loading || undefined}
-                            />
-                        }
+                <LabelTooltip label="Undo (Cmd/Ctrl+Z)" side="bottom">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Undo"
+                        // the Join and Shortcut choice on the map (design add-web-line-tools): a line edit would shift the
+                        // index of the point that the choice starts from
+                        disabled={!edit.canUndo || tool !== null}
+                        onClick={editing.undo}
                     >
-                        {/* «Save as GPX» waits for the elevation API, and in the editor there is no Tracks button
+                        <Undo2Icon />
+                    </Button>
+                </LabelTooltip>
+                <LabelTooltip label="Redo (Cmd/Ctrl+Shift+Z)" side="bottom">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Redo"
+                        disabled={!edit.canRedo || tool !== null}
+                        onClick={editing.redo}
+                    >
+                        <Redo2Icon />
+                    </Button>
+                </LabelTooltip>
+                <DropdownMenu>
+                    <LabelTooltip label="Share track" side="bottom">
+                        <DropdownMenuTrigger
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Share track"
+                                    aria-busy={loading || undefined}
+                                />
+                            }
+                        >
+                            {/* «Save as GPX» waits for the elevation API, and in the editor there is no Tracks button
                             with a spinner (design trim-track-menus) */}
-                        {loading ? <LoaderCircleIcon className="animate-spin" /> : <Share2Icon />}
-                    </DropdownMenuTrigger>
+                            {loading ? <LoaderCircleIcon className="animate-spin" /> : <Share2Icon />}
+                        </DropdownMenuTrigger>
+                    </LabelTooltip>
                     <DropdownMenuContent align="end" className="w-auto">
                         <TrackExportItems track={track} />
                     </DropdownMenuContent>
@@ -128,26 +136,25 @@ export function EditPanel() {
                 ) : (
                     <>
                         {edit.isNew && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="Discard track"
-                                title="Discard track"
-                                onClick={discard}
-                            >
-                                <XIcon />
-                            </Button>
+                            <LabelTooltip label="Discard track" side="bottom">
+                                <Button variant="ghost" size="icon-sm" aria-label="Discard track" onClick={discard}>
+                                    <XIcon />
+                                </Button>
+                            </LabelTooltip>
                         )}
                         {/* a --primary fill, not the glass of the round map buttons: glass on a glass row is hard to see */}
-                        <Button
-                            size="icon-sm"
-                            className="rounded-full"
-                            aria-label="Finish editing"
-                            title="Finish editing"
-                            onClick={editing.stop}
-                        >
-                            <CheckIcon />
-                        </Button>
+                        <LabelTooltip label="Finish editing (Esc)" side="bottom">
+                            <Button
+                                size="sm"
+                                className="max-sm:size-7 max-sm:px-0"
+                                // the visible word is the start of the name; on a phone only the check mark fits
+                                aria-label="Done, finish editing"
+                                onClick={editing.stop}
+                            >
+                                <CheckIcon />
+                                <span className="max-sm:hidden">Done</span>
+                            </Button>
+                        </LabelTooltip>
                     </>
                 )}
             </div>

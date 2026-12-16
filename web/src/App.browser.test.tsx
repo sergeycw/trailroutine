@@ -259,6 +259,29 @@ describe('Подложка OpenFreeMap Outdoor', () => {
     });
 });
 
+describe('Button tooltips', () => {
+    test('Tooltip of a button', async () => {
+        await renderApp();
+        const button = page.getByRole('button', { name: 'Measure distance' });
+        await expect.element(button).not.toHaveAttribute('title');
+        await userEvent.hover(button);
+        // the text is only in the tooltip: the button has the name in aria-label
+        await expect.element(page.getByText('Measure distance', { exact: true })).toBeVisible();
+        await userEvent.unhover(button);
+        await expect.element(page.getByText('Measure distance', { exact: true })).not.toBeInTheDocument();
+    });
+});
+
+describe('Groups of the right column', () => {
+    test('Layers capsule', async () => {
+        await renderApp();
+        const heatmap = page.getByRole('button', { name: 'Strava heatmap (all)', exact: true }).element();
+        const capsule = heatmap.closest('.glass');
+        const names = [...(capsule?.querySelectorAll('button') ?? [])].map((item) => item.getAttribute('aria-label'));
+        expect(names).toEqual(['Strava heatmap (all)', 'Satellite by date', 'All layers']);
+    });
+});
+
 describe('Подложка Sentinel-2', () => {
     test('Атрибуция Sentinel-2', async () => {
         await renderApp('#l=S2');

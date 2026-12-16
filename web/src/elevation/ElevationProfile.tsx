@@ -3,6 +3,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useBottomPanels } from '@/bottom-panels';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { config } from '@/config';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/state/context';
@@ -158,6 +159,9 @@ export function ElevationProfile() {
             // more opaque than the other glass: the graph and the numbers stay readable above a colorful map
             className={cn(
                 'pointer-events-auto absolute bottom-3 left-3 z-10 gap-1 px-3 py-2 [--glass:oklch(1_0_0/0.9)]',
+                // animation-duration, not duration: duration also starts a transition of all properties, and the panel
+                // would change its width slowly when a panorama opens next to it
+                'animate-in fade-in-0 slide-in-from-bottom-4 animation-duration-200 motion-reduce:animate-none',
                 sideBySide ? 'right-[calc(50%+0.375rem)]' : 'right-3',
             )}
             style={{ height: profileHeight }}
@@ -203,15 +207,16 @@ export function ElevationProfile() {
                             {expanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
                         </Button>
                     )}
-                    <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-label="Close elevation profile"
-                        title="Close elevation profile"
-                        onClick={profile.close}
-                    >
-                        <XIcon className="size-4" />
-                    </Button>
+                    <LabelTooltip label="Close elevation profile" side="top">
+                        <Button
+                            size="icon-xs"
+                            variant="ghost"
+                            aria-label="Close elevation profile"
+                            onClick={profile.close}
+                        >
+                            <XIcon className="size-4" />
+                        </Button>
+                    </LabelTooltip>
                 </div>
             </div>
             {expanded && more.length > 0 && <StatList name="more" items={more} />}

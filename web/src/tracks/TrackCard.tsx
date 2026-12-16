@@ -2,6 +2,7 @@ import { EllipsisIcon, MountainIcon, PencilIcon, Share2Icon, Trash2Icon, XIcon }
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { useElevationProfile } from '@/elevation/context';
 import type { TrackStats } from '@/elevation/controller';
 import { meters } from '@/elevation/format';
@@ -71,7 +72,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
     const pending = track.routes?.some(routePending) ?? false;
     return (
         <div
-            className="glass pointer-events-auto flex w-full flex-col gap-1.5 rounded-xl px-3 py-2"
+            className="glass pointer-events-auto flex w-full flex-col gap-1.5 rounded-xl px-3 py-2 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
             data-testid="track-card"
             data-track={track.name}
         >
@@ -85,9 +86,11 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                 <h2 className="min-w-0 flex-1 truncate font-semibold text-[15px] leading-6" title={track.name}>
                     {track.name}
                 </h2>
-                <Button variant="ghost" size="icon-xs" aria-label="Close" title="Close" onClick={() => select(null)}>
-                    <XIcon />
-                </Button>
+                <LabelTooltip label="Close" side="bottom">
+                    <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={() => select(null)}>
+                        <XIcon />
+                    </Button>
+                </LabelTooltip>
             </div>
             <p className="text-muted-foreground text-xs tabular-nums" data-testid="track-card-stats">
                 {pending && <span aria-hidden="true">≈ </span>}
@@ -124,26 +127,27 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="icon-sm" aria-label="More" title="More actions" />}
-                    >
-                        <EllipsisIcon />
-                    </DropdownMenuTrigger>
+                    <LabelTooltip label="More actions" side="bottom">
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="More" />}>
+                            <EllipsisIcon />
+                        </DropdownMenuTrigger>
+                    </LabelTooltip>
                     <DropdownMenuContent align="start" className="w-auto">
                         <TrackMenuItems track={track} card onRename={() => setRenaming(true)} />
                     </DropdownMenuContent>
                 </DropdownMenu>
                 {/* the removal has «Undo» in its notice (design undo-track-delete), so a button is safe here */}
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="ml-auto text-destructive hover:text-destructive"
-                    aria-label="Delete"
-                    title="Delete"
-                    onClick={() => actions.remove(track)}
-                >
-                    <Trash2Icon />
-                </Button>
+                <LabelTooltip label="Delete" side="bottom">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="ml-auto text-destructive hover:text-destructive"
+                        aria-label="Delete"
+                        onClick={() => actions.remove(track)}
+                    >
+                        <Trash2Icon />
+                    </Button>
+                </LabelTooltip>
             </div>
             {saved && (
                 <p className="text-muted-foreground text-xs" title={SAVED_HINT}>

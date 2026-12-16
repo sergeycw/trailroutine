@@ -11,6 +11,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { tracksRouting } from '@/routing/line';
 import { RouteThread } from '@/routing/RouteThread';
@@ -80,35 +81,37 @@ export function TracksButton({ open, onToggle }: { open: boolean; onToggle: () =
     const count = useAppStore((state) => keptTracks(state.tracks).length);
     const loading = useAppStore((state) => state.loadingTracks > 0);
     // waiting for routing after Finish editing: the editor row with the routing button is gone (spec route-editing,
-    // «Ожидание прокладки в верхней строке»); the label stays «Tracks N», the wait shows in title and aria-busy
+    // «Ожидание прокладки в верхней строке»); the label stays «Tracks N», the wait shows in the tooltip, aria-description and aria-busy
     const routing = useAppStore((state) => tracksRouting(state.tracks));
     const label = count > 0 ? `Tracks ${count}` : 'Tracks';
     return (
-        <Button
-            variant="ghost"
-            size="icon-lg"
-            className={cn(ROUND_BUTTON, 'relative aria-expanded:bg-white/90')}
-            aria-label={label}
-            title={routing ? `${label}. Calculating route` : label}
-            aria-expanded={open}
-            aria-busy={loading || routing || undefined}
-            onClick={onToggle}
-        >
-            {/* loading by link is not routing: its own spinner; the thread shows only the wait for a route (design
+        <LabelTooltip label={routing ? `${label}. Calculating route` : label} side="bottom">
+            <Button
+                variant="ghost"
+                size="icon-lg"
+                className={cn(ROUND_BUTTON, 'relative aria-expanded:bg-white')}
+                aria-label={label}
+                aria-description={routing ? 'Calculating route' : undefined}
+                aria-expanded={open}
+                aria-busy={loading || routing || undefined}
+                onClick={onToggle}
+            >
+                {/* loading by link is not routing: its own spinner; the thread shows only the wait for a route (design
                 route-thread-loader) */}
-            {loading ? (
-                <LoaderCircleIcon className="animate-spin" aria-label="Loading tracks" />
-            ) : routing ? (
-                <RouteThread variant="icon" />
-            ) : (
-                <ListIcon />
-            )}
-            {count > 0 && (
-                <span className="-top-1 -right-1 absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-medium text-[10px] text-primary-foreground tabular-nums leading-none">
-                    {count}
-                </span>
-            )}
-        </Button>
+                {loading ? (
+                    <LoaderCircleIcon className="animate-spin" aria-label="Loading tracks" />
+                ) : routing ? (
+                    <RouteThread variant="icon" />
+                ) : (
+                    <ListIcon />
+                )}
+                {count > 0 && (
+                    <span className="-top-1 -right-1 absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-medium text-[10px] text-primary-foreground tabular-nums leading-none">
+                        {count}
+                    </span>
+                )}
+            </Button>
+        </LabelTooltip>
     );
 }
 
@@ -126,18 +129,23 @@ export function TrackList() {
     const fileInput = useRef<HTMLInputElement>(null);
 
     return (
-        <Card size="sm" className="pointer-events-auto w-full gap-1 py-1.5" data-testid="track-list">
+        <Card
+            size="sm"
+            className="pointer-events-auto w-full gap-1 py-1.5 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
+            data-testid="track-list"
+        >
             <div className="flex items-center gap-1 px-1.5">
                 <RoutingButton />
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Open file"
-                    title="Open file"
-                    onClick={() => fileInput.current?.click()}
-                >
-                    <FolderOpenIcon />
-                </Button>
+                <LabelTooltip label="Open file" side="bottom">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Open file"
+                        onClick={() => fileInput.current?.click()}
+                    >
+                        <FolderOpenIcon />
+                    </Button>
+                </LabelTooltip>
                 <input
                     ref={fileInput}
                     type="file"
@@ -150,19 +158,15 @@ export function TrackList() {
                     }}
                 />
                 <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                className="ml-auto"
-                                aria-label="Tracks menu"
-                                title="Menu"
-                            />
-                        }
-                    >
-                        <EllipsisIcon />
-                    </DropdownMenuTrigger>
+                    <LabelTooltip label="Menu" side="bottom">
+                        <DropdownMenuTrigger
+                            render={
+                                <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Tracks menu" />
+                            }
+                        >
+                            <EllipsisIcon />
+                        </DropdownMenuTrigger>
+                    </LabelTooltip>
                     <DropdownMenuContent align="end" className="w-auto">
                         <DropdownMenuItem onClick={actions.copyAllLink}>Copy link for all tracks</DropdownMenuItem>
                         <DropdownMenuItem onClick={actions.copyVisibleLink}>

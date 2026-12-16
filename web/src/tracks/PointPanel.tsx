@@ -15,7 +15,10 @@ export function PointPanel() {
     }
     const adding = tool.kind === 'add';
     return (
-        <div className="flex w-full flex-col items-start gap-1.5" data-testid="point-panel">
+        <div
+            className="flex w-full flex-col items-start gap-1.5 animate-in fade-in-0 animation-duration-150 motion-reduce:animate-none"
+            data-testid="point-panel"
+        >
             <div className="glass pointer-events-auto flex h-11 w-full items-center gap-1 rounded-xl px-2">
                 <span
                     className="block size-2.5 shrink-0 rounded-full"

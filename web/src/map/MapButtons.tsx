@@ -1,6 +1,7 @@
 import { AttributionControl, GeolocateControl, ScaleControl, useMap } from '@vis.gl/react-maplibre';
 import { BinocularsIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { LabelTooltip } from '@/components/ui/tooltip';
 import { config } from '@/config';
 import { routingAttribution } from '@/engine/credit';
 import { cn } from '@/lib/utils';
@@ -33,27 +34,29 @@ function ZoomControl() {
         };
     }, [map]);
     return (
-        <ControlPortal className="maplibregl-ctrl-group">
-            <button
-                type="button"
-                className="maplibregl-ctrl-zoom-in"
-                aria-label="Zoom in"
-                title="Zoom in"
-                disabled={map !== undefined && zoom >= map.getMaxZoom()}
-                onClick={(event) => map?.zoomIn({}, { originalEvent: event.nativeEvent })}
-            >
-                <span className="maplibregl-ctrl-icon" aria-hidden="true" />
-            </button>
-            <button
-                type="button"
-                className="maplibregl-ctrl-zoom-out"
-                aria-label="Zoom out"
-                title="Zoom out"
-                disabled={map !== undefined && zoom <= map.getMinZoom()}
-                onClick={(event) => map?.zoomOut({}, { originalEvent: event.nativeEvent })}
-            >
-                <span className="maplibregl-ctrl-icon" aria-hidden="true" />
-            </button>
+        <ControlPortal className="maplibregl-ctrl-group zoom-control">
+            <LabelTooltip label="Zoom in">
+                <button
+                    type="button"
+                    className="maplibregl-ctrl-zoom-in"
+                    aria-label="Zoom in"
+                    disabled={map !== undefined && zoom >= map.getMaxZoom()}
+                    onClick={(event) => map?.zoomIn({}, { originalEvent: event.nativeEvent })}
+                >
+                    <span className="maplibregl-ctrl-icon" aria-hidden="true" />
+                </button>
+            </LabelTooltip>
+            <LabelTooltip label="Zoom out">
+                <button
+                    type="button"
+                    className="maplibregl-ctrl-zoom-out"
+                    aria-label="Zoom out"
+                    disabled={map !== undefined && zoom <= map.getMinZoom()}
+                    onClick={(event) => map?.zoomOut({}, { originalEvent: event.nativeEvent })}
+                >
+                    <span className="maplibregl-ctrl-icon" aria-hidden="true" />
+                </button>
+            </LabelTooltip>
         </ControlPortal>
     );
 }
@@ -81,21 +84,22 @@ function StreetViewControl() {
     }, [streetView]);
     return (
         <ControlPortal className="maplibregl-ctrl-group">
-            <button
-                type="button"
-                // the MapLibre CSS outside @layer sets display: block and a transparent background on the group
-                // buttons: flex and the pressed background need !
-                className={cn(
-                    'flex! items-center justify-center [&_svg]:size-[18px]',
-                    enabled && 'bg-primary! text-primary-foreground',
-                )}
-                aria-label="Street View"
-                title="Street View (Alt+P)"
-                aria-pressed={enabled}
-                onClick={() => streetView.toggle()}
-            >
-                <BinocularsIcon />
-            </button>
+            <LabelTooltip label="Street View (Alt+P)">
+                <button
+                    type="button"
+                    // the MapLibre CSS outside @layer sets display: block and a transparent background on the group
+                    // buttons: flex and the pressed background need !
+                    className={cn(
+                        'flex! items-center justify-center [&_svg]:size-[18px]',
+                        enabled && 'bg-primary! text-primary-foreground',
+                    )}
+                    aria-label="Street View"
+                    aria-pressed={enabled}
+                    onClick={() => streetView.toggle()}
+                >
+                    <BinocularsIcon />
+                </button>
+            </LabelTooltip>
         </ControlPortal>
     );
 }

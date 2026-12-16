@@ -30,7 +30,11 @@ export function thumbnailOf(code: string): string | undefined {
 
 // A round button inside a MapLibre control: its CSS outside @layer sets the background rgba(0, 0, 0, 0.05) on
 // .maplibregl-ctrl button on hover and on press, and overrides the hover of ROUND_BUTTON, hence the !
-export const COLUMN_BUTTON = cn(ROUND_BUTTON, 'hover:bg-white/90! active:bg-white/90!');
+const CIRCLE_BUTTON = cn(ROUND_BUTTON, 'hover:bg-white! active:bg-white!');
+
+// A button of the layers capsule (LayerSwitcher, design chrome-polish): the capsule is the glass, the button is a circle
+// of 34 px in it, as the buttons of the zoom capsule
+export const CAPSULE_BUTTON = 'size-[34px] rounded-full hover:bg-black/5! active:bg-black/5!';
 
 // Pressed buttons have the --primary fill, as Street View (MapButtons); the hover of a ghost button darkens the icon,
 // so a pressed button has its own hover
@@ -95,7 +99,7 @@ function QuickBase({ group }: { group: QuickLayerGroup }) {
                 variant="ghost"
                 size="icon-lg"
                 className={cn(
-                    COLUMN_BUTTON,
+                    CIRCLE_BUTTON,
                     CIRCLE_RING,
                     'overflow-hidden p-0',
                     // outline-solid: Button has outline-none, and cn replaces it only with the same property
@@ -141,7 +145,7 @@ function QuickOverlay({ group }: { group: QuickLayerGroup }) {
             <Button
                 variant="ghost"
                 size="icon-lg"
-                className={cn(COLUMN_BUTTON, current && PRESSED)}
+                className={cn(CAPSULE_BUTTON, current && PRESSED)}
                 aria-label={title}
                 aria-pressed={current !== undefined}
                 onClick={() => setQuickOverlay(group, current ? null : target)}
@@ -178,7 +182,7 @@ export function QuickDated() {
             <Button
                 variant="ghost"
                 size="icon-lg"
-                className={cn(COLUMN_BUTTON, active && PRESSED)}
+                className={cn(CAPSULE_BUTTON, active && PRESSED)}
                 aria-label={dated.title}
                 aria-pressed={active}
                 onClick={() => {

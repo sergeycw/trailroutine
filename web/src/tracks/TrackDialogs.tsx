@@ -33,7 +33,7 @@ export function RenameTrackDialog({ track, onClose }: { track: Track; onClose: (
                     <Button variant="outline" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button onClick={submit}>Ok</Button>
+                    <Button onClick={submit}>Save</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -85,7 +85,7 @@ function PointNameForm() {
                     <Button variant="outline" onClick={close}>
                         Cancel
                     </Button>
-                    <Button onClick={submit}>Ok</Button>
+                    <Button onClick={submit}>Save</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

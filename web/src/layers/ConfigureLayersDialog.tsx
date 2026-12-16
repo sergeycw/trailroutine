@@ -5,11 +5,12 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { useAppStore } from '@/state/context';
 import { GROUPS, type LayerDef } from './catalog';
 import { isCustomLayerCode } from './custom';
+import { LayerSearch, matches } from './LayerSearch';
 import { isColumnButton } from './quick-layers';
 import { isListed, listedByDefault } from './settings';
 
 // Layer list settings, as LayersConfigDialog of the old client (leaflet.control.layers.configure): layers by group,
-// each with an "in the list" check box. Reset sets the defaults (listedByDefault), Cancel keeps the list, Ok saves it.
+// each with an "in the list" check box. Reset sets the defaults (listedByDefault), Cancel keeps the list, Save saves it.
 // Layers have no hotkeys (owner decision, design add-web-map-layers). The dialog does not show the column buttons (the
 // first layers of the groups and dated imagery): they are always in the column and in All layers, and the check box has
 // no effect on them (design custom-bases-in-list).
@@ -26,16 +27,18 @@ export function ConfigureLayersDialog({ open, onOpenChange }: ConfigureLayersDia
     const settings = useAppStore((state) => state.settings);
     const updateSettings = useAppStore((state) => state.updateSettings);
     const [draft, setDraft] = useState<Draft | null>(null);
+    const [query, setQuery] = useState('');
 
     const all = [...layers.values()];
     const current: Draft = draft ?? Object.fromEntries(all.map((layer) => [layer.code, isListed(layer, settings)]));
 
     function close() {
         setDraft(null);
+        setQuery('');
         onOpenChange(false);
     }
 
-    const shown = all.filter((layer) => !isColumnButton(layer.code) && !layer.dated);
+    const shown = all.filter((layer) => !isColumnButton(layer.code) && !layer.dated && matches(layer, query));
     const groups: [string, LayerDef[]][] = [...GROUPS, 'Custom layers'].map((group) => [
         group,
         shown
@@ -45,10 +48,11 @@ export function ConfigureLayersDialog({ open, onOpenChange }: ConfigureLayersDia
 
     return (
         <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-            <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_1fr_auto] sm:max-w-md">
+            <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_auto_1fr_auto] sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Configure layers</DialogTitle>
                 </DialogHeader>
+                <LayerSearch value={query} onChange={setQuery} />
                 <div className="-mx-4 overflow-y-auto px-4">
                     {groups
                         .filter(([, items]) => items.length > 0)
@@ -68,6 +72,11 @@ export function ConfigureLayersDialog({ open, onOpenChange }: ConfigureLayersDia
                                 ))}
                             </section>
                         ))}
+                    {shown.length === 0 && (
+                        <p className="text-muted-foreground text-sm" role="status">
+                            No layers found
+                        </p>
+                    )}
                 </div>
                 <DialogFooter>
                     <Button
@@ -96,7 +105,7 @@ export function ConfigureLayersDialog({ open, onOpenChange }: ConfigureLayersDia
                             close();
                         }}
                     >
-                        Ok
+                        Save
                     </Button>
                 </DialogFooter>
             </DialogContent>

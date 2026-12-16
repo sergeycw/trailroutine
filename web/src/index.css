@@ -22,6 +22,12 @@
     --color-slope-5: oklch(0.4 0.085 259);
 }
 
+/* The glass over satellite imagery (the attribute is from GlassOverImagery, App.tsx; design chrome-polish): dark and
+   colorful pixels shine through the usual glass, and the gray text on it is hard to read */
+:root[data-imagery] {
+    --glass: oklch(1 0 0 / 0.9);
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: "Geist Variable", sans-serif;
@@ -170,6 +176,25 @@
 }
 .maplibregl-ctrl-top-right .maplibregl-ctrl {
     margin: 8px 12px 0 0;
+}
+/* The zoom and the geolocation look as one capsule (design chrome-polish). They are two MapLibre controls, so the
+   capsule is two halves; each half cuts its own shadow at the joint, else it darkens the other half. 18 px is half of
+   the capsule width */
+.maplibregl-ctrl-top-right .zoom-control:has(+ .maplibregl-ctrl-group) {
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    clip-path: inset(-30px -30px 0 -30px);
+}
+.maplibregl-ctrl-top-right .zoom-control + .maplibregl-ctrl-group {
+    margin-top: 0;
+    border-top-color: oklch(0 0 0 / 0.06);
+    border-radius: 0 0 18px 18px;
+    clip-path: inset(0 -30px -30px -30px);
+}
+/* After a key press the browser shows the focus ring of the canvas around the full map, and it looks like an error. The
+   map has no state to show there; the controls keep their rings */
+.maplibregl-canvas:focus-visible {
+    outline: none;
 }
 /* At the bottom left: the scale bar above the attribution, above the bottom panels (--bottom-inset, App). The bottom
    of the collapsed attribution is level with the profile button (MapActions, 12 px from the bottom). The collapsed
