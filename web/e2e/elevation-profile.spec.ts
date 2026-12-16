@@ -28,6 +28,7 @@ test('Профиль трека', async ({ page, network }) => {
     await trackMenu(page, 'Mtatsminda', 'Show elevation profile');
     await expect(stat(page, 'distance')).toHaveText(/^0\.\d\d km$/);
     expect(network.elevationRequests).toHaveLength(1);
+    await panel(page).getByRole('button', { name: 'More' }).click();
     // stub elevations: 41.69 → 900 m, 41.695 → 950 m
     await expect(stat(page, 'start')).toHaveText(`${Math.round(elevationAt(41.69))} m`);
     await expect(stat(page, 'finish')).toHaveText(`${Math.round(elevationAt(41.695))} m`);

@@ -101,8 +101,12 @@ async function kilometers(page: Page) {
 // the selection
 async function startEditing(page: Page, at: MapOffset) {
     await expect(async () => {
-        await clickMap(page, at);
-        await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
+        // on a slow runner the panel opens after the 1 s wait of the previous try: the card is gone then, and a new
+        // search for its «Edit» would never end
+        if ((await page.getByTestId('edit-panel').count()) === 0) {
+            await clickMap(page, at);
+            await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
+        }
         await expect(page.getByTestId('edit-panel')).toBeVisible({ timeout: 1000 });
     }).toPass();
 }

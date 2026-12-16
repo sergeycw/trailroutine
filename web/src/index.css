@@ -11,6 +11,17 @@
    the app does not have. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* the slope steps of the elevation profile, from flat to steep (SLOPE_CLASSES in elevation/profile.ts): one muted blue
+   hue, the lightness strictly decreases */
+@theme {
+    --color-slope-0: oklch(0.94 0.02 255);
+    --color-slope-1: oklch(0.87 0.045 255);
+    --color-slope-2: oklch(0.78 0.075 255);
+    --color-slope-3: oklch(0.67 0.1 255);
+    --color-slope-4: oklch(0.54 0.105 257);
+    --color-slope-5: oklch(0.4 0.085 259);
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: "Geist Variable", sans-serif;

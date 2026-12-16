@@ -240,7 +240,7 @@
 
 ### Requirement: Профиль высот трека и отрезка
 
-«Show elevation profile» в меню трека SHALL открывать снизу карты панель с графиком высот вдоль всех отрезков трека, «Show elevation profile for segment» в меню на карте — вдоль редактируемого отрезка. Высоты SHALL браться из API высот в точках через равный шаг 10–50 м, не больше 10 000 точек, конец линии входит всегда. Расстояние между отрезками трека в профиль не входит. Новый профиль заменяет открытый, кнопка закрывает. Панель SHALL показывать атрибуцию данных высот.
+«Show elevation profile» в меню трека SHALL открывать снизу карты панель с графиком высот вдоль всех отрезков трека, «Show elevation profile for segment» в меню на карте — вдоль редактируемого отрезка. Высоты SHALL браться из API высот в точках через равный шаг 10–50 м, не больше 10 000 точек, конец линии входит всегда. Расстояние между отрезками трека в профиль не входит. Новый профиль заменяет открытый, крестик в шапке панели закрывает. Панель SHALL показывать атрибуцию данных высот.
 
 #### Scenario: Профиль трека
 
@@ -259,7 +259,7 @@
 
 ### Requirement: Сводка профиля
 
-Панель профиля SHALL показывать расстояние, набор и сброс высоты, наименьшую и наибольшую высоту, высоту начала и конца, средний и наибольший уклон подъёма и спуска в градусах. Набор и сброс SHALL считаться по высотам, упрощённым с допуском 5 м: колебания меньше допуска не суммируются. Если без данных больше 2 % точек, SHALL показываться `Some elevation data missing`, а затронутые значения — с `~`; без данных совсем — `No elevation data`.
+Шапка панели профиля SHALL показывать расстояние, набор, сброс и наибольшую высоту, а по кнопке `More` — наименьшую высоту, высоту начала и конца, средний и наибольший уклон подъёма и спуска в процентах. Набор и сброс SHALL считаться по высотам, упрощённым с допуском 5 м: колебания меньше допуска не суммируются. Если без данных больше 2 % точек, SHALL показываться `Some elevation data missing`, а затронутые значения — с `~`; без данных совсем — `No elevation data`.
 
 #### Scenario: Подъём и спуск
 
@@ -278,12 +278,12 @@
 
 ### Requirement: Order of the profile summary
 
-On a wide screen, the profile summary SHALL show the values in two columns that read from top to bottom. The left column SHALL show the path: the distance, the ascent, the descent and the slopes of the ascent and of the descent. The right column SHALL show the heights: the maximum, the minimum, the start and the finish. The summary line on a narrow screen SHALL use the same order: the path first, then the heights.
+The header of the profile panel SHALL show the distance, the ascent, the descent and the maximum height in one line. The button `More` SHALL open a second line with the slopes of the ascent and of the descent, the minimum, the start and the finish; the button `Less` SHALL close it. In each line, the path SHALL be first, then the heights.
 
 #### Scenario: Order of the summary
 
-- **WHEN** the user opens the profile of a track on a wide screen
-- **THEN** the left column shows from top to bottom Distance, Ascent, Descent, Avg / max ascent, Avg / max descent, and the right column shows Max, Min, Start, Finish
+- **WHEN** the user opens the profile of a track, then presses `More`
+- **THEN** the header shows Distance, Ascent, Descent, Max; after `More`, the second line shows Avg / max ascent, Avg / max descent, Min, Start, Finish
 
 ### Requirement: Курсор профиля и карта
 
@@ -386,17 +386,17 @@ On a touch screen, a finger move on the profile graph SHALL move the cursor. A p
 
 ### Requirement: Кнопка профиля высот
 
-Внизу карты по центру SHALL быть кнопка `Elevation profile` у активного маршрута: редактируемого трека, иначе трека, чей профиль открыт, — если у него есть линии. На кнопке SHALL стоять длина трека, а пока профиль этого трека посчитан — и подъём. Кнопка SHALL открывать профиль высот этого трека и закрывать открытый. Без активного маршрута кнопки нет: профиль трека без правки открывается из меню трека.
+Внизу карты по центру SHALL быть кнопка `Elevation profile`, пока редактируется трек с линиями и его профиль закрыт. Кнопка SHALL открывать профиль высот этого трека; пока он открыт, вместо кнопки SHALL быть шапка панели профиля. Чисел на кнопке нет: длина — в строке редактора. Профиль трека без правки открывается из его карточки и меню.
 
 #### Scenario: Открыть профиль кнопкой
 
-- **WHEN** пользователь правит трек длиной 8.01 km и нажимает `Elevation profile`
-- **THEN** снизу открывается профиль этого трека, кнопка показывает `8.01 km` и подъём; повторное нажатие профиль закрывает
+- **WHEN** пользователь правит трек и нажимает `Elevation profile`
+- **THEN** снизу открывается профиль этого трека, кнопки нет; крестик в шапке профиль закрывает, и кнопка появляется снова
 
 #### Scenario: Профиль после правки
 
 - **WHEN** профиль редактируемого трека открыт, и пользователь нажимает «Finish editing»
-- **THEN** профиль и кнопка остаются; после закрытия профиля кнопки нет
+- **THEN** профиль остаётся; после закрытия профиля кнопки нет
 
 #### Scenario: Нет треков с линиями
 
@@ -410,7 +410,7 @@ On a touch screen, a finger move on the profile graph SHALL move the cursor. A p
 
 ### Requirement: Раскраска профиля по крутизне
 
-Заливка под линией графика профиля SHALL делиться на участки, и каждый участок SHALL заливаться цветом ступени по модулю своего уклона в процентах, округлённого до целого: `< 3`, `3–6`, `6–10`, `10–15`, `15–25`, `≥ 25 %`, от светлого к тёмному. Под графиком SHALL быть легенда ступеней с порогами `3 6 10 15 25 %`.
+Заливка под линией графика профиля SHALL делиться на участки, и каждый участок SHALL заливаться цветом ступени по модулю своего уклона в процентах, округлённого до целого: `< 3`, `3–6`, `6–10`, `10–15`, `15–25`, `≥ 25 %`, от светлого к тёмному, одного приглушённого синего тона. Под графиком SHALL быть легенда ступеней с порогами `3 6 10 15 25 %`.
 
 #### Scenario: Участки разной крутизны
 
@@ -713,3 +713,21 @@ For a track whose every leg has the numbers of the router, the ascent and the de
 
 - **WHEN** the user opens the elevation profile of a routed track
 - **THEN** the card shows the ascent and the descent of the profile, and the time of the router
+
+### Requirement: Header of the profile panel
+
+The header of the elevation profile panel SHALL show the track name, the numbers of the summary and, at its right end, the button `Close elevation profile`. The profile panel, the track list, the track card and the editor row SHALL show one length with the same number of decimals.
+
+#### Scenario: Close the profile
+
+- **WHEN** the elevation profile is open, and the user presses `Close elevation profile`
+- **THEN** the profile panel closes
+
+### Requirement: Slopes of the summary
+
+The average and the largest slope of the profile summary SHALL come from sections of the same length as the colored sections of the graph. The slopes of the ascent SHALL use only the sections that go up, the slopes of the descent only the sections that go down. Without such sections the value SHALL be `-`.
+
+#### Scenario: Slopes of the summary
+
+- **WHEN** a profile has three sections of 100 m with the slopes +20 %, +10 % and −6 %
+- **THEN** the ascent shows `15% / 20%`, the descent shows `6% / 6%`

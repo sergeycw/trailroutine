@@ -97,7 +97,7 @@ function segmentLength(line: readonly LatLng[]): number {
 export type Elevation = number | null;
 
 export interface Inclination {
-    // degrees, rounded as gradientToAngle of the old client
+    // absolute percent, rounded, as at the graph cursor
     avg: number;
     max: number;
 }
@@ -112,8 +112,9 @@ export interface ProfileStats {
     end: number;
     ascent: number;
     descent: number;
-    ascentAngle: Inclination | null;
-    descentAngle: Inclination | null;
+    // of the sections that go up and of the sections that go down; null: there are no such sections
+    ascentSlope: Inclination | null;
+    descentSlope: Inclination | null;
     // more than 2 % of the points have no data: at the start, at the end, in total (the mark «~» and
     // «Some elevation data missing»)
     approxStart: boolean;
@@ -126,7 +127,24 @@ const APPROX_SHARE = 0.02;
 // client)
 export const ASCENT_TOLERANCE = 5;
 
-const toAngle = (gradient: number) => Math.round((Math.atan(gradient) * 180) / Math.PI);
+// The average and the largest grade of the sections in one direction (sign 1: up, -1: down). The sections are the same
+// size as the colored sections of the graph, so the summary agrees with the legend and the cursor; the grade between
+// adjacent points is interpolation noise (slopeSections)
+function inclination(sections: readonly SlopeSection[], distances: Float64Array, sign: 1 | -1): Inclination | null {
+    let rise = 0;
+    let run = 0;
+    let max = 0;
+    for (const { from, to, grade } of sections) {
+        if (grade * sign <= 0) {
+            continue;
+        }
+        const length = distances[to] - distances[from];
+        rise += Math.abs(grade) * length;
+        run += length;
+        max = Math.max(max, Math.abs(grade));
+    }
+    return run > 0 ? { avg: Math.round(rise / run), max: Math.round(max) } : null;
+}
 
 // The profile summary on the points from..to (inclusive): calcProfileStats of the old client with fixes. The code
 // discards points without data before the simplification (in the old client null stayed and counted as zero), the
@@ -149,8 +167,8 @@ export function profileStats(
         end: 0,
         ascent: 0,
         descent: 0,
-        ascentAngle: null,
-        descentAngle: null,
+        ascentSlope: null,
+        descentSlope: null,
         approxStart: false,
         approxEnd: false,
         missing: false,
@@ -186,13 +204,7 @@ export function profileStats(
     stats.approxEnd = (to - last) / count > APPROX_SHARE;
     stats.missing = 1 - known / count > APPROX_SHARE;
 
-    // by segments: the points with data, their simplification and the grades of the steps
-    let ascentRise = 0;
-    let ascentRun = 0;
-    let ascentMax = Number.NEGATIVE_INFINITY;
-    let descentDrop = 0;
-    let descentRun = 0;
-    let descentMax = Number.NEGATIVE_INFINITY;
+    // by segments: the points with data and their simplification
     for (let k = 0; k < starts.length; k++) {
         const begin = Math.max(starts[k], from);
         const end = Math.min((starts[k + 1] ?? values.length) - 1, to);
@@ -205,22 +217,6 @@ export function profileStats(
                 ys.push(value);
             }
         }
-        for (let j = 1; j < xs.length; j++) {
-            const run = xs[j] - xs[j - 1];
-            const rise = ys[j] - ys[j - 1];
-            if (run <= 0) {
-                continue;
-            }
-            if (rise > 0) {
-                ascentRise += rise;
-                ascentRun += run;
-                ascentMax = Math.max(ascentMax, rise / run);
-            } else if (rise < 0) {
-                descentDrop -= rise;
-                descentRun += run;
-                descentMax = Math.max(descentMax, -rise / run);
-            }
-        }
         const kept = simplifyProfile(xs, ys, ASCENT_TOLERANCE);
         for (let j = 1; j < kept.length; j++) {
             const delta = ys[kept[j]] - ys[kept[j - 1]];
@@ -231,12 +227,15 @@ export function profileStats(
             }
         }
     }
-    if (ascentRun > 0) {
-        stats.ascentAngle = { avg: toAngle(ascentRise / ascentRun), max: toAngle(ascentMax) };
-    }
-    if (descentRun > 0) {
-        stats.descentAngle = { avg: toAngle(descentDrop / descentRun), max: toAngle(descentMax) };
-    }
+    const part = distances.subarray(from, to + 1);
+    const partStarts = [0, ...starts.filter((start) => start > from && start <= to).map((start) => start - from)];
+    const sections = slopeSections(
+        { distances: part, starts: partStarts },
+        values.slice(from, to + 1),
+        sectionLength(distances[distances.length - 1] - distances[0]),
+    );
+    stats.ascentSlope = inclination(sections, part, 1);
+    stats.descentSlope = inclination(sections, part, -1);
     return stats;
 }
 
@@ -370,15 +369,16 @@ export function elevationAt(values: readonly Elevation[], index: number): Elevat
 // the step thresholds, absolute %: < 3, 3–6, 6–10, 10–15, 15–25, ≥ 25
 export const SLOPE_STEPS = [3, 6, 10, 15, 25];
 
-// the step colors: a sequential scale, the OKLCH lightness strictly decreases (94.5 → 39.6 %), so the order is
-// readable also without hue perception. The classes are full strings, so the Tailwind scanner finds them.
+// the step colors (index.css): one muted blue hue from light to dark, so the order is readable also without hue
+// perception. A grade of 10–25 % is usual for a hike in the mountains: the red steps of before made an alarm of almost
+// each graph (design profile-cleanup). The classes are full strings, so the Tailwind scanner finds them.
 export const SLOPE_CLASSES = [
-    { fill: 'fill-yellow-200', swatch: 'bg-yellow-200' },
-    { fill: 'fill-amber-300', swatch: 'bg-amber-300' },
-    { fill: 'fill-orange-400', swatch: 'bg-orange-400' },
-    { fill: 'fill-orange-600', swatch: 'bg-orange-600' },
-    { fill: 'fill-red-700', swatch: 'bg-red-700' },
-    { fill: 'fill-red-900', swatch: 'bg-red-900' },
+    { fill: 'fill-slope-0', swatch: 'bg-slope-0' },
+    { fill: 'fill-slope-1', swatch: 'bg-slope-1' },
+    { fill: 'fill-slope-2', swatch: 'bg-slope-2' },
+    { fill: 'fill-slope-3', swatch: 'bg-slope-3' },
+    { fill: 'fill-slope-4', swatch: 'bg-slope-4' },
+    { fill: 'fill-slope-5', swatch: 'bg-slope-5' },
 ];
 
 // a section is not shorter than a data cell and not smaller than 1/200 of the profile: on a phone graph (≈ 350 px)
