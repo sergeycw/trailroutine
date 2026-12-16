@@ -33,7 +33,7 @@ async function openSwitcher(page: import('@playwright/test').Page) {
 
 test('Первый заход без настроек', async ({ page, network }) => {
     await page.goto('./');
-    await expect.poll(() => hashOf(page)).toBe('#m=13/42.37889/45.63000&l=Of');
+    await expect.poll(() => hashOf(page)).toBe('#m=13/58.38901/33.90683&l=Of');
     await expect.poll(() => network.tilesOf('Of').some((url) => url.endsWith('.pbf'))).toBe(true);
     // only OpenFreeMap: the first visit does not use the Tracestrack quota
     expect(network.tiles.every((tile) => tile.code === 'Of')).toBe(true);
@@ -165,7 +165,7 @@ test('Перезагрузка без l=', async ({ page, network }) => {
     await expect.poll(() => hashOf(page)).toContain('l=L/Hs');
     await page.goto('about:blank');
     await page.goto('./');
-    await expect.poll(() => hashOf(page)).toBe('#m=13/42.37889/45.63000&l=L/Hs');
+    await expect.poll(() => hashOf(page)).toBe('#m=13/58.38901/33.90683&l=L/Hs');
     await expect.poll(() => network.tilesOf('Hs').length).toBeGreaterThan(0);
 });
 

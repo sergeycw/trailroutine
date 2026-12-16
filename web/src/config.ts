@@ -37,11 +37,11 @@ export interface Config {
 export function makeConfig(mode: string, googleMapsApiKey = '', sentryDsn = ''): Config {
     const clone = mode === 'clone';
     return {
-        // the initial view without parameters in the address is the village Omalo in Tusheti (owner 2026-10-29,
-        // design default-view-omalo; the coordinates are from the Wikipedia article Omalo, 42°22′44″N 45°37′48″E).
+        // the initial view without parameters in the address is the town Borovichi in Novgorod oblast, Russia (owner
+        // 2026-12-16, design default-view-borovichi; the coordinates are the center of the town in OpenStreetMap).
         // The zoom is in MapLibre units: its world at z0 is 512 px, in Leaflet 256 px, so the same scale is 1 less
         // (Leaflet z13 = MapLibre 12, m=13 in the address). The parse of m= from old links must subtract 1.
-        defaultLocation: [42.37889, 45.63],
+        defaultLocation: [58.38901, 33.90683],
         defaultZoom: 12,
         corsProxyUrl: CORS_PROXY_URL,
         elevationsServer: ELEVATION_SERVER_URL,
