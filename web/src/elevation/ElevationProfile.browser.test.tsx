@@ -101,6 +101,11 @@ async function openTrackProfile(name: string) {
     await expect.poll(() => stat('distance')).not.toBe('');
 }
 
+// the numbers that the header shows only after «More»
+async function moreStats() {
+    await profilePanel().getByRole('button', { name: 'More' }).click();
+}
+
 // the graph point at a fraction of the width: screen coordinates for synthetic pointer events
 function graphAt(fraction: number) {
     const rect = page.getByTestId('profile-graph').element().getBoundingClientRect();
@@ -173,12 +178,27 @@ describe('Профиль высот трека и отрезка', () => {
         expect(api.requests).toEqual([]);
     });
 
-    test('закрыть профиль', async () => {
+    test('Close the profile', async () => {
         await render(trackLink('Walk', [SOUTH]));
         await openTrackProfile('Walk');
-        // the profile button under the map closes the panel: the panel has no cross of its own
-        await page.getByRole('button', { name: /^Elevation profile/ }).click();
+        await page.getByRole('button', { name: 'Close elevation profile' }).click();
         await expect.poll(() => profilePanel().query()).toBeNull();
+    });
+});
+
+describe('Кнопка профиля высот', () => {
+    test('Открыть профиль кнопкой', async () => {
+        const { map } = await render(trackLink('Walk', [SOUTH]));
+        const button = page.getByRole('button', { name: 'Elevation profile', exact: true });
+        // a track at rest has no button: its card and its menu open the profile
+        expect(button.query()).toBeNull();
+        await editTrack(map, P(41.6845, 44.78));
+        await button.click();
+        await expect.poll(() => stat('ascent')).toBe('90 m');
+        expect(button.query()).toBeNull();
+        await page.getByRole('button', { name: 'Close elevation profile' }).click();
+        await expect.poll(() => profilePanel().query()).toBeNull();
+        await expect.element(button).toBeVisible();
     });
 });
 
@@ -189,8 +209,9 @@ describe('Сводка профиля', () => {
         // 800 → 890 and 1000 → 1090: the ascent is 180 m, not 290
         expect(stat('ascent')).toBe('180 m');
         expect(stat('descent')).toBe('0 m');
-        expect(stat('min')).toBe('800 m');
         expect(stat('max')).toBe('1090 m');
+        await moreStats();
+        expect(stat('min')).toBe('800 m');
         expect(stat('start')).toBe('800 m');
         expect(stat('finish')).toBe('1090 m');
     });
@@ -210,8 +231,9 @@ describe('Сводка профиля', () => {
         const d = page.getByTestId('profile-line').element().getAttribute('d') ?? '';
         expect(d.match(/M/gu)).toHaveLength(2);
         // the points without data do not pull the scale to zero
-        expect(stat('min')).toBe('800 m');
         expect(stat('ascent')).toBe('~90 m');
+        await moreStats();
+        expect(stat('min')).toBe('800 m');
     });
 });
 
@@ -232,13 +254,17 @@ describe('Order of the profile summary', () => {
     test('Order of the summary', async () => {
         await render(trackLink('Walk', [SOUTH, NORTH]));
         await openTrackProfile('Walk');
-        const columns = [...profilePanel().element().querySelectorAll('dl')].map((list) =>
-            [...list.querySelectorAll<HTMLElement>('[data-stat]')].map((value) => value.dataset.stat),
-        );
-        expect(columns).toEqual([
-            ['distance', 'ascent', 'descent', 'ascent-slope', 'descent-slope'],
-            ['max', 'min', 'start', 'finish'],
-        ]);
+        const lines = () =>
+            [...profilePanel().element().querySelectorAll('dl')].map((list) =>
+                [...list.querySelectorAll<HTMLElement>('[data-stat]')].map((value) => value.dataset.stat),
+            );
+        const main = ['distance', 'ascent', 'descent', 'max'];
+        expect(lines()).toEqual([main]);
+        await moreStats();
+        expect(lines()).toEqual([main, ['ascent-slope', 'descent-slope', 'min', 'start', 'finish']]);
+        // a climb of 90 m in 1 km, in percent as the legend
+        expect(stat('ascent-slope')).toBe('9% / 9%');
+        expect(stat('descent-slope')).toBe('-');
     });
 });
 

@@ -1,60 +1,39 @@
-import { ChevronDownIcon, ChevronUpIcon, MountainIcon } from 'lucide-react';
+import { ChevronUpIcon, MountainIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { useElevationProfile } from '@/elevation/context';
-import { meters } from '@/elevation/format';
-import { useProfileAscent } from '@/elevation/profile-ascent';
 import { ImageryDateButton } from '@/layers/ImageryDate';
 import { useAppStore } from '@/state/context';
 import type { AppState } from '@/state/store';
-import { formatLength, tracksLength } from '@/tracks/geometry';
 
-// The elevation profile button at the bottom center (three zones, design layout-three-zones): the profile opens by a
-// button, as in MapMagic (mockup 4a). It is above the bottom panels (--bottom-inset), the toasts are above it. No
-// label: the length and the ascent are data, the name is in title and in hidden text.
+// The elevation profile button at the bottom center (three zones, design layout-three-zones): it opens the profile of
+// the edited track. While that profile is open, the panel header is in its place (ElevationProfile, design
+// profile-cleanup). The button has no numbers: the length and the ascent are in the editor row, and one length is
+// enough on the screen. It is above the bottom panels (--bottom-inset), the toasts are above it.
 
 const hasLines = (segments: readonly (readonly unknown[])[]) => segments.some((segment) => segment.length > 1);
 
-// The active route: the edited track, otherwise the track with an open profile, if it has lines (research user-flows,
-// «Раскладка: три зоны»). The rule "otherwise the first visible track" no longer exists: it was not clear which track
-// the button showed
+// The track of the button: the edited track, if it has lines and its profile is not open. A track at rest opens its
+// profile from its card and from its menu
 function profileTrackId(state: AppState): string | null {
-    const candidates = [
-        state.tracks.find((track) => track.id === state.routeEdit?.trackId),
-        state.tracks.find((track) => track.id === state.profile?.trackId),
-    ];
-    return candidates.find((track) => track && hasLines(track.segments))?.id ?? null;
+    const track = state.tracks.find((item) => item.id === state.routeEdit?.trackId);
+    return track && hasLines(track.segments) && state.profile?.trackId !== track.id ? track.id : null;
 }
 
 function ProfileButton() {
     const profile = useElevationProfile();
     const trackId = useAppStore(profileTrackId);
-    const track = useAppStore((state) => state.tracks.find((item) => item.id === trackId));
-    // the profile of this track is open: when A is in edit and the profile of B is open, the button of A is collapsed
-    // and opens the profile of A
-    const open = useAppStore((state) => trackId !== null && state.profile?.trackId === trackId);
-    const ascent = useProfileAscent(trackId);
-    if (!track) {
+    if (!trackId) {
         return null;
     }
     return (
-        // the name is the hidden "Elevation profile" and the visible length and ascent, not aria-label: aria-label
-        // would hide the data from a screen reader (WCAG 2.5.3, the visible text is part of the name)
         <button
             type="button"
-            className="glass pointer-events-auto flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 font-medium text-sm tabular-nums transition-colors hover:bg-white/90 [&_svg]:size-4 [&_svg]:shrink-0"
-            aria-expanded={open}
-            title="Elevation profile"
-            onClick={() => (open ? profile.close() : profile.open(track.id))}
+            className="glass pointer-events-auto flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 font-medium text-sm transition-colors hover:bg-white/90 [&_svg]:size-4 [&_svg]:shrink-0"
+            onClick={() => profile.open(trackId)}
         >
             <MountainIcon aria-hidden="true" />
-            <span className="sr-only">Elevation profile</span>
-            {formatLength(tracksLength(track.segments))}
-            {ascent !== null && <span className="font-normal text-muted-foreground">↑ {meters(ascent)}</span>}
-            {open ? (
-                <ChevronDownIcon className="opacity-60" aria-hidden="true" />
-            ) : (
-                <ChevronUpIcon className="opacity-60" aria-hidden="true" />
-            )}
+            Elevation profile
+            <ChevronUpIcon className="opacity-60" aria-hidden="true" />
         </button>
     );
 }

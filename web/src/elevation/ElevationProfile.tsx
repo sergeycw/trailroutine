@@ -1,21 +1,21 @@
-import { LoaderCircleIcon, RotateCwIcon } from 'lucide-react';
-import { Fragment, useMemo } from 'react';
+import { ChevronDownIcon, ChevronUpIcon, LoaderCircleIcon, RotateCwIcon, XIcon } from 'lucide-react';
+import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { config } from '@/config';
 import { useAppStore } from '@/state/context';
 import type { ProfileData } from '@/state/store';
+import { formatLength } from '@/tracks/geometry';
 import { trackColor } from '@/tracks/model';
 import { useElevationProfile } from './context';
-import { kilometers, meters, profileSections } from './format';
+import { meters, profileSections } from './format';
 import { ProfileGraph } from './ProfileGraph';
 import { type ProfileStats, profileStats, SLOPE_CLASSES, SLOPE_STEPS } from './profile';
 
 // The elevation profile panel (design add-web-elevation-profile, «Где живёт профиль»): full width at the bottom, the
-// height is PROFILE_HEIGHT; the profile button, the attribution and the toasts go above it by --bottom-inset (App).
-// On a narrow screen: the name, under it the summary in one line (it scrolls), and the graph below them; on a wide
-// screen, the name and the summary are a column on the left of the graph. The panel has no close button: the profile
-// button (MapActions) closes it.
+// height is PROFILE_HEIGHT; the attribution and the toasts go above it by --bottom-inset (App). The header takes the
+// place of the profile button (MapActions) while the panel is open: the name, four numbers, the other numbers behind a
+// button, the cross at the right end (design profile-cleanup). On a phone the numbers are a second line.
 
 // in a low window (a phone in landscape), not more than 35% of the window height: otherwise the button column on the
 // right does not fit above the profile
@@ -23,44 +23,61 @@ export const PROFILE_HEIGHT = 'min(12rem, 35dvh)';
 
 interface StatItem {
     key: string;
+    // the visible label; the sign «↑» or «↓» has a name for the screen reader in name
     label: string;
+    name?: string;
     value: string;
 }
 
-// Two columns of the summary (feedback 2026-11-08, owner chose the variant «path | heights» on 2026-11-09, change
-// profile-summary-columns): the path and the slopes on the left, the heights on the right. A column reads from top to
-// bottom; the phone line has the same order, the path first
-function statColumns(stats: ProfileStats): { path: StatItem[]; heights: StatItem[] } {
-    const path: StatItem[] = [{ key: 'distance', label: 'Distance', value: kilometers(stats.distance) }];
+// The four numbers of the header (owner 2026-12-14, the report of the design audit), in the order of the track card; the
+// path first, then the heights
+function mainStats(stats: ProfileStats): StatItem[] {
+    const distance = { key: 'distance', label: '', name: 'Distance', value: formatLength(stats.distance) };
     if (stats.noData) {
-        return { path, heights: [] };
+        return [distance];
     }
     const approx = stats.missing ? '~' : '';
-    const angle = (value: ProfileStats['ascentAngle']) => (value ? `${value.avg}° / ${value.max}°` : '-');
-    path.push(
-        { key: 'ascent', label: 'Ascent', value: approx + meters(stats.ascent) },
-        { key: 'descent', label: 'Descent', value: approx + meters(stats.descent) },
-        { key: 'ascent-slope', label: 'Avg / max ascent', value: angle(stats.ascentAngle) },
-        { key: 'descent-slope', label: 'Avg / max descent', value: angle(stats.descentAngle) },
-    );
-    const heights = [
+    return [
+        distance,
+        { key: 'ascent', label: '↑', name: 'Ascent', value: approx + meters(stats.ascent) },
+        { key: 'descent', label: '↓', name: 'Descent', value: approx + meters(stats.descent) },
         { key: 'max', label: 'Max', value: meters(stats.max) },
+    ];
+}
+
+function moreStats(stats: ProfileStats): StatItem[] {
+    if (stats.noData) {
+        return [];
+    }
+    const slope = (value: ProfileStats['ascentSlope']) => (value ? `${value.avg}% / ${value.max}%` : '-');
+    return [
+        { key: 'ascent-slope', label: 'Avg / max ascent', value: slope(stats.ascentSlope) },
+        { key: 'descent-slope', label: 'Avg / max descent', value: slope(stats.descentSlope) },
         { key: 'min', label: 'Min', value: meters(stats.min) },
         { key: 'start', label: 'Start', value: (stats.approxStart ? '~' : '') + meters(stats.start) },
         { key: 'finish', label: 'Finish', value: (stats.approxEnd ? '~' : '') + meters(stats.end) },
     ];
-    return { path, heights };
 }
 
 function StatList({ name, items }: { name: string; items: StatItem[] }) {
-    if (items.length === 0) {
-        return null;
-    }
     return (
-        <dl className="flex items-baseline gap-x-3 sm:grid sm:grid-cols-[auto_auto] sm:gap-y-0.5" data-stats={name}>
+        // a long line scrolls on a phone
+        <dl
+            className="flex min-w-0 items-baseline gap-x-3 overflow-x-auto whitespace-nowrap text-xs [scrollbar-width:none]"
+            data-stats={name}
+        >
             {items.map((item) => (
-                <div key={item.key} className="flex gap-1 sm:contents">
-                    <dt className="text-muted-foreground">{item.label}</dt>
+                <div key={item.key} className="flex gap-1">
+                    <dt className={item.label ? 'text-muted-foreground' : 'sr-only'}>
+                        {item.label && item.name ? (
+                            <>
+                                <span aria-hidden="true">{item.label}</span>
+                                <span className="sr-only">{item.name}</span>
+                            </>
+                        ) : (
+                            item.label || item.name
+                        )}
+                    </dt>
                     <dd className="font-medium tabular-nums" data-stat={item.key}>
                         {item.value}
                     </dd>
@@ -70,43 +87,18 @@ function StatList({ name, items }: { name: string; items: StatItem[] }) {
     );
 }
 
-function Stats({ data }: { data: ProfileData }) {
+// the numbers of the selected section, otherwise of the full profile
+function useStats(data: ProfileData | null): ProfileStats | null {
     const selection = useAppStore((state) => state.profileSelection);
-    const values = data.values;
-    const stats = useMemo(() => {
-        if (!values) {
+    return useMemo(() => {
+        if (!data?.values) {
             return null;
         }
         if (!selection) {
-            return profileStats(data.samples, values);
+            return profileStats(data.samples, data.values);
         }
-        return profileStats(data.samples, values, Math.round(selection[0]), Math.round(selection[1]));
-    }, [data.samples, values, selection]);
-    if (!stats) {
-        return null;
-    }
-    const columns = statColumns(stats);
-    let note = '';
-    if (stats.noData) {
-        note = 'No elevation data';
-    } else if (stats.missing) {
-        note = 'Some elevation data missing';
-    }
-    return (
-        // phone: a line with scroll; computer: a column of «label — value» on the left of the graph (mock-up 4a)
-        <div className="flex min-w-0 flex-nowrap items-baseline gap-x-3 overflow-x-auto whitespace-nowrap text-xs sm:flex-col sm:gap-y-1 sm:overflow-visible">
-            {selection && <span className="font-medium text-amber-700">Selection</span>}
-            <div className="flex items-baseline gap-x-3 sm:items-start">
-                <StatList name="path" items={columns.path} />
-                <StatList name="heights" items={columns.heights} />
-            </div>
-            {note && (
-                <span className="text-amber-700" data-testid="profile-note">
-                    {note}
-                </span>
-            )}
-        </div>
-    );
+        return profileStats(data.samples, data.values, Math.round(selection[0]), Math.round(selection[1]));
+    }, [data, selection]);
 }
 
 // The legend of the slope steps (design slope-profile, «Легенда — шкала в строке атрибуции»): swatches in a row with
@@ -143,6 +135,9 @@ export function ElevationProfile() {
     const target = useAppStore((state) => state.profile);
     const data = useAppStore((state) => state.profileData);
     const track = useAppStore((state) => state.tracks.find((item) => item.id === state.profile?.trackId));
+    const selection = useAppStore((state) => state.profileSelection);
+    const stats = useStats(data);
+    const [expanded, setExpanded] = useState(false);
     if (!target || !track) {
         return null;
     }
@@ -151,39 +146,73 @@ export function ElevationProfile() {
             ? `${track.name}, segment ${target.segment + 1}`
             : track.name;
     const updating = data?.updating ?? true;
+    let note = '';
+    if (stats?.noData) {
+        note = 'No elevation data';
+    } else if (stats?.missing) {
+        note = 'Some elevation data missing';
+    }
+    const more = stats ? moreStats(stats) : [];
     return (
         <Card
             size="sm"
             // more opaque than the other glass: the graph and the numbers stay readable above a colorful map
-            className="pointer-events-auto absolute inset-x-3 bottom-3 z-10 gap-1 px-3 py-2 [--glass:oklch(1_0_0/0.9)] sm:flex-row sm:gap-4"
+            className="pointer-events-auto absolute inset-x-3 bottom-3 z-10 gap-1 px-3 py-2 [--glass:oklch(1_0_0/0.9)]"
             style={{ height: PROFILE_HEIGHT }}
             data-testid="elevation-profile"
             role="region"
             aria-label="Elevation profile"
         >
-            {/* on a narrow screen the summary is a second line below the name, on a wide screen a column on the left
-                of the graph */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:w-80 sm:shrink-0 sm:flex-col sm:flex-nowrap sm:items-stretch">
-                <div className="flex min-w-0 flex-1 items-center gap-x-2 sm:flex-none">
+            <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 sm:flex-nowrap">
+                <div className="flex min-w-0 flex-1 items-center gap-x-2 sm:max-w-fit">
                     <span
                         className="block h-1.5 w-4 shrink-0 rounded-full"
                         style={{ backgroundColor: trackColor(track.color) }}
                     />
-                    <span className="min-w-0 flex-1 truncate font-medium text-sm" title={title}>
+                    <span className="min-w-0 truncate font-medium text-sm" title={title}>
                         {title}
                     </span>
                     {updating && (
                         <LoaderCircleIcon className="size-3.5 shrink-0 animate-spin" aria-label="Loading elevation" />
                     )}
-                    {/* the panel has no close button of its own: the profile button above it (MapActions) closes
-                        it, and this button is always there while the profile is open. The cross is removed after
-                        user feedback (owner 2026-10-30): on a wide screen it was in the middle of the panel, and the
-                        user opens the profile with the up arrow on the same button */}
                 </div>
-                <div className="order-last min-w-0 basis-full sm:order-none sm:basis-auto">
-                    {data && <Stats data={data} />}
+                {stats && (
+                    <div className="order-last flex min-w-0 basis-full items-baseline gap-x-3 text-xs sm:order-none sm:basis-auto">
+                        {selection && <span className="font-medium text-amber-700">Selection</span>}
+                        <StatList name="main" items={mainStats(stats)} />
+                        {note && (
+                            <span className="truncate text-amber-700" data-testid="profile-note">
+                                {note}
+                            </span>
+                        )}
+                    </div>
+                )}
+                {/* the buttons stay at the right end of the header: the cross of before was in the middle of a wide
+                    panel, and the users did not find it (owner 2026-10-30) */}
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                    {more.length > 0 && (
+                        <Button
+                            size="xs"
+                            variant="ghost"
+                            aria-expanded={expanded}
+                            onClick={() => setExpanded(!expanded)}
+                        >
+                            {expanded ? 'Less' : 'More'}
+                            {expanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                        </Button>
+                    )}
+                    <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label="Close elevation profile"
+                        title="Close elevation profile"
+                        onClick={profile.close}
+                    >
+                        <XIcon className="size-4" />
+                    </Button>
                 </div>
             </div>
+            {expanded && more.length > 0 && <StatList name="more" items={more} />}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
                 <div className="relative min-h-0 flex-1">
                     {data?.error && (

@@ -114,13 +114,22 @@ describe('profileStats', () => {
 
     it('стык отрезков не считается подъёмом и не даёт уклона', () => {
         const stats = profileStats(even(4, 100, [0, 2]), [100, 100, 300, 300]);
-        expect(stats).toMatchObject({ ascent: 0, descent: 0, start: 100, end: 300, ascentAngle: null });
+        expect(stats).toMatchObject({ ascent: 0, descent: 0, start: 100, end: 300, ascentSlope: null });
     });
 
-    it('уклоны — средний и наибольший по расстоянию', () => {
-        const stats = profileStats(even(4), [0, 100, 110, 50]);
-        expect(stats.ascentAngle).toEqual({ avg: 29, max: 45 });
-        expect(stats.descentAngle).toEqual({ avg: 31, max: 31 });
+    it('Slopes of the summary', () => {
+        // sections of 100 m: +20 %, +10 %, −6 %
+        const stats = profileStats(even(4), [0, 20, 30, 24]);
+        expect(stats.ascentSlope).toEqual({ avg: 15, max: 20 });
+        expect(stats.descentSlope).toEqual({ avg: 6, max: 6 });
+    });
+
+    it('a slope between adjacent points does not go into the summary: the section is the unit', () => {
+        // 10 m steps that jump by 3 m on a line that climbs 10 m in 100 m
+        const values = Array.from({ length: 21 }, (_, i) => i + (i % 2 ? 3 : 0));
+        const stats = profileStats(even(21, 10), values);
+        expect(stats.ascentSlope).toEqual({ avg: 10, max: 10 });
+        expect(stats.descentSlope).toBeNull();
     });
 
     it('сводка участка', () => {

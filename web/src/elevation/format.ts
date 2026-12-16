@@ -1,11 +1,11 @@
 import type { ProfileData } from '@/state/store';
+import { formatLength } from '@/tracks/geometry';
 import { distanceAt, type Elevation, elevationAt, type SlopeSection, sectionAt, slopeSections } from './profile';
 
-// The profile texts: meters as integers, kilometers with two decimals, as in the old client (updatePropsDisplay,
-// setCursorPosition)
+// The profile texts. The length is formatLength of the track list and of the editor row: one length has one precision on
+// the screen (design profile-cleanup)
 
 export const meters = (value: number) => `${Math.round(value)} m`;
-export const kilometers = (value: number) => `${(value / 1000).toFixed(2)} km`;
 
 // The slope sections of the profile are computed one time per elevation array: the cursor calls cursorInfo on each
 // mouse move, and the array values changes only when the profile is built again (together with samples,
@@ -44,7 +44,7 @@ export function cursorInfo(data: ProfileData, index: number): CursorInfo {
     }
     return {
         elevation: height === null ? '-' : meters(height),
-        distance: kilometers(distanceAt(samples.distances, index) - samples.distances[0]),
+        distance: formatLength(distanceAt(samples.distances, index) - samples.distances[0]),
         slope: slopeText,
     };
 }
