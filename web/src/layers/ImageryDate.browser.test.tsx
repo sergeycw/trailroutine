@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
-import { renderApp } from '@/test/render-app';
+import { openAttribution, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { isoDay } from './dated';
 
@@ -106,6 +106,7 @@ describe('Снимки по датам', () => {
         expect(attribution).toContain("NASA's Global Imagery Browse Services (GIBS)");
         expect(attribution).toContain('Copernicus Sentinel data 2026');
         expect(attribution).toContain('Landsat image courtesy of the U.S. Geological Survey');
+        await openAttribution();
         await expect
             .element(page.getByRole('link', { name: "NASA's Global Imagery Browse Services (GIBS)" }))
             .toBeInTheDocument();

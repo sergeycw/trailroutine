@@ -200,10 +200,13 @@ describe('Атрибуция карты', () => {
     const attribution = () => document.querySelector('.maplibregl-ctrl-attrib');
     const expanded = () => attribution()?.classList.contains('maplibregl-compact-show') ?? false;
 
+    const osm = () => page.getByRole('link', { name: '© OpenStreetMap contributors' });
+    const inner = () => attribution()?.querySelector('.maplibregl-ctrl-attrib-inner');
+
     test('Сворачивание по первому движению карты', async () => {
-        const { map } = await renderApp(tiles, '#m=13/42.68490/47.07008&l=O');
-        // expanded at the start: the layer attribution is visible without clicks
-        await expect.element(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
+        const { map } = await renderApp(tiles, '#m=13/42.68490/47.07008&l=O', { firstVisit: true });
+        // expanded on the first visit: the layer attribution is visible without clicks
+        await expect.element(osm()).toBeVisible();
         expect(expanded()).toBe(true);
         // a programmatic move (the view from the address, tracks, geolocation) does not collapse it
         map.jumpTo({ center: [47.1, 42.7] });
@@ -213,10 +216,40 @@ describe('Атрибуция карты', () => {
         await expect.poll(expanded).toBe(false);
         // collapsed: the attribution is not visible, only the (i) button; getByRole does not find a link under
         // display: none (MapLibre hides the block with a class, <details> stays open), so the check uses the DOM
-        expect(attribution()?.querySelector('.maplibregl-ctrl-attrib-inner')?.checkVisibility()).toBe(false);
+        expect(inner()?.checkVisibility()).toBe(false);
         // the (i) button expands it again
         await page.getByTitle('Toggle attribution').click();
         await expect.poll(expanded).toBe(true);
-        await expect.element(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
+        await expect.element(osm()).toBeVisible();
+    });
+
+    test('Collapse by itself on the first visit', async () => {
+        await renderApp(tiles, '#m=13/42.68490/47.07008&l=O', { firstVisit: true });
+        const loaded = performance.now();
+        await expect.element(osm()).toBeVisible();
+        await expect.poll(expanded, { timeout: 10_000 }).toBe(false);
+        // renderApp returns a little after the load event, so the limit is below 5 s
+        expect(performance.now() - loaded).toBeGreaterThan(4000);
+        expect(attribution()?.getBoundingClientRect().width).toBe(28);
+    });
+
+    test('Later visit', async () => {
+        await renderApp(tiles, '#m=13/42.68490/47.07008&l=O');
+        expect(expanded()).toBe(false);
+        expect(inner()?.checkVisibility()).toBe(false);
+        // the attribution text is in the control, and (i) shows it
+        await page.getByTitle('Toggle attribution').click();
+        await expect.element(osm()).toBeVisible();
+    });
+
+    test('Attribution opened by the user stays', async () => {
+        await renderApp(tiles, '#m=13/42.68490/47.07008&l=O', { firstVisit: true });
+        await page.getByTitle('Toggle attribution').click();
+        expect(expanded()).toBe(false);
+        await page.getByTitle('Toggle attribution').click();
+        expect(expanded()).toBe(true);
+        // longer than the timer and the animation
+        await new Promise((resolve) => setTimeout(resolve, 6000));
+        expect(expanded()).toBe(true);
     });
 });

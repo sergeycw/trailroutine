@@ -149,41 +149,114 @@ function useDisabledGeolocateToast(notify: (title: string) => void) {
     }, [map, notify]);
 }
 
-// The attribution is an (i) button on a computer too: it is expanded at the start, and any map move by the user
-// collapses it (OSMF guide https://osmfoundation.org/wiki/Attribution, «Fading or collapsing»; design map-chrome).
-// MapLibre with compact collapses it only on drag, but the wheel, a pinch and the zoom buttons are moves too. To
-// collapse, do the same as its _updateCompactMinimize: remove the class maplibregl-compact-show. Programmatic moves
-// (the view from the address, fitBounds of tracks, geolocation at the visit) do not carry originalEvent and do not
-// collapse the attribution
-function useCollapseAttributionOnMove() {
+// The attribution is an (i) button on a computer too (design map-chrome and attribution-auto-collapse). On the first visit
+// of a browser it is expanded, and it collapses by itself 5 s after the map loads. On later visits it is collapsed from
+// the start. A map move by the user collapses it at once. The OSMF guideline permits this and not less: 5 s, or an
+// interaction with the map, and no repeat at later visits
+// (https://osmfoundation.org/wiki/Licence/Attribution_Guidelines, «Interactive maps»)
+const ATTRIBUTION_OPEN_MS = 5000;
+const ATTRIBUTION_COLLAPSE_MS = 250;
+const EXPANDED = 'maplibregl-compact-show';
+
+// To collapse, do the same as _updateCompactMinimize of MapLibre: remove the class. The container has an automatic width,
+// and CSS cannot animate it to the size of the button in all browsers, so this animates the measured size
+function collapseSlowly(box: HTMLElement): Animation | null {
+    const inner = box.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-inner');
+    if (!inner || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        box.classList.remove(EXPANDED);
+        return null;
+    }
+    const { width, height } = box.getBoundingClientRect();
+    const { padding } = getComputedStyle(box);
+    // the text keeps its lines while the box gets narrow
+    inner.style.width = `${inner.getBoundingClientRect().width}px`;
+    inner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ATTRIBUTION_COLLAPSE_MS, fill: 'none' });
+    const animation = box.animate(
+        [
+            { width: `${width}px`, height: `${height}px`, padding, overflow: 'hidden' },
+            // the padding too: with it, the box cannot get as narrow as the button
+            { width: '28px', height: '28px', padding: '0px', overflow: 'hidden' },
+        ],
+        { duration: ATTRIBUTION_COLLAPSE_MS, easing: 'ease-in-out' },
+    );
+    animation.onfinish = () => {
+        box.classList.remove(EXPANDED);
+        inner.style.width = '';
+    };
+    animation.oncancel = () => {
+        inner.style.width = '';
+    };
+    return animation;
+}
+
+function useAttributionCollapse(open: boolean) {
     const { current } = useMap();
     const map = current?.getMap();
     useEffect(() => {
-        if (!map) {
+        const box = map?.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib');
+        if (!map || !box) {
             return;
         }
-        const collapse = (event: { originalEvent?: Event }) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let animation: Animation | null = null;
+        // the timer works one time: after any action of the user the attribution is under their control
+        const stopTimer = () => {
+            clearTimeout(timer);
+            map.off('load', startTimer);
+            animation?.cancel();
+            animation = null;
+        };
+        const collapseByTimer = () => {
+            // the user reads the text or goes to a link in it
+            if (box.matches(':hover, :focus-within')) {
+                timer = setTimeout(collapseByTimer, 1000);
+                return;
+            }
+            animation = collapseSlowly(box);
+        };
+        function startTimer() {
+            timer = setTimeout(collapseByTimer, ATTRIBUTION_OPEN_MS);
+        }
+        // MapLibre itself collapses it only on drag, but the wheel, a pinch and the zoom buttons are moves too.
+        // Programmatic moves (the view from the address, fitBounds of tracks, geolocation at the visit) have no
+        // originalEvent and do not collapse it
+        const onMove = (event: { originalEvent?: Event }) => {
             if (event.originalEvent) {
-                map.getContainer()
-                    .querySelector('.maplibregl-ctrl-attrib')
-                    ?.classList.remove('maplibregl-compact-show');
+                stopTimer();
+                box.classList.remove(EXPANDED);
             }
         };
-        map.on('movestart', collapse);
+        const button = box.querySelector('.maplibregl-ctrl-attrib-button');
+        map.on('movestart', onMove);
+        button?.addEventListener('click', stopTimer);
+        if (!open) {
+            // without a text yet, the control has no class compact, and MapLibre adds it together with the expanded
+            // state when the first text comes: with the class already there, it leaves the state as it is
+            box.classList.add('maplibregl-compact');
+            box.classList.remove(EXPANDED);
+        } else if (map.loaded()) {
+            startTimer();
+        } else {
+            map.once('load', startTimer);
+        }
         return () => {
-            map.off('movestart', collapse);
+            stopTimer();
+            map.off('movestart', onMove);
+            button?.removeEventListener('click', stopTimer);
         };
-    }, [map]);
+    }, [map, open]);
 }
 
 export interface MapButtonsProps {
     notify: (title: string) => void;
     storage: Storage | null;
+    // the attribution is expanded at the start: the first visit of the browser
+    attributionOpen: boolean;
 }
 
-export function MapButtons({ notify, storage }: MapButtonsProps) {
+export function MapButtons({ notify, storage, attributionOpen }: MapButtonsProps) {
     useDisabledGeolocateToast(notify);
-    useCollapseAttributionOnMove();
+    useAttributionCollapse(attributionOpen);
     return (
         <>
             <StreetViewControl />

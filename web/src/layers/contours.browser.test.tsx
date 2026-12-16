@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
-import { renderApp } from '@/test/render-app';
+import { openAttribution, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 
 const TERRARIUM = /elevation-tiles-prod\/terrarium\//;
@@ -68,6 +68,7 @@ describe('Горизонтали', () => {
         ).toBe(true);
         expect(tiles.requested.some((url) => TERRARIUM.test(url))).toBe(true);
         expect(tiles.external).toEqual([]);
+        await openAttribution();
         await expect.element(page.getByRole('link', { name: 'Terrain: Mapzen, sources' })).toBeVisible();
     });
 

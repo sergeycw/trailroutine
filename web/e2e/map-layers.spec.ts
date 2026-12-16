@@ -53,6 +53,7 @@ test('Слой Tracestrack', async ({ page, network }) => {
         expect(url.startsWith(`${CORS_PROXY_URL}https/tile.tracestrack.com/topo_en/`)).toBe(true);
         expect(url).not.toContain('key=');
     }
+    await page.getByTitle('Toggle attribution').click();
     await expect(page.getByRole('link', { name: 'Maps © Tracestrack' })).toBeVisible();
 });
 
@@ -213,7 +214,8 @@ test('Горизонтали из рельефа', async ({ page, network }) => 
     await expect.poll(() => network.tilesOf('Hs').length).toBeGreaterThan(0);
     expect(network.tilesOf('Hs').every((url) => url.includes('/terrarium/13/'))).toBe(true);
     expect(hashOf(page)).toContain('l=O/Ct');
-    await expect(page.getByRole('link', { name: 'Terrain: Mapzen, sources' })).toBeAttached();
+    await page.getByTitle('Toggle attribution').click();
+    await expect(page.getByRole('link', { name: 'Terrain: Mapzen, sources' })).toBeVisible();
 });
 
 test('Региональный слой вне покрытия', async ({ page, network }) => {
