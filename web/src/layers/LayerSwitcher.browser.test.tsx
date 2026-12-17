@@ -128,6 +128,8 @@ describe('All layers in one list', () => {
             'OpenStreetMap',
             'Google Terrain',
             'Google Satellite',
+            'ESRI Satellite',
+            'Bing Satellite',
             'Sentinel-2 cloudless',
             'Satellite by date',
         ]);
@@ -171,7 +173,7 @@ describe('All layers in one list', () => {
         await renderApp(tiles, '#m=8/46/8&l=O');
         const switcher = await openSwitcher();
         // eleven basemaps of the groups have an image from the build
-        await expect.poll(() => switcher.element().querySelectorAll('img').length).toBe(11);
+        await expect.poll(() => switcher.element().querySelectorAll('img').length).toBe(13);
         expect(tiles.requested.filter((url) => !url.includes('tile.openstreetmap.org'))).toEqual([]);
     });
 

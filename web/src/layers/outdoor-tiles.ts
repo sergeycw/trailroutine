@@ -109,7 +109,7 @@ export function outdoorProtocol(terrain: TerrainTiles, HttpError: typeof AJAXErr
             await Promise.race([Promise.all([terrainReady, map]), limit(abortController.signal)]);
             return response;
         }
-        const response = await loadMapTile(address, abortController, HttpError).catch((error: unknown) => {
+        const response = await loadTile(address, abortController, HttpError).catch((error: unknown) => {
             // a failed map tile must not hold its relief; a dropped one is asked for again
             if (!abortController.signal.aborted) {
                 mapTileDrawn({ z, x, y });
@@ -142,7 +142,7 @@ function limit(signal: AbortSignal) {
 }
 
 // As the MapLibre loader: the fallback of the basemap reads status of AJAXError (App), 0 is a network error
-async function loadMapTile(url: string, { signal }: AbortController, HttpError: typeof AJAXError) {
+export async function loadTile(url: string, { signal }: AbortController, HttpError: typeof AJAXError) {
     const response = await fetch(url, { signal }).catch((error: unknown) => {
         if (signal.aborted) {
             throw error;
