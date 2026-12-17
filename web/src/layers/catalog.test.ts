@@ -29,7 +29,7 @@ function tileUrl(layer: LayerDef, z: number, x: number, y: number, pixelRatio = 
 // The samples are the templates of src/layers.js with the values that Leaflet substituted for tile 8/151/87 (or for a
 // tile in the layer coverage). The differences from the old client are intentional: Google uses z= instead of
 // zoom=17-z (the same tiles), Slovakia uses the final address after the redirect, swisstopo goes without
-// the proxy.
+// the proxy, Bing uses a static address from the style.
 const SAMPLES: [code: string, tile: [number, number, number], url: string][] = [
     ['Tt', [8, 151, 87], 'https://proxy.test/https/tile.tracestrack.com/topo_en/8/151/87.webp'],
     ['O', [8, 151, 87], 'https://tile.openstreetmap.org/8/151/87.png'],
@@ -70,6 +70,12 @@ const SAMPLES: [code: string, tile: [number, number, number], url: string][] = [
         [8, 151, 87],
         'https://proxy.test/https/content-a.strava.com/identified/globalheat/winter/hot/8/151/87.png?px=256',
     ],
+    [
+        'E',
+        [8, 151, 87],
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/8/87/151?blankTile=false',
+    ],
+    ['I', [3, 4, 2], 'https://t.ssl.ak.tiles.virtualearth.net/tiles/a120.jpeg?g=15625&n=z&prx=1'],
     ['Np', [8, 136, 70], 'https://cache.kartverket.no/v1/wmts/1.0.0/toporaster/default/webmercator/8/70/136.png'],
     ['Nm', [8, 136, 70], 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/8/70/136.png'],
     ['Nr', [8, 136, 70], 'https://maptiles1.finncdn.no/tileService/1.0.3/normap/8/136/70.png'],
@@ -108,18 +114,17 @@ const SAMPLES: [code: string, tile: [number, number, number], url: string][] = [
 ];
 
 describe('Каталог слоёв', () => {
-    test('Список слоёв: 26 слоёв старого клиента, отмывка, горизонтали, Tracestrack, OpenFreeMap, Sentinel-2 и снимки по датам, без Яндекса, Slazav, Wikimapia и сетки', () => {
-        expect(catalog).toHaveLength(32);
+    test('Список слоёв: 28 слоёв старого клиента, отмывка, горизонтали, Tracestrack, OpenFreeMap, Sentinel-2 и снимки по датам, без Яндекса, Slazav, Wikimapia и сетки', () => {
+        expect(catalog).toHaveLength(34);
         const first = [...catalog].sort((a, b) => a.order - b.order).slice(0, 4);
         expect(first.map((layer) => layer.title)).toEqual([
             'Tracestrack Topo',
             'OpenFreeMap Outdoor',
             'OpenStreetMap',
-            'Sentinel-2 cloudless',
+            'ESRI Satellite',
         ]);
         // Q and Z (Slazav) are removed on 2026-11-08: tiles.slazav.xyz answers 404 for all tiles
-        // E and I (ESRI and Bing Satellite) are removed on 2026-12-15 (owner)
-        for (const code of ['Y', 'S', 'W', 'Ng', 'Q', 'Z', 'E', 'I']) {
+        for (const code of ['Y', 'S', 'W', 'Ng', 'Q', 'Z']) {
             expect(byCode.has(code)).toBe(false);
         }
         expect(byCode.get('Hs')?.title).toBe('Relief shading');
@@ -143,7 +148,22 @@ describe('Каталог слоёв', () => {
 
     test('подложки — как в старом клиенте, остальное — оверлеи', () => {
         const bases = catalog.filter((layer) => !layer.isOverlay).map((layer) => layer.code);
-        expect(bases.sort()).toEqual(['Co', 'G', 'Hls', 'L', 'O', 'Ocm', 'Of', 'Oso', 'Otm', 'P', 'S2', 'Tt']);
+        expect(bases.sort()).toEqual([
+            'Co',
+            'E',
+            'G',
+            'Hls',
+            'I',
+            'L',
+            'O',
+            'Ocm',
+            'Of',
+            'Oso',
+            'Otm',
+            'P',
+            'S2',
+            'Tt',
+        ]);
     });
 
     test('порядок наложения: топокарты под отмывкой, отмывка под линейными слоями', () => {
@@ -228,7 +248,7 @@ describe('Каталог слоёв', () => {
         // the EOX pyramid for EPSG:3857 goes up to z14; above it, the map stretches the tiles
         expect(s2.source.maxzoom).toBe(14);
         expect(s2.group).toBe('Default layers');
-        expect(s2.order).toBe((byCode.get('O')?.order ?? 0) + 1);
+        expect(s2.order).toBe((byCode.get('E')?.order ?? 0) + 1);
     });
 
     test('региональные слои: прямоугольник покрытия и минимальный зум', () => {

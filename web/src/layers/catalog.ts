@@ -21,11 +21,6 @@ export const TERRARIUM_MAX_ZOOM = 15;
 // src/map/maplibre.ts): here is only the address, so the catalog stays data without a library import (design
 // add-contour-lines)
 export const CONTOUR_PROTOCOL = 'trailroutine-contours';
-
-// Satellite basemaps that the catalog no longer has (owner 2026-12-15, design satellite-imagery-gaps): ESRI Satellite
-// (E) and Bing Satellite (I). An old link or a saved selection with such a code gets Google Satellite, so that a
-// satellite view stays a satellite view (parseLayersParam and validSelection in selection.ts)
-export const REPLACED_LAYERS: Readonly<Record<string, string>> = { E: 'L', I: 'L' };
 export const CONTOUR_MIN_ZOOM = 10;
 
 // Dated imagery (design add-dated-imagery): the token in the tile templates and in the attribution of a layer with
@@ -91,6 +86,7 @@ const ORDER = [
     'Tt',
     'Of',
     'O',
+    'E',
     'S2',
     'Hls',
     'Co',
@@ -98,6 +94,7 @@ const ORDER = [
     'Ocm',
     'Oso',
     'L',
+    'I',
     'G',
     'P',
     '#custom-bottom',
@@ -319,6 +316,24 @@ function definitions(env: CatalogEnv): Def[] {
             ),
         },
         {
+            code: 'E',
+            title: 'ESRI Satellite',
+            group: 'Default layers',
+            isOverlay: false,
+            isDefault: true,
+            // blankTile=false: 404 for a place without imagery; without it, the answer is a gray picture «Map data not
+            // yet available» with the status 200. Both satellites go through sparse-tiles.ts
+            source: raster(
+                [
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' +
+                        '?blankTile=false',
+                ],
+                '<a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">' +
+                    'ESRI World Imagery for ArcGIS</a>',
+                { maxzoom: 19 },
+            ),
+        },
+        {
             code: 'S2',
             title: 'Sentinel-2 cloudless',
             group: 'Default layers',
@@ -389,6 +404,21 @@ function definitions(env: CatalogEnv): Def[] {
             source: raster(
                 googleTiles('t@130,r@206000000', env.language),
                 '<a href="https://www.google.com/maps/@43.1203575,42.1105049,9.58z/data=!5m1!1e4">Google</a>',
+            ),
+        },
+        {
+            code: 'I',
+            title: 'Bing Satellite',
+            group: 'Default layers',
+            isOverlay: false,
+            isDefault: true,
+            // the address is from bing.com/maps/style?styleid=aerial; without g= the tile answers 400, with any g it
+            // is the same tile, so the address is static, without a style request, as the old BingSatLayer did.
+            // n=z: an empty answer for a place without imagery, not a picture of a camera
+            source: raster(
+                ['https://t.ssl.ak.tiles.virtualearth.net/tiles/a{quadkey}.jpeg?g=15625&n=z&prx=1'],
+                '<a href="https://www.bing.com/maps?style=h">Microsoft</a>',
+                { maxzoom: 19 },
             ),
         },
         {

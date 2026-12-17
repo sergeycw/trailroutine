@@ -18,7 +18,7 @@ export interface QuickLayerGroup {
 export const QUICK_BASE_GROUPS: readonly QuickLayerGroup[] = [
     { codes: ['Of', 'Tt', 'Otm', 'Oso', 'Ocm', 'Co'] },
     { codes: ['G', 'O', 'P'] },
-    { codes: ['L', 'S2'] },
+    { codes: ['L', 'E', 'I', 'S2'] },
 ];
 
 // Overlays with a button in the column: the map has one layer of the group (a choice in the list turns off the

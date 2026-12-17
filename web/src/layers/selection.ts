@@ -1,4 +1,4 @@
-import { type LayerDef, REPLACED_LAYERS } from './catalog';
+import type { LayerDef } from './catalog';
 import { isCustomLayerCode, parseCustomLayerCode } from './custom';
 import { canonicalCustomCode, type Selection } from './settings';
 
@@ -22,8 +22,7 @@ export interface ParsedLayers {
 
 // l= of old links by the rules of unserializeState of the old client (leaflet.hashState/Leaflet.Control.Layers.js and
 // leaflet.control.layers.configure): unknown codes and codes of deleted layers are skipped; if the codes have no
-// basemap, l= is ignored fully. Of several basemaps, the first one (the bottom one) is taken. A removed satellite
-// basemap is read as its replacement (REPLACED_LAYERS).
+// basemap, l= is ignored fully. Of several basemaps, the first one (the bottom one) is taken.
 export function parseLayersParam(
     values: readonly string[] | undefined,
     catalog: ReadonlyMap<string, LayerDef>,
@@ -48,8 +47,7 @@ export function parseLayersParam(
             }
             isOverlay = fields.isOverlay;
         } else {
-            code = REPLACED_LAYERS[value] ?? value;
-            const layer = catalog.get(code);
+            const layer = catalog.get(value);
             if (!layer) {
                 continue;
             }
@@ -69,7 +67,7 @@ export function validSelection(selection: Selection | null, layers: ReadonlyMap<
     if (!selection) {
         return DEFAULT_SELECTION;
     }
-    const base = layers.get(REPLACED_LAYERS[selection.base] ?? selection.base);
+    const base = layers.get(selection.base);
     return {
         base: base && !base.isOverlay ? base.code : DEFAULT_SELECTION.base,
         overlays: [...new Set(selection.overlays)].filter((code) => layers.get(code)?.isOverlay),

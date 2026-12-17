@@ -99,17 +99,10 @@ test('Список слоёв', async ({ page }) => {
     const switcher = await openSwitcher(page);
     await switcher.getByText('Configure layers').click();
     const dialog = page.getByRole('dialog');
-    // the 32 catalog layers without the five buttons of the column (design custom-bases-in-list)
-    await expect(dialog.getByRole('checkbox')).toHaveCount(27);
+    // the 34 catalog layers without the five buttons of the column (design custom-bases-in-list)
+    await expect(dialog.getByRole('checkbox')).toHaveCount(29);
     await expect(dialog.getByRole('checkbox').first()).toHaveAccessibleName('Tracestrack Topo');
-    for (const title of [
-        'Yandex map',
-        'Yandex Satellite',
-        'Wikimapia',
-        'Soviet topo maps grid',
-        'ESRI Satellite',
-        'Bing Satellite',
-    ]) {
+    for (const title of ['Yandex map', 'Yandex Satellite', 'Wikimapia', 'Soviet topo maps grid']) {
         await expect(dialog.getByText(title, { exact: true })).toHaveCount(0);
     }
     await expect(dialog.getByText('Relief shading')).toBeVisible();
@@ -129,6 +122,15 @@ test('Ссылка с Sentinel-2', async ({ page, network }) => {
     expect(network.tiles.some((tile) => tile.url.startsWith(CORS_PROXY_URL))).toBe(false);
     expect(network.tilesOf('Tt')).toEqual([]);
     expect(hashOf(page)).toContain('l=S2');
+});
+
+test('Link with ESRI or Bing Satellite', async ({ page, network }) => {
+    for (const code of ['E', 'I']) {
+        await page.goto(`./#m=11/42.66000/44.64000&l=${code}`);
+        await expect.poll(() => network.tilesOf(code).length).toBeGreaterThan(0);
+        expect(hashOf(page)).toContain(`l=${code}`);
+    }
+    expect(network.tilesOf('L')).toEqual([]);
 });
 
 test('Ссылка с удалённым слоем', async ({ page, network }) => {

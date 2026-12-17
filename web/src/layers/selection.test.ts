@@ -40,10 +40,10 @@ describe('Слои в адресе', () => {
         },
     );
 
-    test.each(['l=E/Hs', 'l=I/Hs'])('Link with a removed satellite: %s', (param) => {
-        const parsed = layers(param);
-        expect(parsed).toEqual({ selection: { base: 'L', overlays: ['Hs'] }, custom: [] });
-        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual(['L', 'Hs']);
+    test.each(['E', 'I'])('Link with ESRI or Bing Satellite: %s', (base) => {
+        const parsed = layers(`l=${base}/Hs`);
+        expect(parsed).toEqual({ selection: { base, overlays: ['Hs'] }, custom: [] });
+        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual([base, 'Hs']);
     });
 
     test('Ссылка с Sentinel-2', () => {
@@ -132,11 +132,5 @@ describe('сохранённый выбор', () => {
             overlays: ['Hs'],
         });
         expect(validSelection({ base: 'S2', overlays: [] }, byCode)).toEqual({ base: 'S2', overlays: [] });
-    });
-
-    test('Saved removed satellite', () => {
-        for (const base of ['E', 'I']) {
-            expect(validSelection({ base, overlays: ['Hs'] }, byCode)).toEqual({ base: 'L', overlays: ['Hs'] });
-        }
     });
 });

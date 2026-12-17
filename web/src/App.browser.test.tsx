@@ -87,6 +87,21 @@ describe('Интерфейс поверх карты', () => {
     });
 });
 
+describe('ESRI Satellite and Bing Satellite', () => {
+    // the zoom of the address is the zoom of the tiles
+    test.each([
+        ['E', /arcgisonline\.com.+\/tile\/18\//, /arcgisonline\.com.+\/tile\/17\//, MISSING_URL],
+        // Bing: 200 without bytes
+        ['I', /virtualearth\.net\/tiles\/a\d{18}\./, /virtualearth\.net\/tiles\/a\d{17}\./, 'data:image/jpeg,'],
+    ])('Place without detailed imagery: %s', async (code, detailed, enlarged, missing) => {
+        tiles.respond(detailed, missing);
+        const { map } = await renderApp(`#m=18/67.7/33.6&l=${code}`);
+        await expect.poll(() => tiles.requested.some((url) => enlarged.test(url))).toBe(true);
+        await expect.poll(() => map.loaded(), { timeout: 10_000 }).toBe(true);
+        expect(page.getByText('Map tiles failed to load').all()).toHaveLength(0);
+    });
+});
+
 describe('Тост при ошибке тайлов', () => {
     test('Сервер тайлов недоступен', async () => {
         tiles.respond(/tile\.openstreetmap\.org/, UNAVAILABLE_URL);

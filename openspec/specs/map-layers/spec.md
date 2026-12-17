@@ -7,12 +7,12 @@
 
 ### Requirement: Каталог слоёв
 
-Приложение SHALL предлагать слои старого клиента с теми же кодами, группами и названиями (без учёта регистра), кроме удалённых (`Y`, `S`, `W`, `Ng`, `Q`, `Z`, `E`, `I`), и SHALL добавлять оверлеи «Relief shading» (`Hs`) и «Contour lines» (`Ct`), подложку «Tracestrack Topo» (`Tt`, первой в группе `Default layers`), подложки «Sentinel-2 cloudless» (`S2`) и «Satellite by date» (`Hls`) сразу после «OpenStreetMap». Каждый показанный слой SHALL иметь свою атрибуцию в подписи карты.
+Приложение SHALL предлагать слои старого клиента с теми же кодами, группами и названиями (без учёта регистра), кроме удалённых (`Y`, `S`, `W`, `Ng`, `Q`, `Z`), и SHALL добавлять оверлеи «Relief shading» (`Hs`) и «Contour lines» (`Ct`), подложку «Tracestrack Topo» (`Tt`, первой в группе `Default layers`), подложки «Sentinel-2 cloudless» (`S2`) и «Satellite by date» (`Hls`) сразу после «ESRI Satellite». Каждый показанный слой SHALL иметь свою атрибуцию в подписи карты.
 
 #### Scenario: Список слоёв
 
 - **WHEN** пользователь открывает настройку списка слоёв
-- **THEN** в ней 27 слоёв по группам старого клиента — 32 слоя каталога без пяти кнопок столбца, первые — «Tracestrack Topo», «OpenStreetMap», «Sentinel-2 cloudless»; слоёв Яндекса, Slazav, Wikimapia, ESRI Satellite, Bing Satellite и сетки советских топокарт нет
+- **THEN** в ней 29 слоёв по группам старого клиента — 34 слоя каталога без пяти кнопок столбца, первые — «Tracestrack Topo», «OpenStreetMap», «ESRI Satellite»; слоёв Яндекса, Slazav, Wikimapia и сетки советских топокарт нет
 
 #### Scenario: Атрибуция слоя
 
@@ -516,20 +516,6 @@ When «Relief shading» is on and no other overlay is between it and the basemap
 - **WHEN** приложение открыто без настроек слоёв
 - **THEN** у трёх кругов подложек тёмное кольцо и тень, значков меню у кругов и у кнопки хитмэпа нет
 
-### Requirement: Removed satellite basemaps
-
-A link or a saved selection with the removed basemaps ESRI Satellite (`E`) or Bing Satellite (`I`) SHALL open Google Satellite. The other layers of the link or of the selection SHALL stay.
-
-#### Scenario: Link with a removed satellite
-
-- **WHEN** the user opens a link with `l=E/Hs` or `l=I/Hs`
-- **THEN** the basemap is Google Satellite, «Relief shading» is on, and the address has `l=L/Hs`
-
-#### Scenario: Saved removed satellite
-
-- **WHEN** the saved selection has the basemap ESRI Satellite or Bing Satellite, and the user opens `/` without parameters
-- **THEN** the basemap is Google Satellite
-
 ### Requirement: No imagery at the map center
 
 While the basemap is «Satellite by date», the date button SHALL show «No imagery here» if the map center has no imagery for the chosen date. The app SHALL NOT change the date itself. If the check gets no answer, the button SHALL NOT show the notice.
@@ -699,3 +685,17 @@ The basemap OpenFreeMap Outdoor SHALL show huts and campsites from zoom 6 of the
 
 - **WHEN** the file of places does not load
 - **THEN** the map shows the basemap without these icons, the basemap does not change, and there is no message
+
+### Requirement: ESRI Satellite and Bing Satellite
+
+The app SHALL have the basemaps ESRI Satellite (`E`) and Bing Satellite (`I`) in the group of the satellite circle, after Google Satellite. Where a provider has no detailed imagery, the map SHALL show the enlarged image of a smaller zoom, without a gap and without a message. If a server does not answer, the usual message SHALL show.
+
+#### Scenario: Link with ESRI or Bing Satellite
+
+- **WHEN** the user opens a link with `l=E/Hs` or `l=I/Hs`
+- **THEN** the basemap is ESRI Satellite or Bing Satellite, «Relief shading» is on, and the address keeps the code
+
+#### Scenario: Place without detailed imagery
+
+- **WHEN** the map has the basemap ESRI Satellite or Bing Satellite at a zoom that the provider does not have for this place
+- **THEN** the map shows the image of a smaller zoom, and there is no message about tiles
