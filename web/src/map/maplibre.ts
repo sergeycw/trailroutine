@@ -3,6 +3,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { CONTOUR_PROTOCOL, TERRARIUM_MAX_ZOOM, TERRARIUM_TILES } from '@/layers/catalog';
 import { contourProtocol, terrainTiles } from '@/layers/contours';
 import { PLACES_PROTOCOL, placesProtocol } from '@/layers/far-places';
+import { TRAILS_PROTOCOL, trailsProtocol } from '@/layers/far-trails';
 import { OUTDOOR_PROTOCOL, OUTDOOR_TERRAIN, outdoorProtocol } from '@/layers/outdoor-tiles';
 import { SPARSE_PROTOCOL, sparseProtocol } from '@/layers/sparse-tiles';
 
@@ -21,14 +22,16 @@ export const maplibre = import('maplibre-gl').then((lib) => {
     return lib;
 });
 
-// transformRequest and places (the file in memory) are only for browser tests (src/test/render-app.tsx)
+// transformRequest, places and trails (the files in memory) are only for browser tests (src/test/render-app.tsx)
 export function registerTileProtocols(
     lib: MapLibre,
     transformRequest?: RequestTransformFunction,
     places?: Parameters<typeof placesProtocol>[0],
+    trails?: Parameters<typeof trailsProtocol>[0],
 ) {
     lib.addProtocol(SPARSE_PROTOCOL, sparseProtocol(lib.AJAXError));
     lib.addProtocol(PLACES_PROTOCOL, placesProtocol(places));
+    lib.addProtocol(TRAILS_PROTOCOL, trailsProtocol(trails));
     lib.addProtocol(CONTOUR_PROTOCOL, contourProtocol(terrainTiles(TERRARIUM, transformRequest)));
     lib.addProtocol(OUTDOOR_PROTOCOL, outdoorProtocol(terrainTiles(OUTDOOR_TERRAIN, transformRequest), lib.AJAXError));
 }

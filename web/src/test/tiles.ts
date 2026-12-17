@@ -1,6 +1,7 @@
 import type { RequestTransformFunction } from 'maplibre-gl';
 import { CONTOUR_PROTOCOL, OPENFREEMAP_TILEJSON } from '@/layers/catalog';
 import { PLACES_PROTOCOL } from '@/layers/far-places';
+import { TRAILS_PROTOCOL } from '@/layers/far-trails';
 import { OUTDOOR_PROTOCOL } from '@/layers/outdoor-tiles';
 // a real OpenFreeMap tile z12/2554/1509 near Kazbek (planet 20261004_113936_pt, downloaded on 2026-10-12): peaks
 // with ele, places with name, name:ru and name:latin. Data © OpenStreetMap contributors (ODbL), schema © OpenMapTiles
@@ -22,7 +23,7 @@ const OPENFREEMAP_TILEJSON_FIXTURE = `data:application/json,${encodeURIComponent
     JSON.stringify({ tilejson: '3.0.0', tiles: [OPENFREEMAP_TILES], minzoom: 0, maxzoom: 14 }),
 )}`;
 
-const APP_PROTOCOLS = [`${CONTOUR_PROTOCOL}:`, `${OUTDOOR_PROTOCOL}:`, `${PLACES_PROTOCOL}:`];
+const APP_PROTOCOLS = [CONTOUR_PROTOCOL, OUTDOOR_PROTOCOL, PLACES_PROTOCOL, TRAILS_PROTOCOL].map((name) => `${name}:`);
 
 export interface FixtureTiles {
     transformRequest: RequestTransformFunction;

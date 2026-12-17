@@ -34,7 +34,7 @@ const WATER_LABEL = '#4f83ab';
 const BOUNDARY = '#b3a4b5';
 const REGION_LABEL = '#9a8f9b';
 const TRACK = '#b3906a';
-const PATH = '#c4632f';
+export const PATH = '#c4632f';
 const RAIL = '#c4c0ba';
 const ROAD_CASING = '#cdc5b8';
 const ROAD_LABEL = '#777777';
@@ -42,6 +42,9 @@ const LABEL = '#3d3d3d';
 const PEAK_LABEL = '#6b4a2f';
 const HALO = 'rgba(255, 255, 255, 0.92)';
 const FONT = ['sans-serif'];
+
+// The tiles have all trails only from this zoom; farther, they have a part of them, in pieces
+export const ALL_TRAILS_ZOOM = 14;
 
 // the size of the local name under the Latin name of a town, and of the marks of a peak
 const SECOND_LINE_SCALE = 0.75;
@@ -193,10 +196,12 @@ export function labelPaint(color = LABEL) {
 
 // terrain: the relief and the contour lines (terrain.ts, style.ts). The style draws them above the land cover and under the water,
 // the roads and the labels (change outdoor-relief-in-style).
-// places: the places on the far zooms (far-places.ts), before the poi layer takes over
+// trails and places: the main trails (far-trails.ts) and the places (far-places.ts) on the far zooms, before the path and
+// poi layers take over
 export function outdoorLayers(
     code: string,
     terrain: LayerSpecification[] = [],
+    trails: LayerSpecification[] = [],
     places: LayerSpecification[] = [],
 ): LayerSpecification[] {
     const source = { source: code };
@@ -288,25 +293,17 @@ export function outdoorLayers(
             filter: classIn('track'),
             paint: { 'line-color': TRACK, 'line-width': width(11, 0.7, 14, 1.4, 18, 2.6), 'line-dasharray': [5, 1.5] },
         },
+        ...trails,
         {
             // trails, footways, bridleways and cycleways are subclass in OpenMapTiles; a path is brighter than streets
-            // on forest and meadows. The footways of a town come 2 zooms later: there they are noise, not trails
+            // on forest and meadows
             id: `${code}-path`,
             type: 'line',
             ...source,
             'source-layer': 'transportation',
-            minzoom: 12,
-            filter: [
-                'all',
-                classIn('path'),
-                ['!=', ['get', 'brunnel'], 'tunnel'],
-                [
-                    'any',
-                    ['>=', ['zoom'], 14],
-                    ['match', ['get', 'subclass'], ['footway', 'steps', 'pedestrian', 'cycleway'], false, true],
-                ],
-            ],
-            paint: { 'line-color': PATH, 'line-width': width(12, 1, 14, 1.7, 18, 3), 'line-dasharray': [2.5, 1.2] },
+            minzoom: ALL_TRAILS_ZOOM,
+            filter: ['all', classIn('path'), ['!=', ['get', 'brunnel'], 'tunnel']],
+            paint: { 'line-color': PATH, 'line-width': width(14, 1.7, 18, 3), 'line-dasharray': [2.5, 1.2] },
         },
         {
             id: `${code}-rail`,

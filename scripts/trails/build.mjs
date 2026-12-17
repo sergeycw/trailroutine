@@ -1,7 +1,6 @@
 // Builds the file of the main trails for the far zooms of the basemap OpenFreeMap Outdoor and puts it into the bucket of
 // the tiles (change main-trails-from-far). The workflow «trails tiles» runs it once a month: the whole world reads about
-// 25 GB from the network. Needs tippecanoe (a package of Ubuntu); TIPPECANOE is the command to run it, for example
-// in a container.
+// 25 GB from the network. Needs tippecanoe (tiles.mjs).
 //
 //     BBOX=41,41.5,46.8,43.6 node build.mjs     one region, only the file work/trails.pmtiles
 //     R2_MODE=local node build.mjs              also into the local R2 of workers/tiles (npm run dev:clone)
@@ -11,13 +10,12 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {loadRouteWays} from './routes.mjs';
+import {makeTiles, ZOOMS} from './tiles.mjs';
 import {measureTrails, openWays, writeTrails} from './ways.mjs';
 
 const BUCKET = process.env.R2_BUCKET ?? 'nakarte-tiles';
 const KEY = 'trails.pmtiles';
 const WORK = fileURLToPath(new URL('work', import.meta.url));
-// the zooms of MapLibre where the basemap has no trails or only a part of them (web/src/layers/far-trails.ts)
-const ZOOMS = {minzoom: 8, maxzoom: 13};
 // About 80 % of the world on 2026-12-17: with fewer ways, a source is broken, and the old file stays
 const MIN_WAYS = 38_000_000;
 const MIN_ROUTE_WAYS = Number(process.env.MIN_ROUTE_WAYS ?? 1_000_000);
@@ -77,25 +75,7 @@ for (const [zoom, trails, km] of await writeTrails(db, `${WORK}/trails.geojsonl`
 db.closeSync();
 log('trails are ready');
 
-// Each trail from its zoom. Not by the mark «tippecanoe: {minzoom}» of a feature: tippecanoe 2.49 of Ubuntu 24.04 then
-// drops most of the lines without a message
-const zooms = Array.from({length: ZOOMS.maxzoom - ZOOMS.minzoom + 1}, (_, i) => ZOOMS.minzoom + i);
-const filter = {trails: ['any', ...zooms.map((zoom) => ['all', ['==', '$zoom', zoom], ['<=', 'z', zoom]])]};
-const [command, ...prefix] = (process.env.TIPPECANOE ?? 'tippecanoe').split(' ');
-execFileSync(
-    command,
-    [
-        ...prefix,
-        ...['--output', KEY, '--force', '--quiet', '--layer', 'trails', '--read-parallel'],
-        ...['--minimum-zoom', ZOOMS.minzoom, '--maximum-zoom', ZOOMS.maxzoom].map(String),
-        ...['--name', 'Main trails for hikers', '--attribution', '© OpenStreetMap contributors'],
-        ...['--feature-filter', JSON.stringify(filter)],
-        // the trails of a tile with the same zoom are one feature
-        ...['--coalesce', '--reorder', '--simplification', '4', '--no-feature-limit', '--no-tile-size-limit'],
-        'trails.geojsonl',
-    ],
-    {cwd: WORK, stdio: 'inherit'},
-);
+makeTiles({directory: WORK, input: 'trails.geojsonl', output: KEY});
 const file = `${WORK}/${KEY}`;
 log(`${(statSync(file).size / 1e6).toFixed(1)} MB`);
 if (['local', 'remote'].includes(process.env.R2_MODE)) {

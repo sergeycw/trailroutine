@@ -7,6 +7,7 @@ import { TRACK_LAYERS, trackSources } from '@/tracks/style';
 import type { LayerDef } from './catalog';
 import { CONTOUR_ELEVATION, CONTOUR_LAYER, CONTOUR_LEVEL } from './contours';
 import { farPlacesLayers, farPlacesSources } from './far-places';
+import { farTrailsLayers, farTrailsSources } from './far-trails';
 import { outdoorLayers } from './outdoor';
 import { type TerrainParts, terrainLayers, terrainSources } from './terrain';
 
@@ -47,7 +48,7 @@ export function buildStyle(
         sources: {
             ...Object.fromEntries(sorted.flatMap(layerSources)),
             ...terrainSources(quietTerrain(sorted)),
-            ...(sorted.some(isVectorBasemap) && farPlacesSources()),
+            ...(sorted.some(isVectorBasemap) && { ...farPlacesSources(), ...farTrailsSources() }),
             ...overlay,
         },
         layers: [BACKGROUND_LAYER, ...catalogLayers(sorted), ...PROFILE_LAYERS, ...TRACK_LAYERS, ...EDIT_LAYERS],
@@ -68,6 +69,7 @@ function catalogLayers(sorted: readonly LayerDef[]): LayerSpecification[] {
         ...outdoorLayers(
             base.code,
             [...inside.flatMap(layerSpecs), ...terrainLayers(base.code, quietTerrain(sorted))],
+            farTrailsLayers(base.code),
             farPlacesLayers(base.code),
         ),
         ...overlays.slice(inside.length).flatMap(layerSpecs),

@@ -92,11 +92,10 @@ describe('Quiet details of OpenFreeMap Outdoor', () => {
     });
 
     test('Footways of a town', () => {
-        for (const subclass of ['footway', 'steps', 'pedestrian', 'cycleway']) {
-            expect(shown('Of-path', 13, { class: 'path', subclass }), subclass).toBe(false);
+        expect(outdoorLayers('Of').find(({ id }) => id === 'Of-path')?.minzoom).toBe(14);
+        for (const subclass of ['path', 'footway', 'steps', 'pedestrian', 'cycleway']) {
             expect(shown('Of-path', 14, { class: 'path', subclass }), subclass).toBe(true);
         }
-        expect(shown('Of-path', 12, { class: 'path', subclass: 'path' })).toBe(true);
         expect(shown('Of-path', 15, { class: 'path', subclass: 'path', brunnel: 'tunnel' })).toBe(false);
     });
 
