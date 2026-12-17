@@ -210,6 +210,9 @@ describe('Панель панорамы', () => {
         await button().click();
         await click(map, ROAD);
         await expect.element(panel()).toBeVisible();
+        // the panels slide in: before the end of the animation, their places differ by a part of a pixel
+        const sliding = [profile, panel()].flatMap((item) => item.element().getAnimations());
+        await Promise.all(sliding.map((animation) => animation.finished));
         return {
             street: panel().element().getBoundingClientRect(),
             profile: profile.element().getBoundingClientRect(),

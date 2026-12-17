@@ -13,6 +13,7 @@ import { fakeStreetView } from './fake-street-view';
 import { memoryAutosave } from './memory-autosave';
 import placesBase64 from './places.pmtiles?bytes';
 import type { FixtureTiles } from './tiles';
+import trailsBase64 from './trails.pmtiles?bytes';
 
 // The track network in browser tests: without a stub, each request to the storage or the proxy is a network error
 // (the tests do not use the network)
@@ -35,7 +36,9 @@ interface RenderOptions {
     // 'map': the places of the map, as in the app
     places?: ComponentProps<typeof App>['places'] | 'map';
     // the file of places for the far zooms; by default, the small fixture PLACES
-    placesFile?: PlacesSource;
+    placesFile?: TilesFile;
+    // the file of the main trails for the far zooms; by default, the small fixture TRAILS
+    trailsFile?: TilesFile;
     // the state of a first visit: no saved routing selection, so the default activity is on. By default the tests
     // start with routing «Off» (straight lines without a router), unless the test saved an activity itself
     firstVisit?: boolean;
@@ -71,19 +74,25 @@ export async function openTracks() {
 // attribution has no role)
 export const openAttribution = () => page.getByTitle('Toggle attribution').click();
 
-// The file of places for the far zooms, in memory: two huts, a campsite and water near Kazbegi
-// (scripts/places/fixture.mjs makes it)
-type PlacesSource = Parameters<typeof registerTileProtocols>[2];
-const placesFile = fixtureBytes(placesBase64);
-const PLACES: PlacesSource = {
-    getKey: () => 'fixture',
-    getBytes: async (offset, length) => ({ data: placesFile.slice(offset, offset + length).buffer as ArrayBuffer }),
-};
+type TilesFile = Parameters<typeof registerTileProtocols>[2];
+
+function fileInMemory(base64: string): TilesFile {
+    const bytes = fixtureBytes(base64);
+    return {
+        getKey: () => 'fixture',
+        getBytes: async (offset, length) => ({ data: bytes.slice(offset, offset + length).buffer as ArrayBuffer }),
+    };
+}
+
+// The files for the far zooms. Near Kazbegi, the places are two huts, a campsite and water (scripts/places/fixture.mjs
+// makes the file), the trails are a long one and a short one (scripts/trails/fixture.mjs)
+const PLACES = fileInMemory(placesBase64);
+const TRAILS = fileInMemory(trailsBase64);
 
 // The terrain in browser tests: the production protocol handlers load it from a Blob worker past transformRequest, that
 // is, from the network. The test handlers load it on the main thread through the fixture. The protocols are global: set them before each render of App
-export async function fixtureTerrain(tiles: FixtureTiles, places: PlacesSource = PLACES) {
-    registerTileProtocols(await maplibre, tiles.transformRequest, places);
+export async function fixtureTerrain(tiles: FixtureTiles, places: TilesFile = PLACES, trails: TilesFile = TRAILS) {
+    registerTileProtocols(await maplibre, tiles.transformRequest, places, trails);
 }
 
 // App with replaced tiles and a ready map. hash is the page address before the app starts (m=, l= …).
@@ -92,7 +101,7 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
     if (!options.firstVisit && localStorage.getItem(ROUTING_ACTIVITY_KEY) === null) {
         localStorage.setItem(ROUTING_ACTIVITY_KEY, '');
     }
-    await fixtureTerrain(tiles, options.placesFile);
+    await fixtureTerrain(tiles, options.placesFile, options.trailsFile);
     const mapRef = createRef<MapRef>();
     const screen = await render(
         <App

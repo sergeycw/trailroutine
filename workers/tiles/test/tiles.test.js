@@ -87,9 +87,9 @@ describe('other requests', () => {
         expect(response.status).toBe(405);
     });
 
-    it('gives the file of places by Range', async () => {
-        await env.TILES.put('places.pmtiles', 'PMTiles-file');
-        const response = await request('/tiles/places.pmtiles', {headers: {Range: 'bytes=0-6'}});
+    it.each(['places', 'trails'])('gives the file of %s by Range', async (name) => {
+        await env.TILES.put(`${name}.pmtiles`, 'PMTiles-file');
+        const response = await request(`/tiles/${name}.pmtiles`, {headers: {Range: 'bytes=0-6'}});
         expect(response.status).toBe(206);
         expect(response.headers.get('Content-Range')).toBe('bytes 0-6/12');
         expect(await response.text()).toBe('PMTiles');

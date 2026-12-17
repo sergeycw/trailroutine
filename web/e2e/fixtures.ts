@@ -4,6 +4,7 @@ import { type BrowserContext, test as base, expect, type Page, type Route } from
 import { makeConfig } from '../src/config.ts';
 import { buildCatalog, OPENFREEMAP_TILEJSON } from '../src/layers/catalog.ts';
 import { PLACES_URL } from '../src/layers/far-places.ts';
+import { TRAILS_URL } from '../src/layers/far-trails.ts';
 import { OUTDOOR_TERRAIN } from '../src/layers/outdoor-tiles.ts';
 import { TERRAIN_CODE } from '../src/layers/terrain.ts';
 import { COVERAGE_CODE, COVERAGE_TILES } from '../src/streetview/coverage.ts';
@@ -36,8 +37,14 @@ export const CUSTOM_TILE_HOST = 'tiles.example.test';
 // loader of the CheerpJ runtime of the clone (CDN of Leaning Technologies)
 export const CHEERPJ_LOADER = makeConfig('clone').routingEngineRuntimeUrl;
 
-// the file of places for the far zooms of Of (functions/tiles on the site): the fixture of the browser tests, by Range
-const PLACES_FILE = readFileSync(new URL('../src/test/places.pmtiles', import.meta.url));
+// the files of places and trails for the far zooms of Of (functions/tiles on the site): the fixtures of the browser
+// tests, by Range
+const FAR_FILES = new Map(
+    [PLACES_URL, TRAILS_URL].map((url) => [
+        url,
+        readFileSync(new URL(url.replace('/tiles/', '../src/test/'), import.meta.url)),
+    ]),
+);
 
 // Stub of the CheerpJ runtime in place of the real one from the CDN (design add-web-route-editor, «Тесты»): the same
 // globals cheerpjInit and cheerpjRunLibrary, and WasmRouter.route answers with GeoJSON without a calculation: a line
@@ -426,8 +433,9 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                             network.engineLoads += 1;
                             return fulfillFromPreview(route, url);
                         }
-                        if (pathname === PLACES_URL) {
-                            return fulfillRange(route, PLACES_FILE);
+                        const farFile = FAR_FILES.get(pathname);
+                        if (farFile) {
+                            return fulfillRange(route, farFile);
                         }
                         return route.continue();
                     }

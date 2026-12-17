@@ -6,9 +6,10 @@ import type {
     StyleSpecification,
     SymbolLayerSpecification,
 } from 'maplibre-gl';
-import type { PMTiles, Source } from 'pmtiles';
+import type { Source } from 'pmtiles';
 // with the extensions: e2e loads this module in Node, which does not add them
 import { labelPaint, labelText } from './outdoor.ts';
+import { pmtilesProtocol } from './pmtiles-protocol.ts';
 import { POI_ICON_PREFIX, POI_KINDS } from './poi-icons.ts';
 
 // Huts, campsites, water and viewpoints on the far zooms of the basemap OpenFreeMap Outdoor (change places-from-far).
@@ -131,27 +132,7 @@ export function placeGroupAt(
         : null;
 }
 
-// The handler of the tiles. The library loads with the first tile: the other basemaps do not need it. source is only
-// for tests
+// source is only for tests
 export function placesProtocol(source: string | Source = PLACES_URL): AddProtocolAction {
-    let file: Promise<PMTiles> | null = null;
-    const open = () => {
-        file ??= import('pmtiles').then((lib) => new lib.PMTiles(source));
-        return file;
-    };
-    return async ({ url }, abortController) => {
-        const [z, x, y] = url.slice(`${PLACES_PROTOCOL}://`.length).split('/').map(Number);
-        try {
-            const tile = await (await open()).getZxy(z, x, y, abortController.signal);
-            // no tile: no places here, an empty answer and not an error
-            return { data: tile?.data ?? new ArrayBuffer(0) };
-        } catch (error) {
-            // the library keeps a failed read of the header: without a new object, one lost request would hide the places
-            // until a reload of the page
-            if (!abortController.signal.aborted) {
-                file = null;
-            }
-            throw error;
-        }
-    };
+    return pmtilesProtocol(PLACES_PROTOCOL, source);
 }

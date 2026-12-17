@@ -1,0 +1,40 @@
+name: trails tiles
+
+on:
+  schedule:
+    # once a month, not on the day of «places tiles»
+    - cron: '0 5 5 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: trails-tiles
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'sergeycw/trailroutine'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: scripts/trails
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - run: sudo apt-get update && sudo apt-get install --yes tippecanoe
+      - run: npm ci --omit=dev
+      - run: df -h . && free -g
+      # the keys of the token «nakarte-elevation data upload», as in the workflow «places tiles»
+      - run: node build.mjs
+        env:
+          R2_MODE: remote
+          R2_ENDPOINT: https://1f81a3ec34abfc6581cdd0484bbf56a9.r2.cloudflarestorage.com
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      - if: always()
+        run: df -h . && du -sh work/* || true

@@ -1,0 +1,16 @@
+{
+    "name": "trailroutine-trails",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=22.12"
+    },
+    "scripts": {
+        "build": "node build.mjs",
+        "test": "node --test"
+    },
+    "dependencies": {
+        "@duckdb/node-api": "^2.0.1-r.1",
+        "pbf": "^5.2.1"
+    }
+}
