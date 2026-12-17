@@ -8,7 +8,7 @@
 
 ### Requirement: Тайлы BRouter на том же origin
 
-Клон SHALL отдавать тайлы `.rd5` по `/tiles/<имя>.rd5` и файл мест `/tiles/places.pmtiles` из бакета R2 `nakarte-tiles`. Ответ SHALL поддерживать `HEAD` и Range-запросы: `206` с `Content-Range` на корректный диапазон, `416` на некорректный, `404` на отсутствующий тайл. Файлы SHALL отдаваться с `Cache-Control: no-store` (синхронизация перезаписывает их под теми же ключами). Остальные ключи бакета SHALL получать `404`.
+Клон SHALL отдавать тайлы `.rd5` по `/tiles/<имя>.rd5` и файлы карты `/tiles/places.pmtiles` (места) и `/tiles/trails.pmtiles` (тропы) из бакета R2 `nakarte-tiles`. Ответ SHALL поддерживать `HEAD` и Range-запросы: `206` с `Content-Range` на корректный диапазон, `416` на некорректный, `404` на отсутствующий тайл. Файлы SHALL отдаваться с `Cache-Control: no-store` (синхронизация перезаписывает их под теми же ключами). Остальные ключи бакета SHALL получать `404`.
 
 #### Scenario: Range-запрос
 
@@ -28,6 +28,11 @@
 #### Scenario: Файл мест
 
 - **WHEN** карта запрашивает `/tiles/places.pmtiles` с `Range: bytes=0-6`
+- **THEN** ответ `206` с первыми семью байтами файла
+
+#### Scenario: Файл троп
+
+- **WHEN** карта запрашивает `/tiles/trails.pmtiles` с `Range: bytes=0-6`
 - **THEN** ответ `206` с первыми семью байтами файла
 
 ### Requirement: Пустой storageconfig.txt

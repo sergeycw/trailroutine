@@ -5,9 +5,6 @@ on:
     # once a month, not on the day of «places tiles»
     - cron: '0 5 5 * *'
   workflow_dispatch:
-  push:
-    branches: [main-trails-from-far]
-    paths: ['scripts/trails/*.mjs', '.github/workflows/trails-tiles.yml']
 
 concurrency:
   group: trails-tiles
