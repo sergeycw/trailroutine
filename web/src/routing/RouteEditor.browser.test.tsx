@@ -925,6 +925,29 @@ describe('Route numbers in the editor row', () => {
         await expect.element(length()).toBeVisible();
     });
 
+    test('Name and numbers on a phone', async () => {
+        const { innerWidth, innerHeight } = window;
+        await page.viewport(390, 664);
+        try {
+            const router = fakeRouter();
+            const { map } = await render(VIEW, router, 'hiking');
+            await newTrack(map, [A, B, C]);
+            await expect.poll(() => router.calls).toHaveLength(2);
+            router.calls[0].resolve(bend(A, B), FIRST);
+            router.calls[1].resolve(bend(B, C), SECOND);
+            await expect.poll(numbers).toBe(' · ↑ 600 m · ~3 h 20 min');
+            const line = length().element().parentElement;
+            expect(line?.scrollWidth).toBeLessThanOrEqual(line?.clientWidth ?? 0);
+            const top = (name: string) =>
+                editPanel().getByRole('button', { name }).element().getBoundingClientRect().top;
+            const tools = ['Undo', 'Redo', 'Share track', 'Discard track'].map(top);
+            expect(new Set(tools).size).toBe(1);
+            expect(tools[0]).toBeGreaterThanOrEqual(line?.getBoundingClientRect().bottom ?? 0);
+        } finally {
+            await page.viewport(innerWidth, innerHeight);
+        }
+    });
+
     test('A leg in calculation', async () => {
         const router = fakeRouter();
         const { map } = await render(VIEW, router, 'hiking');

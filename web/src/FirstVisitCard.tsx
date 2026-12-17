@@ -51,7 +51,13 @@ export function FirstVisitCard({ onClose, onOpenFile }: { onClose: () => void; o
                 </p>
             </div>
             <LabelTooltip label="Close" side="bottom">
-                <Button size="icon-xs" variant="ghost" aria-label="Close" onClick={onClose}>
+                <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    className="touch:-my-2.5 touch:-mr-2"
+                    aria-label="Close"
+                    onClick={onClose}
+                >
                     <XIcon className="size-4" />
                 </Button>
             </LabelTooltip>

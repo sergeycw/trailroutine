@@ -26,7 +26,12 @@ export function ColorPicker({ track }: { track: Track }) {
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger
                 render={
-                    <Button variant="ghost" size="icon-xs" aria-label={`Color of ${track.name}`} className="shrink-0" />
+                    <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Color of ${track.name}`}
+                        className="shrink-0 touch:w-9"
+                    />
                 }
             >
                 <span
@@ -40,7 +45,7 @@ export function ColorPicker({ track }: { track: Track }) {
                 initialFocus={initialFocus}
                 side="bottom"
                 align="start"
-                className="w-52 gap-2 p-2"
+                className="w-52 gap-2 p-2 touch:w-70"
             >
                 <Palette track={track} close={() => setOpen(false)} selected={selected} />
             </PopoverContent>

@@ -129,6 +129,9 @@ function SlopeLegend() {
     );
 }
 
+// the targets of 44 px go over the panel margin and over the numbers: the header keeps its height, the graph too
+const TALL_TARGET = 'touch:-mt-2 touch:-mb-3';
+
 export function ElevationProfile() {
     const profile = useElevationProfile();
     const target = useAppStore((state) => state.profile);
@@ -200,6 +203,7 @@ export function ElevationProfile() {
                         <Button
                             size="xs"
                             variant="ghost"
+                            className={TALL_TARGET}
                             aria-expanded={expanded}
                             onClick={() => setExpanded(!expanded)}
                         >
@@ -211,6 +215,7 @@ export function ElevationProfile() {
                         <Button
                             size="icon-xs"
                             variant="ghost"
+                            className={cn(TALL_TARGET, 'touch:-mr-3')}
                             aria-label="Close elevation profile"
                             onClick={profile.close}
                         >

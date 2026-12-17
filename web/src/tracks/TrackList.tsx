@@ -36,7 +36,7 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
     return (
         // the track in editing and the selected track are highlighted (the edit class of a row in the old client)
         <li
-            className={`-mx-1 flex min-h-6 items-center gap-1 rounded-md px-1 ${edited || selected ? 'bg-muted' : ''}`}
+            className={`-mx-1 flex min-h-6 touch:min-h-11 items-center gap-1 rounded-md px-1 ${edited || selected ? 'bg-muted' : ''}`}
             data-track={track.name}
             data-editing={edited || undefined}
             data-selected={selected || undefined}
@@ -51,7 +51,7 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
             <ColorPicker track={track} />
             <button
                 type="button"
-                className="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline"
+                className="min-w-0 flex-1 cursor-pointer self-stretch truncate text-left hover:underline"
                 title={track.name}
                 onClick={() => actions.showTrack(track)}
             >

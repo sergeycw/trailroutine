@@ -120,7 +120,7 @@ export function StreetViewPanel() {
             data-open={open}
             data-testid="street-view-panel"
         >
-            <div className="flex h-8 shrink-0 items-center justify-between px-3">
+            <div className="flex h-8 touch:h-11 shrink-0 items-center justify-between px-3">
                 <span className="font-medium text-sm">Street View</span>
                 <Button
                     variant="ghost"

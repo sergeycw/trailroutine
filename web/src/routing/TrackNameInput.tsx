@@ -49,7 +49,7 @@ export function TrackNameInput({ track }: { track: Track }) {
             aria-label="Track name"
             title={track.name}
             value={draft ?? track.name}
-            className="h-6 min-w-0 truncate border-transparent px-1 font-medium hover:border-input"
+            className="h-6 touch:h-7 min-w-0 truncate border-transparent px-1 font-medium hover:border-input"
             onFocus={(event) => {
                 latest.current.focused = track.name;
                 setDraft(track.name);
