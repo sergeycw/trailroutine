@@ -88,5 +88,6 @@ describe('Places on far zooms', () => {
         expect(shown(map, 'far-places', 'far-places-groups')).toEqual([]);
         expect(map.getLayer('Tt')).toBeUndefined();
         expect(page.getByText('OpenFreeMap Outdoor is unavailable').all()).toHaveLength(0);
+        expect(page.getByText('Map tiles failed to load').all()).toHaveLength(0);
     });
 });
