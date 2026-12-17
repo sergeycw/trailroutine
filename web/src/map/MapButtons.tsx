@@ -83,7 +83,7 @@ function StreetViewControl() {
         return () => document.removeEventListener('keydown', onKey);
     }, [streetView]);
     return (
-        <ControlPortal className="maplibregl-ctrl-group">
+        <ControlPortal className="maplibregl-ctrl-group street-view-control">
             <LabelTooltip label="Street View (Alt+P)">
                 <button
                     type="button"

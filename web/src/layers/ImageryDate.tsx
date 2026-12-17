@@ -35,7 +35,7 @@ const CHECK_DELAY_MS = 400;
 type Dates = { center: Point } & ({ status: 'loading' } | { status: 'error' } | { status: 'done'; dates: DateItem[] });
 
 const PILL =
-    'glass pointer-events-auto flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 font-medium text-sm tabular-nums transition-colors hover:bg-white [&_svg]:size-4 [&_svg]:shrink-0';
+    'glass pointer-events-auto flex h-(--map-button) shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 font-medium text-sm tabular-nums transition-colors hover:bg-white [&_svg]:size-4 [&_svg]:shrink-0';
 
 function cloudText(cloudCover: number | null): string | null {
     return cloudCover === null ? null : `${Math.round(cloudCover)}%`;
@@ -215,7 +215,7 @@ function DateButton({ fetch }: { fetch: typeof window.fetch }) {
                                         data-date={item.date}
                                         onClick={() => choose(item.date)}
                                         className={cn(
-                                            'flex min-h-6 w-full cursor-pointer items-center gap-3 rounded-md px-1.5 text-left tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50',
+                                            'flex min-h-6 touch:min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-1.5 text-left tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50',
                                             selected && 'font-medium',
                                         )}
                                     >

@@ -34,8 +34,8 @@ import { routerDownHint, routerDownStatus } from './router';
 
 const OFF = 'off';
 
-// labeled: with the activity name (the editor in the top row, mock-up 4a): «Hiking ▾»; below 640 px it is only an icon,
-// and the activity is in title: the row gives the space to the track name (design editor-name-share)
+// labeled: with the activity name (the editor in the top row, mock-up 4a): «Hiking ▾». Below 640 px it is in the second
+// line of the editor row, and a long name is cut (design phone-pass)
 export function RoutingButton({ labeled = false }: { labeled?: boolean }) {
     const editing = useRouteEditing();
     const activityId = useAppStore((state) => state.routingActivity);
@@ -86,7 +86,7 @@ export function RoutingButton({ labeled = false }: { labeled?: boolean }) {
                             variant="ghost"
                             size={labeled ? 'sm' : 'icon-sm'}
                             aria-label={title}
-                            className={cn(tone, labeled && 'max-sm:size-7 max-sm:px-0')}
+                            className={cn(tone, labeled && 'max-sm:min-w-0 max-sm:shrink')}
                             data-state={down ? 'down' : loading ? 'loading' : activity ? 'on' : 'off'}
                             aria-busy={routing || undefined}
                         />
@@ -95,8 +95,8 @@ export function RoutingButton({ labeled = false }: { labeled?: boolean }) {
                     {loading || routing ? <RouteThread variant="icon" /> : <RouteIcon />}
                     {labeled && (
                         <>
-                            <span className="hidden max-w-24 truncate sm:inline">{activity?.title ?? 'Off'}</span>
-                            <ChevronDownIcon className="hidden opacity-60 sm:block" />
+                            <span className="min-w-0 max-w-24 truncate">{activity?.title ?? 'Off'}</span>
+                            <ChevronDownIcon className="opacity-60 max-sm:hidden" />
                         </>
                     )}
                 </DropdownMenuTrigger>

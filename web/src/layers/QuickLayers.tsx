@@ -34,7 +34,8 @@ const CIRCLE_BUTTON = cn(ROUND_BUTTON, 'hover:bg-white! active:bg-white!');
 
 // A button of the layers capsule (LayerSwitcher, design chrome-polish): the capsule is the glass, the button is a circle
 // of 34 px in it, as the buttons of the zoom capsule
-export const CAPSULE_BUTTON = 'size-[34px] rounded-full hover:bg-black/5! active:bg-black/5!';
+export const CAPSULE_BUTTON =
+    'size-(--capsule-button) touch:size-(--capsule-button) rounded-full hover:bg-black/5! active:bg-black/5!';
 
 // Pressed buttons have the --primary fill, as Street View (MapButtons); the hover of a ghost button darkens the icon,
 // so a pressed button has its own hover

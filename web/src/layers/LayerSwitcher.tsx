@@ -120,8 +120,8 @@ export function LayerSwitcher() {
                 {layer.title} <LayerHint layer={layer} />
             </span>
         );
-        // a 24 px row with a 14 px font, as menu items (the uniformity rule in AGENTS.md, design uniform-layer-menus)
-        const labelClass = 'flex min-h-6 flex-1 cursor-pointer items-center gap-2';
+        // a 24 px row (44 px for a finger) with a 14 px font, as menu items (the uniformity rule in AGENTS.md, design uniform-layer-menus)
+        const labelClass = 'flex min-h-6 touch:min-h-11 flex-1 cursor-pointer items-center gap-2';
         return (
             <div key={layer.code} className="flex items-center gap-1 px-1">
                 {layer.isOverlay ? (
@@ -162,21 +162,21 @@ export function LayerSwitcher() {
         <ControlPortal className="pointer-events-none! flex flex-col items-center gap-2" first>
             {/* the map buttons above the bottom panels have priority over the quick layers: what does not fit in height
                 goes to the second column of the wrapper and is cut off (flex-wrap + overflow-hidden), so Street View,
-                zoom and geolocation do not go under the profile and the panorama. 16rem is All layers, Street View,
-                zoom, geolocation with gaps. Negative margins cancel the paddings, and the column keeps the width of a
+                zoom and geolocation do not go under the profile and the panorama. --quick-layers-reserve (index.css)
+                is the height of all the other buttons with gaps. Negative margins cancel the paddings, and the column keeps the width of a
                 circle: p-1 is for the outline of the marked circle. gap-x-4 moves the wrapped part fully out of the
                 cut: with gap-2, its outlines stuck out into the right padding and received clicks. In the capsule, the
-                heatmap and the dated imagery get what is left after the three circles (3 × 44 px) */}
+                heatmap and the dated imagery get what is left after the three circles with their gaps */}
             <fieldset className="flex flex-col items-center gap-2">
                 <legend className="sr-only">Quick layers</legend>
                 {/* the column functions, always present */}
-                <div className="-m-1 flex max-h-[calc(100dvh-var(--bottom-inset)-16rem)] w-11 flex-col flex-wrap items-center gap-x-4 gap-y-2 overflow-hidden p-1">
+                <div className="-m-1 flex max-h-[calc(100dvh-var(--bottom-inset)-var(--quick-layers-reserve))] w-[calc(var(--map-button)+8px)] flex-col flex-wrap items-center gap-x-4 gap-y-2 overflow-hidden p-1">
                     <QuickBases />
                 </div>
                 {/* one capsule for what goes over the basemap and for the full list (design chrome-polish): ten equal
                     circles in a column did not show what belongs together */}
                 <div className="glass pointer-events-auto flex flex-col items-center rounded-full">
-                    <div className="flex max-h-[round(down,calc(100dvh-var(--bottom-inset)-16rem-132px),34px)] w-[34px] flex-col flex-wrap gap-x-4 overflow-hidden">
+                    <div className="flex max-h-[round(down,calc(100dvh-var(--bottom-inset)-var(--quick-layers-reserve)-3*(var(--map-button)+8px)),var(--capsule-button))] w-(--capsule-button) flex-col flex-wrap gap-x-4 overflow-hidden">
                         <QuickOverlays />
                         <QuickDated />
                     </div>
@@ -198,12 +198,12 @@ export function LayerSwitcher() {
                         </LabelTooltip>
                         {/* to the left of the column, not down over Street View and zoom. The width is constant, else the panel
                     jumps with each letter of the query, and is not more than the window without the button column on
-                    the right (4.5rem). The height is not more than the space that the Base UI positioner gives
+                    the right (--button-column). The height is not more than the space that the Base UI positioner gives
                     (--available-height): the rows scroll between the search and the buttons */}
                         <PopoverContent
                             side="left"
                             align="start"
-                            className="max-h-(--available-height) w-[min(18.5rem,calc(100vw-4.5rem))] gap-1 p-1.5"
+                            className="max-h-(--available-height) w-[min(18.5rem,calc(100vw-var(--button-column)))] gap-1 p-1.5"
                             data-testid="layer-switcher"
                         >
                             <LayerSearch value={query} onChange={setQuery} />

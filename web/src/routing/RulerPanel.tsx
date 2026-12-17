@@ -7,7 +7,7 @@ import { useRouteEditing } from './editing-context';
 
 // The row of the ruler in place of the search (design modes-and-ruler): the length, Undo and Redo, «Keep as track» and
 // the check mark that ends the measurement. No color, name, routing and «Share» of the editor row (EditPanel): the line
-// is temporary and its legs are straight.
+// is temporary and its legs are straight. Below 640 px it is two lines, as the editor row (design phone-pass).
 export function RulerPanel() {
     const editing = useRouteEditing();
     const edit = useAppStore((state) => state.routeEdit);
@@ -17,7 +17,8 @@ export function RulerPanel() {
     }
     return (
         <div
-            className="glass pointer-events-auto flex h-13 w-full items-center gap-1 rounded-xl px-2 animate-in fade-in-0 animation-duration-150 motion-reduce:animate-none"
+            className="glass pointer-events-auto flex min-h-13 w-full items-center gap-1 rounded-xl px-2 max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1 animate-in fade-in-0 animation-duration-150 motion-reduce:animate-none"
+            data-top-row
             data-testid="ruler-panel"
             data-drawing={edit.drawing || undefined}
         >
@@ -26,45 +27,47 @@ export function RulerPanel() {
                 <span className="whitespace-nowrap font-medium text-sm tabular-nums" data-testid="ruler-length">
                     {formatLength(tracksLength(track.segments))}
                 </span>
-                {/* on a phone the row has no room for it */}
-                <span className="truncate text-muted-foreground text-xs max-sm:hidden">Straight-line distance</span>
+                <span className="truncate text-muted-foreground text-xs">Straight-line distance</span>
             </div>
-            <LabelTooltip label="Undo (Cmd/Ctrl+Z)" side="bottom">
+            <div className="flex items-center gap-1 max-sm:order-1 max-sm:basis-full max-sm:gap-0">
+                <LabelTooltip label="Undo (Cmd/Ctrl+Z)" side="bottom">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="max-sm:ml-auto"
+                        aria-label="Undo"
+                        disabled={!edit.canUndo}
+                        onClick={editing.undo}
+                    >
+                        <Undo2Icon />
+                    </Button>
+                </LabelTooltip>
+                <LabelTooltip label="Redo (Cmd/Ctrl+Shift+Z)" side="bottom">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Redo"
+                        disabled={!edit.canRedo}
+                        onClick={editing.redo}
+                    >
+                        <Redo2Icon />
+                    </Button>
+                </LabelTooltip>
+                {/* a text button also on a phone: it is the only way to save the line */}
                 <Button
                     variant="ghost"
-                    size="icon-sm"
-                    aria-label="Undo"
-                    disabled={!edit.canUndo}
-                    onClick={editing.undo}
+                    size="sm"
+                    disabled={edit.line.waypoints.length < 2}
+                    onClick={editing.keepMeasurement}
                 >
-                    <Undo2Icon />
+                    <ListPlusIcon />
+                    Keep as track
                 </Button>
-            </LabelTooltip>
-            <LabelTooltip label="Redo (Cmd/Ctrl+Shift+Z)" side="bottom">
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Redo"
-                    disabled={!edit.canRedo}
-                    onClick={editing.redo}
-                >
-                    <Redo2Icon />
-                </Button>
-            </LabelTooltip>
-            {/* a text button also on a phone: it is the only way to save the line */}
-            <Button
-                variant="ghost"
-                size="sm"
-                disabled={edit.line.waypoints.length < 2}
-                onClick={editing.keepMeasurement}
-            >
-                <ListPlusIcon />
-                Keep as track
-            </Button>
+            </div>
             <LabelTooltip label="Finish measuring (Esc)" side="bottom">
                 <Button
                     size="sm"
-                    className="max-sm:size-7 max-sm:px-0"
+                    className="max-sm:w-9 max-sm:px-0 touch:max-sm:w-11"
                     aria-label="Done, finish measuring"
                     onClick={editing.stop}
                 >

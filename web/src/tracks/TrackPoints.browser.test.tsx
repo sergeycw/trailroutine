@@ -157,6 +157,25 @@ describe('Name field at the point', () => {
         await expect.poll(() => names(map)).toEqual(['Spring', 'Camp', '001']);
     });
 
+    test('Screen keyboard', async () => {
+        await adding();
+        const view = window.visualViewport;
+        if (!view) {
+            throw new Error('no visualViewport');
+        }
+        const field = () => page.getByTestId('point-name').element().getBoundingClientRect();
+        // the keyboard of a phone makes only the visual viewport smaller; here it ends above the field
+        const height = Math.round(field().bottom) - 40;
+        Object.defineProperty(view, 'height', { value: height, configurable: true });
+        try {
+            view.dispatchEvent(new Event('resize'));
+            expect(field().bottom).toBeLessThanOrEqual(height);
+            expect(field().top).toBeGreaterThanOrEqual(0);
+        } finally {
+            Reflect.deleteProperty(view, 'height');
+        }
+    });
+
     test('Escape in the field', async () => {
         const map = await adding();
         await nameField().fill('Camp');

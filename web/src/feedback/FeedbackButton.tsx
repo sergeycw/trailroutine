@@ -127,14 +127,14 @@ export function FeedbackButton({ fetch, notify }: FeedbackButtonProps) {
                             aria-label="Message"
                             value={message}
                             onChange={(event) => setMessage(event.target.value)}
-                            className="min-h-28 w-full resize-y rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+                            className="min-h-28 w-full resize-y rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm touch:text-base"
                         />
                         <div className="flex flex-col gap-1">
                             {files.map((file, index) => (
                                 <div
                                     // biome-ignore lint/suspicious/noArrayIndexKey: two files can have the same name
                                     key={index}
-                                    className="flex min-h-6 items-center gap-1.5 text-sm"
+                                    className="flex min-h-6 touch:min-h-11 items-center gap-1.5 text-sm"
                                     data-testid="feedback-file"
                                 >
                                     <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />

@@ -52,6 +52,9 @@ function useTrackStats(track: Track, skip: boolean): TrackStats | null {
     return stats?.segments === segments ? stats.value : null;
 }
 
+// on a phone, the five buttons of 44 px stand in one line only without the icons next to the words
+const NARROW = 'touch:max-sm:[&_svg]:hidden';
+
 function Card({ track, segment }: { track: Track; segment: number | null }) {
     const actions = useTrackActions();
     const editing = useRouteEditing();
@@ -87,7 +90,14 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                     {track.name}
                 </h2>
                 <LabelTooltip label="Close" side="bottom">
-                    <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={() => select(null)}>
+                    <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        // the target of 44 px goes over the card margins: the row keeps its height
+                        className="touch:-my-2.5 touch:-mr-3"
+                        aria-label="Close"
+                        onClick={() => select(null)}
+                    >
                         <XIcon />
                     </Button>
                 </LabelTooltip>
@@ -101,8 +111,8 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                 {track.points.length > 0 &&
                     `${hasLines ? ' · ' : ''}${track.points.length} ${track.points.length === 1 ? 'point' : 'points'}`}
             </p>
-            <div className="flex flex-wrap items-center gap-1">
-                <Button size="sm" onClick={() => editing.edit(track.id, segment)}>
+            <div className="flex flex-wrap items-center gap-1 touch:max-sm:gap-0">
+                <Button size="sm" className={NARROW} onClick={() => editing.edit(track.id, segment)}>
                     <PencilIcon />
                     Edit
                 </Button>
@@ -110,6 +120,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                     <Button
                         size="sm"
                         variant="ghost"
+                        className={NARROW}
                         aria-pressed={profileOpen}
                         onClick={() => (profileOpen ? profile.close() : profile.open(track.id))}
                     >
@@ -118,7 +129,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                     </Button>
                 )}
                 <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button size="sm" variant="ghost" />}>
+                    <DropdownMenuTrigger render={<Button size="sm" variant="ghost" className={NARROW} />}>
                         <Share2Icon />
                         Share
                     </DropdownMenuTrigger>

@@ -71,7 +71,7 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
             {/* relative z-20: the glass has its own stacking context (backdrop-filter), and without it the open list
                 below the bar would draw above the search results */}
             <div
-                className="glass pointer-events-auto relative z-20 flex h-9 min-w-0 flex-1 items-center rounded-full"
+                className="glass pointer-events-auto relative z-20 flex h-(--map-button) min-w-0 flex-1 items-center rounded-full"
                 data-testid="search-bar"
             >
                 <SearchBox sources={{ fetch, corsProxyUrl: config.corsProxyUrl }} onOpenFile={openFile} />
@@ -103,10 +103,14 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
     }
 
     return (
-        // on the right, space for the column of map buttons (4.5rem = margins + button); at the bottom, above the
+        // on the right, space for the column of map buttons (--button-column = margins + button); at the bottom, above the
         // profile button and the bottom panels (--bottom-inset); clicks between the panels go to the map
         <div
-            className="pointer-events-none absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-5rem-var(--bottom-inset))] w-[min(30rem,calc(100vw-4.5rem))] flex-col items-start gap-2"
+            className={cn(
+                'pointer-events-none absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-5rem-var(--bottom-inset))] w-[min(30rem,calc(100vw-var(--button-column)))] flex-col items-start gap-2',
+                // the 44 px tools of the editor take the room of the track name
+                lineEdited && 'touch:w-[min(42rem,calc(100vw-var(--button-column)))]',
+            )}
             data-testid="top-bar"
         >
             {bar}

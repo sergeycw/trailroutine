@@ -793,7 +793,7 @@ A visible track that is not in editing SHALL have one start marker, one finish m
 
 ### Requirement: Name field at the point
 
-A new track point and Rename SHALL open a name field at the point on the map, without a dialog. The field SHALL have the presets Water, Camp, Pass and Hut: a click on a preset saves this name. Enter, the check button and a click outside SHALL save the typed name, Escape SHALL keep the previous name. The field SHALL follow the point when the map moves. While the user adds points, a click on the map SHALL save the name and put the next point; in other modes it SHALL only close the field.
+A new track point and Rename SHALL open a name field at the point on the map, without a dialog. A click on a preset (Water, Camp, Pass or Hut) SHALL save this name. Enter, the check button and a click outside SHALL save the typed name, Escape SHALL keep the previous name. The field SHALL follow the point, and the screen keyboard SHALL NOT cover it. While the user adds points, a click on the map SHALL also put the next point; in other modes it SHALL only close the field.
 
 #### Scenario: Preset
 
@@ -814,6 +814,11 @@ A new track point and Rename SHALL open a name field at the point on the map, wi
 
 - **WHEN** a line is in edit without drawing, the name field is open, and the user clicks the empty map
 - **THEN** the name is saved, the field is closed, and the edit continues
+
+#### Scenario: Screen keyboard
+
+- **WHEN** the name field is open at a point at the bottom of the map, and the screen keyboard opens
+- **THEN** the field is above the keyboard
 
 ### Requirement: Point from the map menu
 

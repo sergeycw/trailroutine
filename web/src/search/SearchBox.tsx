@@ -229,7 +229,7 @@ export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onO
                 <SearchIcon className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />
                 <Input
                     ref={input}
-                    className="h-9 border-0 bg-transparent pr-7 pl-8 shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    className="h-9 border-0 bg-transparent pr-7 pl-8 touch:pr-11 shadow-none focus-visible:ring-0 dark:bg-transparent"
                     // short: on a phone the field shows about 13 characters; the hint under the empty field in focus
                     // lists the link sources (change search-panel-mobile)
                     placeholder="Search"
@@ -250,7 +250,7 @@ export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onO
                     <Button
                         variant="ghost"
                         size="icon-xs"
-                        className="-translate-y-1/2 absolute top-1/2 right-1"
+                        className="-translate-y-1/2 absolute top-1/2 right-1 touch:right-0"
                         aria-label="Clear search"
                         onClick={() => {
                             setQuery('');
@@ -263,10 +263,10 @@ export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onO
                 )}
             </div>
             {/* the panel starts at the left edge of the capsule (the positioned parent in TopBar.tsx). Its right edge is the right edge of the route zone (TopBar.tsx:
-                left-3 and 100vw − 4.5rem): wider, it covers the column of the map buttons on a phone. More opaque than
+                left-3 and 100vw − --button-column): wider, it covers the column of the map buttons on a phone. More opaque than
                 the other glass: inside the glass of the capsule the map is not blurred */}
             {open && (
-                <div className="glass absolute top-full left-0 z-20 mt-2 flex max-h-72 w-[min(30rem,calc(100vw-4.5rem))] flex-col gap-1 overflow-y-auto rounded-xl p-2 text-sm [--glass:oklch(1_0_0/0.95)]">
+                <div className="glass absolute top-full left-0 z-20 mt-2 flex max-h-72 w-[min(30rem,calc(100vw-var(--button-column)))] flex-col gap-1 overflow-y-auto rounded-xl p-2 text-sm [--glass:oklch(1_0_0/0.95)]">
                     {hint && (
                         <SearchHint
                             onOpenFile={() => {
@@ -299,7 +299,7 @@ export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onO
                                     onMouseMove={() => setHighlighted(index)}
                                     onClick={() => choose(result)}
                                     onKeyDown={() => {}}
-                                    className={`cursor-pointer rounded-md px-2 py-0.5 ${index === highlighted ? 'bg-muted' : ''}`}
+                                    className={`flex cursor-pointer flex-col justify-center rounded-md px-2 py-0.5 touch:min-h-11 ${index === highlighted ? 'bg-muted' : ''}`}
                                 >
                                     <div className="truncate font-medium">{result.title}</div>
                                     {result.subtitle && (
