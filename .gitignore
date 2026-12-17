@@ -8,3 +8,4 @@ build_cache
 brouter/segments4/
 .wrangler
 /scripts/places/places.pmtiles
+/scripts/trails/work/
