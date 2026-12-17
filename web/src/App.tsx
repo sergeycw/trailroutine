@@ -14,6 +14,7 @@ import { getEngine } from '@/engine/engine';
 import { FeedbackButton } from '@/feedback/FeedbackButton';
 import { createFallbackGate } from '@/layers/basemap-fallback';
 import { buildCatalog } from '@/layers/catalog';
+import { PLACES_CODE } from '@/layers/far-places';
 import { LayerSwitcher } from '@/layers/LayerSwitcher';
 import { isImagery } from '@/layers/quick-layers';
 import { BASEMAP_FALLBACKS } from '@/layers/selection';
@@ -319,9 +320,9 @@ export function App({
             }
             return;
         }
-        // the quiet relief and contour lines of the vector basemap: the map is good without them, and the user did not
-        // turn them on
-        if (code === TERRAIN_CODE) {
+        // the quiet relief and contour lines of the vector basemap and its places on the far zooms: the map is good
+        // without them, and the user did not turn them on
+        if (code === TERRAIN_CODE || code === PLACES_CODE) {
             return;
         }
         // 404 means "no tile" for regional and sparse layers (Mt inside its bounds), and it is not an error
