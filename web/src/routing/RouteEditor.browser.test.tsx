@@ -1038,7 +1038,7 @@ describe('Name of a new track', () => {
         await page.getByRole('button', { name: 'Measure distance' }).click();
         await click(map, A);
         await click(map, C);
-        await page.getByRole('button', { name: 'Keep as track' }).click();
+        await page.getByRole('button', { name: 'Save as track' }).click();
         await expect.element(page.getByTestId('track-card').getByText('Omalo → Dochu')).toBeVisible();
     });
 

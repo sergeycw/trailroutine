@@ -137,7 +137,7 @@ describe('Линейка', () => {
         await page.getByRole('button', { name: 'Measure distance' }).click();
         await click(map, A);
         await click(map, END);
-        await panel().getByRole('button', { name: 'Done, finish measuring' }).click();
+        await panel().getByRole('button', { name: 'Close ruler' }).click();
         await expect.element(panel()).not.toBeInTheDocument();
         await expect.poll(() => lines(map)).toHaveLength(0);
         await expect.element(page.getByRole('button', { name: 'Tracks', exact: true })).toBeVisible();
@@ -145,7 +145,7 @@ describe('Линейка', () => {
 
     test('Keep as track', async () => {
         const { map } = await measure();
-        await panel().getByRole('button', { name: 'Keep as track' }).click();
+        await panel().getByRole('button', { name: 'Save as track' }).click();
         await expect.element(panel()).not.toBeInTheDocument();
         await expect.element(page.getByTestId('track-card')).toBeVisible();
         await expect.element(page.getByRole('button', { name: 'Tracks 1' })).toBeVisible();
