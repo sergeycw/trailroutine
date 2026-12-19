@@ -82,7 +82,7 @@ flowchart LR
     sync["brouter tiles sync<br/>brouter-tiles-sync.mjs"]
     places["places tiles<br/>scripts/places/build.mjs"]
     cron8(["cron 05:00 UTC,<br/>day 3 of a month"])
-    qlever["qlever.dev<br/>OpenStreetMap"]
+    overpass["overpass-api.de<br/>OpenStreetMap"]
     trails["trails tiles<br/>scripts/trails/build.mjs"]
     cron9(["cron 05:00 UTC,<br/>day 5 of a month"])
     layercake["data.openstreetmap.us<br/>Layercake"]
@@ -114,7 +114,8 @@ flowchart LR
     sync -->|"S3 API: *.rd5, manifest.json"| r2tiles
     cron8 --> places
     manual --> places
-    qlever -->|"SPARQL: places of the world"| places
+    layercake -->|"GeoParquet: huts, campsites, water, viewpoints"| places
+    overpass -->|"shelters of the world"| places
     places -->|"S3 API: places.pmtiles"| r2tiles
     cron9 --> trails
     manual --> trails
@@ -154,7 +155,7 @@ flowchart LR
 | `check elevation` | PR and push with changes in `workers/elevation/` | `cargo fmt`, `clippy` (also for wasm32), `cargo test`, `npm test` in `workerd` | — |
 | `deploy pages` | push to `master` (changed services), manually (everything) | tests of the service, build of `web/` and deploy; after Pages, deletion of the old Pages deploys and `prod check` (job `smoke`) | Pages, Workers |
 | `brouter tiles sync` | Monday 04:00 UTC, manually | incremental sync of the tiles | R2 `nakarte-tiles` |
-| `places tiles` | day 3 of a month 05:00 UTC, manually | builds the file of huts, campsites, shelters, water and viewpoints of the world from OpenStreetMap (QLever); stops if there are too few places | R2 `nakarte-tiles` |
+| `places tiles` | day 3 of a month 05:00 UTC, manually | builds the file of huts, campsites, shelters, water and viewpoints of the world from OpenStreetMap (Layercake and Overpass API); stops if there are too few places | R2 `nakarte-tiles` |
 | `trails tiles` | day 5 of a month 05:00 UTC, manually | builds the file of the main trails of the world from OpenStreetMap (Layercake and the planet file) with tippecanoe; stops if there are too few ways | R2 `nakarte-tiles` |
 | `elevation data` | manually | repack of HGT to `dem3/*` | R2 `nakarte-elevation` |
 | `strava heatmap check` | daily 05:17 UTC, manually | a heatmap tile through the proxy; fails without `session` | — |

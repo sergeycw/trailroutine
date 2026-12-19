@@ -17,7 +17,8 @@ jobs:
   build:
     if: github.repository == 'sergeycw/trailroutine'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # the Overpass answer for the shelters took up to 10 minutes on 2026-12-19
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: scripts/places
