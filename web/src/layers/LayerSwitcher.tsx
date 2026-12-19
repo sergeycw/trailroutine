@@ -5,7 +5,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { LabelTooltip } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 import { ControlPortal } from '@/map/control-portal';
 import { useAppStore } from '@/state/context';
 import { savedSelection } from '@/state/store';
@@ -14,15 +13,7 @@ import { CustomLayerDialog } from './CustomLayerDialog';
 import type { LayerDef } from './catalog';
 import { isCustomLayerCode } from './custom';
 import { LayerSearch, matches } from './LayerSearch';
-import {
-    CAPSULE_BUTTON,
-    circleTarget,
-    QuickBases,
-    QuickDated,
-    QuickOverlays,
-    ROW_CIRCLE_RING,
-    thumbnailOf,
-} from './QuickLayers';
+import { CAPSULE_BUTTON, circleTarget, QuickBases, QuickDated, QuickOverlays, thumbnailOf } from './QuickLayers';
 import { isColumnButton, QUICK_BASE_GROUPS, quickGroupOf } from './quick-layers';
 import { isListed } from './settings';
 
@@ -56,10 +47,12 @@ interface BaseSection {
     layers: LayerDef[];
 }
 
-function baseSections(bases: LayerDef[]): BaseSection[] {
-    const sections: BaseSection[] = QUICK_BASE_GROUPS.map((group) => ({
+// targets: the basemap of each circle (circleTarget), in the order of QUICK_BASE_GROUPS: the label has the image that
+// the circle has now
+function baseSections(bases: LayerDef[], targets: readonly string[]): BaseSection[] {
+    const sections: BaseSection[] = QUICK_BASE_GROUPS.map((group, index) => ({
         title: group.title ?? group.codes[0],
-        image: thumbnailOf(group.codes[0]),
+        image: thumbnailOf(targets[index]) ?? thumbnailOf(group.codes[0]),
         layers: bases.filter((layer) => group.codes.includes(layer.code)),
     }));
     sections.push({ title: 'Other', layers: bases.filter((layer) => !BASE_ORDER.includes(layer.code)) });
@@ -68,26 +61,11 @@ function baseSections(bases: LayerDef[]): BaseSection[] {
 
 // The image is from the build (scripts/layer-thumbnails.mjs), the list requests no tiles. Dated imagery has the icon of
 // its column button, a custom basemap has no image that the app knows
-//
-// The layer that a circle selects (circleTarget) has the image as a small circle: 24 px with the ring of the circles,
-// and the outline of the marked circle when it is on the map (owner 2026-12-19, variant 3, design
-// circle-layer-in-list). The radio button stays only at the basemap on the map: three marked radio buttons did not show
-// which basemap is on. The negative margin keeps the text of the row in line with the other rows
-function BasePreview({ layer, circle, onMap }: { layer: LayerDef; circle: boolean; onMap: boolean }) {
+
+function BasePreview({ layer }: { layer: LayerDef }) {
     const image = thumbnailOf(layer.code);
     if (image) {
-        return (
-            <img
-                src={image}
-                alt=""
-                draggable={false}
-                className={cn(
-                    'size-5 shrink-0 rounded-full object-cover',
-                    circle && ['-mx-0.5 size-6', ROW_CIRCLE_RING],
-                    circle && onMap && 'outline-solid outline-2 outline-primary outline-offset-1',
-                )}
-            />
-        );
+        return <img src={image} alt="" draggable={false} className="size-5 shrink-0 rounded-full object-cover" />;
     }
     const Icon = layer.dated ? SatelliteIcon : MapIcon;
     return <Icon aria-hidden="true" className="size-5 shrink-0 p-0.5 text-muted-foreground" />;
@@ -145,8 +123,8 @@ export function LayerSwitcher() {
         .filter((layer) => layer.isOverlay)
         .sort((a, b) => a.order - b.order || a.code.localeCompare(b.code));
 
-    const circleLayers = new Set(
-        QUICK_BASE_GROUPS.map((group) => circleTarget(group, layers, settings, selection.base, chosen)),
+    const circleTargets = QUICK_BASE_GROUPS.map((group) =>
+        circleTarget(group, layers, settings, selection.base, chosen),
     );
 
     function setListOpen(next: boolean) {
@@ -167,9 +145,8 @@ export function LayerSwitcher() {
     }
 
     function row(layer: LayerDef) {
-        const circle = !layer.isOverlay && circleLayers.has(layer.code);
         const text = (
-            <span className={cn(circle && 'font-medium')}>
+            <span>
                 {layer.title} <LayerHint layer={layer} />
             </span>
         );
@@ -186,9 +163,9 @@ export function LayerSwitcher() {
                         {text}
                     </label>
                 ) : (
-                    <label className={labelClass} data-layer={layer.code} data-circle={circle || undefined}>
+                    <label className={labelClass} data-layer={layer.code}>
                         <RadioGroupItem value={layer.code} />
-                        <BasePreview layer={layer} circle={circle} onMap={selection.base === layer.code} />
+                        <BasePreview layer={layer} />
                         {text}
                     </label>
                 )}
@@ -270,7 +247,7 @@ export function LayerSwitcher() {
                                             onValueChange={(code) => selectBase(String(code))}
                                             className="gap-0"
                                         >
-                                            {baseSections(bases).map((section) => (
+                                            {baseSections(bases, circleTargets).map((section) => (
                                                 <fieldset key={section.title}>
                                                     <legend className={SECTION_LABEL}>
                                                         {section.image && (

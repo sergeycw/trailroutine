@@ -136,36 +136,6 @@ describe('Basemap sections of the circles', () => {
     });
 });
 
-// spec map-layers, «The basemap of each circle in its section»
-describe('The basemap of each circle in its section', () => {
-    test('The layer of each circle in its section', async () => {
-        await renderApp(tiles, '#m=8/46/8&l=Of');
-        await pick('Yandex map');
-        await pick('ESRI Satellite');
-        await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
-        await expect.poll(() => location.hash).toContain('l=Of');
-        const switcher = (await openSwitcher()).element();
-        const circleRows = [...switcher.querySelectorAll('label[data-circle]')];
-        expect(circleRows.map((row) => row.getAttribute('data-layer'))).toEqual(['Of', 'Y', 'E']);
-        // one radio button is on: the basemap on the map
-        const checked = [...switcher.querySelectorAll('[role=radio][aria-checked=true]')];
-        expect(checked.map((radio) => radio.closest('label')?.getAttribute('data-layer'))).toEqual(['Of']);
-        // the image of a circle layer is a small circle with the ring of the circles; the outline only on the map
-        const image = (code: string) => {
-            const element = switcher.querySelector(`label[data-layer="${code}"] img`);
-            if (!element) {
-                throw new Error(`no image of ${code}`);
-            }
-            return getComputedStyle(element);
-        };
-        expect(image('Y').boxShadow).toMatch(/rgba\(0, 0, 0, 0\.45\) 0px 0px 0px 1\.5px/u);
-        expect(image('Y').width).toBe('24px');
-        expect(image('G').boxShadow).toBe('none');
-        expect(image('Of').outlineStyle).toBe('solid');
-        expect(image('Y').outlineStyle).toBe('none');
-    });
-});
-
 describe('All layers in one list', () => {
     test('Полный список', async () => {
         await renderApp(tiles);
@@ -288,16 +258,91 @@ describe('Search in the layer list', () => {
 describe('Name of a column button', () => {
     test('Name on hover', async () => {
         await renderApp(tiles);
-        const circle = page.getByRole('button', { name: 'Google Satellite', exact: true });
-        await userEvent.hover(circle);
-        // the text is only in the label: the circle has the name in aria-label
-        const label = page.getByText('Google Satellite', { exact: true });
+        const button = page.getByRole('button', { name: 'Strava heatmap (all)', exact: true });
+        await userEvent.hover(button);
+        // the text is only in the label: the button has the name in aria-label
+        const label = page.getByText('Strava heatmap (all)', { exact: true });
         await expect.element(label).toBeVisible();
         expect(label.element().getBoundingClientRect().right).toBeLessThan(
-            circle.element().getBoundingClientRect().left,
+            button.element().getBoundingClientRect().left,
         );
-        await userEvent.unhover(circle);
+        await userEvent.unhover(button);
         await expect.element(label).not.toBeInTheDocument();
+    });
+});
+
+// the group of a circle: a popover outside the column (portal)
+const group = () => document.querySelector<HTMLElement>('[data-slot=popover-content]');
+const groupItem = (code: string) => {
+    const item = group()?.querySelector<HTMLElement>(`button[data-layer="${code}"]`);
+    if (!item) {
+        throw new Error(`no ${code} in the group`);
+    }
+    return item;
+};
+const circleImage = (index: number) => circles()[index].querySelector('img')?.getAttribute('src');
+
+// spec map-layers, «Group of a basemap circle»
+describe('Group of a basemap circle', () => {
+    test('Group on hover', async () => {
+        await renderApp(tiles);
+        // the element, not the locator: the group has its own «Google Satellite»
+        const circle = page.getByRole('button', { name: 'Google Satellite', exact: true }).element();
+        await userEvent.hover(circle);
+        await expect.poll(group).not.toBeNull();
+        const codes = [...(group()?.querySelectorAll('button[data-layer]') ?? [])].map((item) =>
+            item.getAttribute('data-layer'),
+        );
+        expect(codes).toEqual(['L', 'E', 'I', 'S', 'S2']);
+        expect(groupItem('L').getAttribute('aria-current')).toBe('true');
+        expect(group()?.getBoundingClientRect().right).toBeLessThan(circle.getBoundingClientRect().left);
+        await userEvent.unhover(circle);
+        await expect.poll(group).toBeNull();
+    });
+
+    test('Choice in the group', async () => {
+        await renderApp(tiles);
+        await userEvent.hover(page.getByRole('button', { name: 'Google Map', exact: true }));
+        await expect.poll(group).not.toBeNull();
+        const yandex = groupItem('Y').querySelector('img')?.getAttribute('src');
+        groupItem('Y').click();
+        await expect.poll(() => location.hash).toContain('l=Y');
+        await expect.poll(group).toBeNull();
+        // the circle shows and selects the basemap of the choice
+        expect(names()[1]).toBe('Yandex map');
+        expect(circleImage(1)).toBe(yandex);
+    });
+
+    test('Long press opens the group', async () => {
+        await renderApp(tiles, '#m=8/46/8&l=Of');
+        const circle = circles()[2] as HTMLElement;
+        circle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true }));
+        await expect.poll(group, { timeout: 2000 }).not.toBeNull();
+        circle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', isPrimary: true }));
+        // the click after the long press selects nothing
+        circle.click();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(location.hash).toContain('l=Of');
+    });
+});
+
+// spec map-layers, «Превью подложек справа»
+describe('Image of a circle', () => {
+    test('Image of the circle after a choice in the list', async () => {
+        await renderApp(tiles, '#m=8/46/8&l=Of');
+        const google = circleImage(1);
+        await pick('Yandex map');
+        await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
+        await expect.poll(() => location.hash).toContain('l=Of');
+        const switcher = (await openSwitcher()).element();
+        const yandex = switcher.querySelector('label[data-layer="Y"] img')?.getAttribute('src');
+        expect(yandex).not.toBe(google);
+        expect(circleImage(1)).toBe(yandex);
+        // the label of the section has the image of its circle
+        const maps = [...switcher.querySelectorAll('fieldset')].find(
+            (section) => section.querySelector('legend')?.textContent?.trim() === 'Maps',
+        );
+        expect(maps?.querySelector('legend img')?.getAttribute('src')).toBe(yandex);
     });
 });
 
@@ -423,9 +468,15 @@ describe('Контраст кнопок столбца', () => {
             expect(shadow).toMatch(/rgba\(0, 0, 0, 0\.35\) 0px 1px 4px/u);
         }
         const group = page.getByRole('group', { name: 'Quick layers' }).element();
-        // the menus of the column are gone (design layers-one-list), only All layers opens a list
+        // the menus of the column are gone (design layers-one-list): the circles open their group (design
+        // circle-face-and-group), All layers opens the list
         const popups = [...group.querySelectorAll('button[aria-haspopup]')];
-        expect(popups.map((button) => button.getAttribute('aria-label'))).toEqual(['All layers']);
+        expect(popups.map((button) => button.getAttribute('aria-label'))).toEqual([
+            'OpenFreeMap Outdoor',
+            'Google Map',
+            'Google Satellite',
+            'All layers',
+        ]);
     });
 });
 
