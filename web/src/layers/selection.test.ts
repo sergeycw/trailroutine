@@ -33,7 +33,7 @@ describe('Слои в адресе', () => {
         expect(layers(param)?.selection.overlays).toEqual([]);
     });
 
-    test.each(['l=F', 'l=Y', 'l=Czt', 'l=M', 'l=О', 'l=T', 'l=', 'm=8/1/2'])(
+    test.each(['l=F', 'l=Q', 'l=Czt', 'l=M', 'l=О', 'l=T', 'l=', 'm=8/1/2'])(
         'Ссылка только с удалённым слоем: %s — l= игнорируется',
         (param) => {
             expect(layers(param)).toBeNull();
@@ -127,7 +127,7 @@ describe('сохранённый выбор', () => {
         // the default basemap is OpenFreeMap Outdoor (spec map-layers, «Подложка по умолчанию»)
         expect(DEFAULT_SELECTION).toEqual({ base: 'Of', overlays: [] });
         expect(validSelection(null, byCode)).toEqual(DEFAULT_SELECTION);
-        expect(validSelection({ base: 'Y', overlays: ['W', 'Hs', 'Hs', 'O'] }, byCode)).toEqual({
+        expect(validSelection({ base: 'Q', overlays: ['W', 'Hs', 'Hs', 'O'] }, byCode)).toEqual({
             base: 'Of',
             overlays: ['Hs'],
         });

@@ -6,6 +6,7 @@ import { PLACES_PROTOCOL, placesProtocol } from '@/layers/far-places';
 import { TRAILS_PROTOCOL, trailsProtocol } from '@/layers/far-trails';
 import { OUTDOOR_PROTOCOL, OUTDOOR_TERRAIN, outdoorProtocol } from '@/layers/outdoor-tiles';
 import { SPARSE_PROTOCOL, sparseProtocol } from '@/layers/sparse-tiles';
+import { YANDEX_PROTOCOL, yandexProtocol } from '@/layers/yandex-tiles';
 
 const TERRARIUM = { url: TERRARIUM_TILES, maxZoom: TERRARIUM_MAX_ZOOM, overzoom: 0 };
 
@@ -30,6 +31,7 @@ export function registerTileProtocols(
     trails?: Parameters<typeof trailsProtocol>[0],
 ) {
     lib.addProtocol(SPARSE_PROTOCOL, sparseProtocol(lib.AJAXError));
+    lib.addProtocol(YANDEX_PROTOCOL, yandexProtocol(lib.AJAXError));
     lib.addProtocol(PLACES_PROTOCOL, placesProtocol(places));
     lib.addProtocol(TRAILS_PROTOCOL, trailsProtocol(trails));
     lib.addProtocol(CONTOUR_PROTOCOL, contourProtocol(terrainTiles(TERRARIUM, transformRequest)));

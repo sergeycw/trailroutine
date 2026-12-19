@@ -41,6 +41,12 @@ const SAMPLES: [code: string, tile: [number, number, number], url: string][] = [
         'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/{date}' +
             '/GoogleMapsCompatible_Level12/8/87/151.png',
     ],
+    [
+        'Y',
+        [8, 151, 87],
+        'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x=151&y=87&z=8&scale=2&projection=web_mercator&lang=en',
+    ],
+    ['S', [8, 151, 87], 'https://core-sat.maps.yandex.net/tiles?l=sat&x=151&y=87&z=8'],
     ['G', [8, 151, 87], 'https://mt2.google.com/vt/lyrs=m@169000000&hl=en&x=151&y=87&z=8'],
     ['Gh', [8, 151, 87], 'https://mt2.google.com/vt/lyrs=h@169000000&hl=en&x=151&y=87&z=8'],
     ['L', [8, 151, 87], 'https://mt2.google.com/vt/lyrs=s&x=151&y=87&z=8'],
@@ -114,8 +120,8 @@ const SAMPLES: [code: string, tile: [number, number, number], url: string][] = [
 ];
 
 describe('Каталог слоёв', () => {
-    test('Список слоёв: 28 слоёв старого клиента, отмывка, горизонтали, Tracestrack, OpenFreeMap, Sentinel-2 и снимки по датам, без Яндекса, Slazav, Wikimapia и сетки', () => {
-        expect(catalog).toHaveLength(34);
+    test('Список слоёв: 30 слоёв старого клиента, отмывка, горизонтали, Tracestrack, OpenFreeMap, Sentinel-2 и снимки по датам, без Slazav, Wikimapia и сетки', () => {
+        expect(catalog).toHaveLength(36);
         const first = [...catalog].sort((a, b) => a.order - b.order).slice(0, 4);
         expect(first.map((layer) => layer.title)).toEqual([
             'Tracestrack Topo',
@@ -124,7 +130,7 @@ describe('Каталог слоёв', () => {
             'ESRI Satellite',
         ]);
         // Q and Z (Slazav) are removed on 2026-11-08: tiles.slazav.xyz answers 404 for all tiles
-        for (const code of ['Y', 'S', 'W', 'Ng', 'Q', 'Z']) {
+        for (const code of ['W', 'Ng', 'Q', 'Z']) {
             expect(byCode.has(code)).toBe(false);
         }
         expect(byCode.get('Hs')?.title).toBe('Relief shading');
@@ -161,8 +167,10 @@ describe('Каталог слоёв', () => {
             'Oso',
             'Otm',
             'P',
+            'S',
             'S2',
             'Tt',
+            'Y',
         ]);
     });
 
