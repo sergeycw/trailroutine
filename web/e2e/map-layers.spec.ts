@@ -99,10 +99,10 @@ test('Список слоёв', async ({ page }) => {
     const switcher = await openSwitcher(page);
     await switcher.getByText('Configure layers').click();
     const dialog = page.getByRole('dialog');
-    // the 34 catalog layers without the five buttons of the column (design custom-bases-in-list)
-    await expect(dialog.getByRole('checkbox')).toHaveCount(29);
+    // the 36 catalog layers without the five buttons of the column (design custom-bases-in-list)
+    await expect(dialog.getByRole('checkbox')).toHaveCount(31);
     await expect(dialog.getByRole('checkbox').first()).toHaveAccessibleName('Tracestrack Topo');
-    for (const title of ['Yandex map', 'Yandex Satellite', 'Wikimapia', 'Soviet topo maps grid']) {
+    for (const title of ['Wikimapia', 'Soviet topo maps grid']) {
         await expect(dialog.getByText(title, { exact: true })).toHaveCount(0);
     }
     await expect(dialog.getByText('Relief shading')).toBeVisible();
@@ -133,6 +133,18 @@ test('Link with ESRI or Bing Satellite', async ({ page, network }) => {
     expect(network.tilesOf('L')).toEqual([]);
 });
 
+test('Link with a Yandex layer', async ({ page, network }) => {
+    for (const [layers, code] of [
+        ['Y', 'Y'],
+        ['S/Hs', 'S'],
+    ]) {
+        await page.goto(`./#m=11/41.70000/44.75000&l=${layers}`);
+        await expect.poll(() => network.tilesOf(code).length).toBeGreaterThan(0);
+        expect(hashOf(page)).toContain(`l=${layers}`);
+        await expect(page.locator('.maplibregl-ctrl-attrib a[href^="https://yandex.ru/maps/"]')).toBeAttached();
+    }
+});
+
 test('Ссылка с удалённым слоем', async ({ page, network }) => {
     for (const layers of ['O/F', 'O/Wp']) {
         await page.goto(`./#m=8/49.73868/33.45886&l=${layers}`);
@@ -143,7 +155,7 @@ test('Ссылка с удалённым слоем', async ({ page, network }) 
 });
 
 test('Ссылка только с удалённым слоем', async ({ page, network }) => {
-    for (const layers of ['F', 'Y']) {
+    for (const layers of ['F', 'Q']) {
         await page.goto(`./#m=8/49.73868/33.45886&l=${layers}`);
         await expect.poll(() => hashOf(page)).toBe('#m=8/49.73868/33.45886&l=Of');
     }

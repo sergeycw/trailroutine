@@ -9,6 +9,7 @@ import { mapTileDrawn, withOutdoorTiles } from '@/layers/outdoor-tiles';
 import { providePoiIcon } from '@/layers/poi-icons';
 import { withSparseTiles } from '@/layers/sparse-tiles';
 import { buildStyle, layerCodeOfSource } from '@/layers/style';
+import { withYandexTiles } from '@/layers/yandex-tiles';
 import { editSources } from '@/routing/edit-style';
 import { MapEditor } from '@/routing/MapEditor';
 import { PendingLegsOnMap } from '@/routing/PendingLegsOnMap';
@@ -103,7 +104,10 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     const editColor = trackColor(tracks.find((track) => track.id === editTrackId)?.color);
     const editData = useMemo(() => editSources(routeEdit, editColor, routeDrag), [routeEdit, editColor, routeDrag]);
     const ticks = useMemo(() => ticksData(tracks, ticksZoom), [tracks, ticksZoom]);
-    const requestTiles = useMemo(() => withSparseTiles(withOutdoorTiles(transformRequest)), [transformRequest]);
+    const requestTiles = useMemo(
+        () => withYandexTiles(withSparseTiles(withOutdoorTiles(transformRequest))),
+        [transformRequest],
+    );
     const mapStyle = useMemo(() => {
         // the dated imagery layer without a date does not go into the style: tiles for a random date do not load
         // (design add-dated-imagery)

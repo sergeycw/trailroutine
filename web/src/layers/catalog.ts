@@ -1,8 +1,8 @@
 import type { RasterDEMSourceSpecification, RasterSourceSpecification, VectorSourceSpecification } from 'maplibre-gl';
 
 // The catalog of raster and vector layers of the new app: the data of the old src/layers.js, converted to MapLibre
-// sources (design add-web-map-layers, «Каталог»), and the new layers (for example Of and Ct). No Yandex (Y, S:
-// EPSG:3395), Wikimapia (W) and the Ng grid: owner decisions (record-new-ui-decisions). The module has no app imports:
+// sources (design add-web-map-layers, «Каталог»), and the new layers (for example Of and Ct). No Wikimapia (W) and
+// the Ng grid: owner decisions (record-new-ui-decisions). Yandex (Y, S) is back with add-yandex-layers. The module has no app imports:
 // e2e (Node) imports it too, to know which tiles to replace with the fixture.
 //
 // Conversion of the Leaflet options: the MapLibre map zoom is 1 less than the Leaflet zoom, the tile numbers are the
@@ -89,12 +89,14 @@ const ORDER = [
     'E',
     'S2',
     'Hls',
+    'S',
     'Co',
     'Otm',
     'Ocm',
     'Oso',
     'L',
     'I',
+    'Y',
     'G',
     'P',
     '#custom-bottom',
@@ -124,6 +126,8 @@ const ORDER = [
 export const CUSTOM_BOTTOM_ORDER = ORDER.indexOf('#custom-bottom') + 1;
 export const CUSTOM_TOP_ORDER = ORDER.indexOf('#custom-top') + 1;
 
+// the attribution of the old client (src/layers.js, git show 015be893)
+const YANDEX_ATTRIBUTION = '<a href="https://yandex.ru/maps/">Yandex</a>';
 const OSM_ATTRIBUTION = '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>';
 // The Topo attribution is word for word from the Tracestrack terms, section 5
 // (https://www.tracestrack.com/terms-of-service/, checked 2026-10-10, design map-chrome): the tiles are under CC BY
@@ -366,6 +370,37 @@ function definitions(env: CatalogEnv): Def[] {
                 ),
                 HLS_ATTRIBUTION,
                 { maxzoom: HLS_MAX_ZOOM },
+            ),
+        },
+        {
+            code: 'Y',
+            title: 'Yandex map',
+            group: 'Default layers',
+            isOverlay: false,
+            isDefault: true,
+            // the address of the old client with projection=web_mercator: with it the server gives Web Mercator tiles
+            // (checked against OpenStreetMap tiles on 2026-12-19), without it EPSG:3395. scale=2 is a 512 px tile with
+            // the same look: sharp on a retina screen (design add-yandex-layers)
+            source: raster(
+                [
+                    'https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=2' +
+                        `&projection=web_mercator&lang=${encodeURIComponent(env.language)}`,
+                ],
+                YANDEX_ATTRIBUTION,
+            ),
+        },
+        {
+            code: 'S',
+            title: 'Yandex Satellite',
+            group: 'Default layers',
+            isOverlay: false,
+            isDefault: true,
+            // EPSG:3395 only: the tiles go through yandex-tiles.ts, which draws them in Web Mercator. 404 for a place
+            // without imagery
+            source: raster(
+                ['https://core-sat.maps.yandex.net/tiles?l=sat&x={x}&y={y}&z={z}'],
+                '<a href="https://yandex.ru/maps/?l=sat">Yandex</a>',
+                { maxzoom: 19 },
             ),
         },
         {

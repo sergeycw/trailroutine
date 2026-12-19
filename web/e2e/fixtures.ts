@@ -165,7 +165,7 @@ function templateToRegExp(template: string) {
         .replace(/\\\{quadkey\\\}/g, '[0-3]*')
         .replace(/\\\{ratio\\\}/g, '(?:@2x)?')
         .replace(/\\\{date\\\}/g, '\\d{4}-\\d{2}-\\d{2}')
-        .replace(/hl=LANG/g, 'hl=[^&]*');
+        .replace(/(hl|lang)=LANG/g, '$1=[^&]*');
     return new RegExp(`^${pattern}$`);
 }
 
