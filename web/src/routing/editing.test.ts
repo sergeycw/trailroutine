@@ -6,9 +6,10 @@ import { memoryStorage } from '@/test/memory-storage';
 import { createTrackActions } from '@/tracks/actions';
 import { type Place, SETTLEMENT_REACH } from '@/tracks/auto-name';
 import { geoData, type LatLng } from '@/tracks/model';
-import { RoutingError } from './brouter';
+import { type Activity, getActivity, RoutingError } from './brouter';
 import { createRouteEditing } from './editing';
 import { fromSegment, type LegStats } from './line';
+import { withHikingOptions } from './options';
 import type { Router } from './router';
 
 // Scenarios of the specs route-editing, routing and tracks on the connection between the editor and the store: the
@@ -45,6 +46,7 @@ function setup(
     });
     const calls: Call[] = [];
     let warmUps = 0;
+    const warmUpPlaces: Array<Parameters<Router['warmUp']>[0]> = [];
     const router: Router = {
         route: (from, to, _activity, signal) =>
             new Promise((resolve, reject) => {
@@ -56,8 +58,9 @@ function setup(
                 });
                 signal?.addEventListener('abort', () => reject(signal.reason));
             }),
-        warmUp: () => {
+        warmUp: (near) => {
             warmUps += 1;
+            warmUpPlaces.push(near);
         },
         isReachable: async () => true,
         status: () => 'ready',
@@ -80,7 +83,7 @@ function setup(
         notify: () => {},
         location: () => ({ origin: '', pathname: '', hash: '' }),
     });
-    return { store, editing, actions, calls, messages, storage, warmUps: () => warmUps };
+    return { store, editing, actions, calls, messages, storage, warmUps: () => warmUps, warmUpPlaces };
 }
 
 const tracks = (ctx: ReturnType<typeof setup>) => ctx.store.getState().tracks;
@@ -354,6 +357,16 @@ describe('Выбор активности', () => {
         const ctx = setup('mtb', { 'nakarte-web:routing-activity': 'mtb' });
         ctx.editing.warmUp();
         expect(ctx.warmUps()).toBe(1);
+    });
+
+    test('прогрев идёт в центр карты с настройками следующего отрезка', () => {
+        const ctx = setup('hiking');
+        ctx.store.getState().setView({ lat: 42.66, lng: 44.64, zoom: 13 });
+        ctx.editing.prepare();
+        expect(ctx.warmUpPlaces[0]?.at).toEqual({ lat: 42.66, lng: 44.64 });
+        expect(ctx.warmUpPlaces[0]?.activity).toEqual(
+            withHikingOptions(getActivity('hiking') as Activity, ctx.store.getState().hikingOptions),
+        );
     });
 
     test('Наведение на «New track»', () => {

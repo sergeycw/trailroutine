@@ -10,7 +10,7 @@ import { createRouteEditor, type End, type RouteEditor } from './editor';
 import { fromSegment, type RouteLine, type SegmentRoute, settledRoute, toSegment } from './line';
 import { cutLine, joinLines, joinSeam, type LinePlace } from './line-tools';
 import { type HikingOptions, saveHikingOptions, withHikingOptions } from './options';
-import { type Router, routerDownHint } from './router';
+import { type Router, routerDownHint, type WarmUpPlace } from './router';
 
 // The connection between the editor and the store, without React, as createTrackActions (design add-web-route-editor,
 // «Связь со стором и картой»). An editor lives longer than editing: after the exit it waits for router responses and
@@ -264,10 +264,20 @@ export function createRouteEditing({
         }
     }
 
+    // the warm-up route goes to the map center with the options of the next leg
+    function warmUpPlace(): WarmUpPlace | undefined {
+        const activity = getActivity(state().routingActivity);
+        if (!activity) {
+            return undefined;
+        }
+        const { lat, lng } = state().view;
+        return { at: { lat, lng }, activity: withHikingOptions(activity, state().hikingOptions) };
+    }
+
     // the engine start is idempotent: a second call returns the same start
     function prepare() {
         if (state().routingActivity) {
-            router.warmUp();
+            router.warmUp(warmUpPlace());
         }
     }
 
@@ -606,7 +616,7 @@ export function createRouteEditing({
             state().setRoutingActivity(id);
             saveActivity(storage, id);
             if (id) {
-                router.warmUp();
+                router.warmUp(warmUpPlace());
             }
         },
         // at a page load the engine warms up only for an activity that the user selected: the default activity of a
@@ -614,7 +624,7 @@ export function createRouteEditing({
         // browser-routing-engine, «Запуск движка при выборе активности»)
         warmUp() {
             if (state().routingActivity && savedActivity(storage)) {
-                router.warmUp();
+                router.warmUp(warmUpPlace());
             }
         },
         // the user is about to draw (the pointer or the focus is on «New track»): the engine loads before the first

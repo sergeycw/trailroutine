@@ -4,8 +4,8 @@ import { enginePaths } from '@/engine/cheerpj-router';
 import { createEngine } from '@/engine/engine';
 
 // The engine test bench (engine-bench.html): cold start, route time and the block of the main
-// thread. Address parameters: backend=worker|main-thread (worker by default), q=<BRouter request>,
-// runs=<number of routes>. The result is JSON in <pre> and window.__bench.
+// thread. Address parameters: backend=worker|main-thread (worker by default), q=<BRouter request> (can repeat:
+// one run routes each q in order), runs=<number of runs>. The result is JSON in <pre> and window.__bench.
 // A MessageChannel ping measures the block: in a background tab rAF does not tick (AGENTS.md, CheerpJ).
 
 // The test area of the tests and the bench: Tbilisi, from ~41.687, 44.776 to the Mtatsminda TV tower, tile E40_N40.
@@ -56,7 +56,10 @@ function startPinger() {
 async function run() {
     const params = new URLSearchParams(location.search);
     const backendName = params.get('backend') ?? 'worker';
-    const query = params.get('q') ?? DEFAULT_QUERY;
+    const queries = params.getAll('q');
+    if (queries.length === 0) {
+        queries.push(DEFAULT_QUERY);
+    }
     const runs = Number(params.get('runs') ?? 2);
     const paths = enginePaths(config.routingEngineRuntimeUrl, config.routingTilesPath);
     const backend: () => EngineBackend =
@@ -72,16 +75,19 @@ async function run() {
 
     const routes = [];
     for (let i = 0; i < runs; i++) {
-        t = performance.now();
-        const geojson = await engine.route(query);
-        const ms = Math.round(performance.now() - t);
-        const feature = JSON.parse(geojson).features[0];
-        routes.push({
-            ms,
-            points: feature.geometry.coordinates.length,
-            length: feature.properties['track-length'],
-            blocking: pinger.take(),
-        });
+        for (const [index, query] of queries.entries()) {
+            t = performance.now();
+            const geojson = await engine.route(query);
+            const ms = Math.round(performance.now() - t);
+            const feature = JSON.parse(geojson).features[0];
+            routes.push({
+                query: index,
+                ms,
+                points: feature.geometry.coordinates.length,
+                length: feature.properties['track-length'],
+                blocking: pinger.take(),
+            });
+        }
     }
     result.routes = routes;
     pinger.stop();

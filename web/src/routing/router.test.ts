@@ -90,6 +90,44 @@ describe('Выбор движка флагом конфигурации', () => 
     });
 });
 
+// spec browser-routing-engine, «Прогрев маршрутом в центре карты»
+describe('Прогрев маршрутом в центре карты', () => {
+    const CENTER = { lat: 41.692, lng: 44.765 };
+
+    function browserRouter(engine: Engine) {
+        return createRouter({ engine: 'browser', routingServer: '', fetch: noFetch, getEngine: () => engine });
+    }
+
+    test('Первый отрезок на прогретом движке', () => {
+        const engine = fakeEngine(async () => ROUTE);
+        const router = browserRouter(engine);
+        router.warmUp({ at: CENTER, activity: HIKING });
+        expect(engine.start).toHaveBeenCalledOnce();
+        expect(engine.route).toHaveBeenCalledOnce();
+        const params = new URLSearchParams(engine.route.mock.calls[0][0]);
+        expect(params.get('lonlats')).toBe('44.765000,41.692000|44.763000,41.692000');
+        expect(params.get('profile')).toBe(HIKING.profile);
+        router.warmUp({ at: TO, activity: HIKING });
+        expect(engine.route).toHaveBeenCalledOnce();
+    });
+
+    test('после отрезка пользователя прогрева нет', async () => {
+        const engine = fakeEngine(async () => ROUTE);
+        const router = browserRouter(engine);
+        await router.route(FROM, TO, HIKING);
+        router.warmUp({ at: CENTER, activity: HIKING });
+        expect(engine.route).toHaveBeenCalledOnce();
+    });
+
+    test('ошибка прогрева не видна', async () => {
+        const engine = fakeEngine(async () => {
+            throw new Error('no track found');
+        });
+        browserRouter(engine).warmUp({ at: CENTER, activity: HIKING });
+        await expect(engine.route.mock.results[0].value).rejects.toThrow('no track found');
+    });
+});
+
 describe('Недоступный роутер', () => {
     test('сервер не отвечает — роутер недоступен', async () => {
         const fetch: typeof globalThis.fetch = async () => {
