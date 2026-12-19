@@ -12,13 +12,30 @@ export interface Router {
     // kind 'preview': a route for the drag preview, not for the line (MapEditor); the routers handle it as any route,
     // the fake router of the tests keeps it apart
     route(from: LatLng, to: LatLng, activity: Activity, signal?: AbortSignal, kind?: 'preview'): Promise<Route>;
-    // warm-up on activity selection: the engine runtime loads before the first click (spec browser-routing-engine)
-    warmUp(): void;
+    // warm-up on activity selection: the engine runtime loads before the first click; with near, the engine also
+    // calculates one short route there in the background (spec browser-routing-engine)
+    warmUp(near?: WarmUpPlace): void;
     // is the router alive: a new check when the routing menu opens (spec routing, «Недоступный роутер»)
     isReachable(): Promise<boolean>;
     // the engine state for the routing button; the server has nothing to load, so it is always ready
     status(): EngineStatus;
     subscribe(listener: () => void): () => void;
+}
+
+// the place of the warm-up route: the map center and the activity of the next leg
+export interface WarmUpPlace {
+    at: LatLng;
+    activity: Activity;
+}
+
+// The first route on a started engine is slow: 2.4-3.1 s against 0.13-0.25 s for the next ones (engine bench on
+// prod, design warm-up-first-leg). Most of it is the warm-up of BRouter in CheerpJ, the rest is the first reads of
+// the road tiles near the place. A short route at the map center pays for both, so the first leg of the user is fast.
+// 0.002° of longitude is ~150 m in the Caucasus: long enough for a real route, short enough to calculate quickly.
+const WARM_UP_OFFSET = 0.002;
+
+function warmUpEnd({ lat, lng }: LatLng): LatLng {
+    return { lat, lng: lng + (lng > 0 ? -WARM_UP_OFFSET : WARM_UP_OFFSET) };
 }
 
 export interface RouterOptions {
@@ -39,8 +56,11 @@ function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
 
 export function createRouter({ engine, routingServer, fetch, getEngine }: RouterOptions): Router {
     if (engine === 'browser') {
+        // one warm-up route per page load, and none after a route of the user: then the engine is already warm
+        let warmed = false;
         return {
             async route(from, to, activity, signal) {
+                warmed = true;
                 let geojson: string;
                 try {
                     geojson = await getEngine().route(routeQuery(from, to, activity), signal);
@@ -55,10 +75,15 @@ export function createRouter({ engine, routingServer, fetch, getEngine }: Router
                 }
                 return parseRoute(geojson, from, to);
             },
-            warmUp() {
-                getEngine()
-                    .start()
-                    .catch(() => {});
+            warmUp(near) {
+                const browserEngine = getEngine();
+                browserEngine.start().catch(() => {});
+                if (!near || warmed) {
+                    return;
+                }
+                warmed = true;
+                // the queue runs the warm-up before a leg that comes later; nobody sees its result or its error
+                browserEngine.route(routeQuery(near.at, warmUpEnd(near.at), near.activity)).catch(() => {});
             },
             // a not yet started engine counts as alive: it starts on the first route (isEngineFailed of the old client)
             isReachable: async () => getEngine().status() !== 'failed',
