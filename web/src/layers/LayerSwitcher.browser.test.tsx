@@ -136,6 +136,36 @@ describe('Basemap sections of the circles', () => {
     });
 });
 
+// spec map-layers, «The basemap of each circle in its section»
+describe('The basemap of each circle in its section', () => {
+    test('The layer of each circle in its section', async () => {
+        await renderApp(tiles, '#m=8/46/8&l=Of');
+        await pick('Yandex map');
+        await pick('ESRI Satellite');
+        await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
+        await expect.poll(() => location.hash).toContain('l=Of');
+        const switcher = (await openSwitcher()).element();
+        const circleRows = [...switcher.querySelectorAll('label[data-circle]')];
+        expect(circleRows.map((row) => row.getAttribute('data-layer'))).toEqual(['Of', 'Y', 'E']);
+        // one radio button is on: the basemap on the map
+        const checked = [...switcher.querySelectorAll('[role=radio][aria-checked=true]')];
+        expect(checked.map((radio) => radio.closest('label')?.getAttribute('data-layer'))).toEqual(['Of']);
+        // the image of a circle layer is a small circle with the ring of the circles; the outline only on the map
+        const image = (code: string) => {
+            const element = switcher.querySelector(`label[data-layer="${code}"] img`);
+            if (!element) {
+                throw new Error(`no image of ${code}`);
+            }
+            return getComputedStyle(element);
+        };
+        expect(image('Y').boxShadow).toMatch(/rgba\(0, 0, 0, 0\.45\) 0px 0px 0px 1\.5px/u);
+        expect(image('Y').width).toBe('24px');
+        expect(image('G').boxShadow).toBe('none');
+        expect(image('Of').outlineStyle).toBe('solid');
+        expect(image('Y').outlineStyle).toBe('none');
+    });
+});
+
 describe('All layers in one list', () => {
     test('Полный список', async () => {
         await renderApp(tiles);

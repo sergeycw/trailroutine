@@ -48,6 +48,10 @@ const PRESSED =
 // own shadow
 const CIRCLE_RING = 'shadow-[0_0_0_1.5px_rgb(0_0_0/0.45),0_1px_4px_rgb(0_0_0/0.35)]!';
 
+// The same ring for the small circle of a row in All layers (design circle-layer-in-list): a smaller shadow, as the
+// image is 24 px, not 36 px
+export const ROW_CIRCLE_RING = 'shadow-[0_0_0_1.5px_rgb(0_0_0/0.45),0_1px_3px_rgb(0_0_0/0.3)]';
+
 // The layers of a group that its button can select: no layer that is unchecked in Configure layers (the check box of a
 // group layer is on by default, listedByDefault), except the layer that is on the map now and the first layer of the
 // group, which is the button itself
@@ -63,6 +67,28 @@ function choices(
     });
 }
 
+// The layer that a click on a basemap circle selects. selected is the basemap on the map, chosen is the user selection:
+// during a basemap fallback (Of → Tt), the map shows the fallback basemap, and the selection is the basemap that the
+// fallback started from. The click target is the user selection, not the fallback basemap: otherwise a click on the
+// marked topo map circle during the OpenFreeMap fallback would record Tracestrack as the selection and would continue
+// to spend its quota (diff review of openfreemap-default-basemap). All layers marks the same layer in the section of
+// the circle (design circle-layer-in-list)
+export function circleTarget(
+    group: QuickLayerGroup,
+    layers: ReadonlyMap<string, LayerDef>,
+    settings: LayerSettings,
+    selected: string,
+    chosen: string,
+): string {
+    const current = group.codes.includes(selected) ? selected : undefined;
+    return quickTarget(
+        group,
+        settings.quickLayers,
+        group.codes.includes(chosen) ? chosen : current,
+        choices(group, layers, settings, current),
+    );
+}
+
 // The three circles are always the same types QUICK_BASE_GROUPS (owner 2026-10-28), even if Configure layers hides the
 // basemap of a circle: this is a column function, as QuickDated. A circle is a type, not a basemap (owner 2026-10-29,
 // design quick-layer-menus): the image is of the first basemap of the group, the circle is marked for any basemap of
@@ -75,8 +101,6 @@ function QuickBase({ group }: { group: QuickLayerGroup }) {
     const layers = useAppStore((state) => state.layers);
     const settings = useAppStore((state) => state.settings);
     const selected = useAppStore((state) => state.selection.base);
-    // the user selection: during a basemap fallback (Of → Tt), the map shows the fallback basemap, and the selection is
-    // the basemap that the fallback started from
     const chosen = useAppStore((state) => savedSelection(state).base);
     const selectBase = useAppStore((state) => state.selectBase);
     const main = layers.get(group.codes[0]);
@@ -84,15 +108,7 @@ function QuickBase({ group }: { group: QuickLayerGroup }) {
         return null;
     }
     const current = group.codes.includes(selected) ? selected : undefined;
-    // the click target is the user selection, not the fallback basemap: otherwise a click on the marked topo map circle
-    // during the OpenFreeMap fallback would record Tracestrack as the selection and would continue to spend its quota
-    // (diff review of openfreemap-default-basemap)
-    const target = quickTarget(
-        group,
-        settings.quickLayers,
-        group.codes.includes(chosen) ? chosen : current,
-        choices(group, layers, settings, current),
-    );
+    const target = circleTarget(group, layers, settings, selected, chosen);
     const title = layers.get(target)?.title ?? main.title;
     return (
         <LabelTooltip label={title}>
