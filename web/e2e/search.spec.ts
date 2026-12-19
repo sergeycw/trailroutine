@@ -52,7 +52,7 @@ test('Измерить расстояние', async ({ page }) => {
     await clickMap(page, { dx: -170, dy: 40 });
     await clickMap(page, { dx: 170, dy: 40 });
     await expect(page.getByTestId('ruler-length')).toHaveText(/^1\.2\d km$/u);
-    await page.getByRole('button', { name: 'Finish measuring' }).click();
+    await page.getByRole('button', { name: 'Close ruler' }).click();
     await expect(page.getByTestId('ruler-panel')).toHaveCount(0);
     // the measurement is not in the track list
     await expect(page.getByRole('button', { name: 'Tracks', exact: true })).toBeVisible();
