@@ -257,7 +257,7 @@
 
 ### Requirement: Превью подложек справа
 
-Справа сверху над кнопками карты приложение SHALL показывать три круга по типу подложек — топокарта, обычная карта, спутник — с картинками OpenFreeMap Outdoor, Google Map и Google Satellite, даже если подложка скрыта в Configure layers. Круг SHALL быть отмечен, когда выбрана подложка его группы; при подложке вне групп не отмечен ни один. Превью SHALL NOT запрашивать тайлы: картинки — из сборки. Название подложки, которую выберет нажатие, — подсказкой и в `aria-label`.
+Справа сверху над кнопками карты приложение SHALL показывать три круга по типу подложек — топокарта, обычная карта, спутник, — даже если подложка скрыта в Configure layers. Картинка круга — подложка, которую выберет нажатие, в углу — метка группы. Круг SHALL быть отмечен, когда выбрана подложка его группы; при подложке вне групп не отмечен ни один. Превью SHALL NOT запрашивать тайлы: картинки — из сборки. Название подложки, которую выберет нажатие, — подсказкой и в `aria-label`.
 
 #### Scenario: Подложка по превью
 
@@ -288,6 +288,11 @@
 
 - **WHEN** приложение открыто по адресу с `l=O`
 - **THEN** три превью видны, тайлы OpenFreeMap Outdoor, Google Map и Google Satellite не запрашиваются
+
+#### Scenario: Картинка круга после выбора в списке
+
+- **WHEN** пользователь выбирает в `All layers` «Yandex map», затем нажимает круг топокарты
+- **THEN** у круга обычной карты картинка Yandex map, у раздела «Maps» в `All layers` — тоже
 
 ### Requirement: Переключатели оверлеев справа
 
@@ -527,12 +532,12 @@ While the basemap is «Satellite by date», the date button SHALL show «No imag
 
 ### Requirement: Name of a column button
 
-When the pointer is over a button of the layer column or the keyboard focus is on it, the app SHALL show its name in a glass label to the left of it. The name of a basemap circle and of the heatmap button is the layer that a press selects. The label SHALL NOT get clicks of the map.
+When the pointer is over the heatmap button or the dated imagery button, or the keyboard focus is on it, the app SHALL show its name in a glass label to the left of it. The name of the heatmap button is the layer that a press selects. A basemap circle SHALL show its group instead of the label. The label SHALL NOT get clicks of the map.
 
 #### Scenario: Name on hover
 
-- **WHEN** the pointer comes over the satellite circle
-- **THEN** the label «Google Satellite» shows to the left of the circle, and it goes away with the pointer
+- **WHEN** the pointer comes over the heatmap button
+- **THEN** the label «Strava heatmap (all)» shows to the left of the button, and it goes away with the pointer
 
 ### Requirement: Search in the layer list
 
@@ -757,11 +762,21 @@ Under `Basemaps` in `All layers`, the basemaps SHALL be in one section for each 
 - **WHEN** the user selects «Yandex map» in the section «Maps», clicks the topo map circle, then the map circle
 - **THEN** the basemap is Yandex map, the address has `l=Y`
 
-### Requirement: The basemap of each circle in its section
+### Requirement: Group of a basemap circle
 
-In each section of a circle in `All layers`, the basemap that a click on the circle selects SHALL have its image as a small circle with the ring of the circles and its name in medium weight. When it is on the map, its image SHALL also have the outline of the marked circle. Only the basemap on the map SHALL have a marked radio button.
+When the pointer is over a basemap circle, the keyboard focus is on it or a finger presses it for 500 ms, the app SHALL show the group of the circle to the left of it: the basemaps that the circle can select, with images and names. The basemap of the circle SHALL have the outline of a marked circle. A choice in the group SHALL select the basemap and close the group. A press on the circle SHALL NOT open the group; a long press SHALL NOT select a basemap.
 
-#### Scenario: The layer of each circle in its section
+#### Scenario: Group on hover
 
-- **WHEN** the user selects «Yandex map» and «ESRI Satellite» in `All layers`, clicks the topo map circle and opens `All layers`
-- **THEN** OpenFreeMap Outdoor, Yandex map and ESRI Satellite have the image with the ring; only OpenFreeMap Outdoor has the outline and the marked radio button
+- **WHEN** the pointer comes over the satellite circle
+- **THEN** to the left of the circle there are Google Satellite, ESRI Satellite, Bing Satellite, Yandex Satellite and Sentinel-2 cloudless, Google Satellite has the outline; the group goes away with the pointer
+
+#### Scenario: Choice in the group
+
+- **WHEN** the user opens the group of the map circle and selects «Yandex map»
+- **THEN** the basemap is Yandex map, the address has `l=Y`, the group is closed, the circle has the name and the image of Yandex map
+
+#### Scenario: Long press opens the group
+
+- **WHEN** a finger presses the satellite circle for 500 ms
+- **THEN** the group of the circle opens, and the basemap does not change
