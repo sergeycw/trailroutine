@@ -1,12 +1,13 @@
-import { CheckIcon, ListPlusIcon, Redo2Icon, RulerIcon, Undo2Icon } from 'lucide-react';
+import { CheckIcon, Redo2Icon, RulerIcon, Undo2Icon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { useAppStore } from '@/state/context';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import { useRouteEditing } from './editing-context';
 
-// The row of the ruler in place of the search (design modes-and-ruler): the length, Undo and Redo, «Keep as track» and
-// the check mark that ends the measurement. No color, name, routing and «Share» of the editor row (EditPanel): the line
+// The row of the ruler in place of the search (design modes-and-ruler): the length, Undo and Redo, the cross that drops
+// the measurement and the blue «Save», which makes a track of it. The blue button saves, as «Done» of the editor does: a
+// blue check mark that dropped the line lost measurements of users (design ruler-save-button). No color, name, routing and «Share» of the editor row (EditPanel): the line
 // is temporary and its legs are straight. Below 640 px it is two lines, as the editor row (design phone-pass).
 export function RulerPanel() {
     const editing = useRouteEditing();
@@ -34,7 +35,6 @@ export function RulerPanel() {
                     <Button
                         variant="ghost"
                         size="icon-sm"
-                        className="max-sm:ml-auto"
                         aria-label="Undo"
                         disabled={!edit.canUndo}
                         onClick={editing.undo}
@@ -53,26 +53,22 @@ export function RulerPanel() {
                         <Redo2Icon />
                     </Button>
                 </LabelTooltip>
-                {/* a text button also on a phone: it is the only way to save the line */}
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={edit.line.waypoints.length < 2}
-                    onClick={editing.keepMeasurement}
-                >
-                    <ListPlusIcon />
-                    Keep as track
-                </Button>
             </div>
-            <LabelTooltip label="Finish measuring (Esc)" side="bottom">
+            <LabelTooltip label="Close ruler (Esc)" side="bottom">
+                <Button variant="ghost" size="icon-sm" aria-label="Close ruler" onClick={editing.stop}>
+                    <XIcon />
+                </Button>
+            </LabelTooltip>
+            <LabelTooltip label="Save as track" side="bottom">
                 <Button
                     size="sm"
                     className="max-sm:w-9 max-sm:px-0 touch:max-sm:w-11"
-                    aria-label="Done, finish measuring"
-                    onClick={editing.stop}
+                    aria-label="Save as track"
+                    disabled={edit.line.waypoints.length < 2}
+                    onClick={editing.keepMeasurement}
                 >
                     <CheckIcon />
-                    <span className="max-sm:hidden">Done</span>
+                    <span className="max-sm:hidden">Save</span>
                 </Button>
             </LabelTooltip>
         </div>

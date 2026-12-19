@@ -443,7 +443,7 @@ export function createRouteEditing({
             ]);
             addSegment(track.id);
         },
-        // «Keep as track»: the measured line becomes an ordinary track with a palette color and a name as of «New
+        // «Save as track»: the measured line becomes an ordinary track with a palette color and a name as of «New
         // track», and the edit ends: its card shows that the track is in the list
         keepMeasurement() {
             const measured = current && isTemporary(current.trackId) ? line() : null;
