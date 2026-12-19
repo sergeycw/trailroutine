@@ -30,7 +30,7 @@
 | Stadia | Stamen Terrain и др. | 200 тыс. кредитов ([цены](https://stadiamaps.com/pricing/)) | коммерческое запрещено, спутника на бесплатном нет | `*` | нет |
 | Esri World Imagery | спутник | официально — ключ ArcGIS, 2 млн тайлов ([цены](https://location.arcgis.com/pricing/)) | Esri Master License; доступ без ключа — не проверено | `*` | `E` без ключа |
 
-## Риски уже подключённого (владелец не решал)
+## Риски уже подключённого (владелец 2026-12-19: принять риск, см. backlog)
 
 - Google (`G`, `Gh`, `L`, `P`) — прямые тайлы `mt*.google.com` без лицензии Maps Platform; условия запрещают скрейпинг, кеш и показ Street View рядом с не-Google картой ([условия](https://cloud.google.com/maps-platform/terms), «No Use With Non-Google Maps»). Последнее касается и функции Street View.
 - Bing (`I`, `Gbt`) — без ключа; бесплатные Basic-аккаунты Bing Maps for Enterprise работали до 30.06.2025 ([лицензии](https://microsoft.com/en-us/maps/bing-maps/licensing/bing-maps-for-enterprise)).
