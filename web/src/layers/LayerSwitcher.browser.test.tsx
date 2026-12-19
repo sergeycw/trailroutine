@@ -111,6 +111,31 @@ describe('Подложка и оверлеи', () => {
     });
 });
 
+// spec map-layers, «Basemap sections of the circles»
+describe('Basemap sections of the circles', () => {
+    test('Sections of the circles', async () => {
+        await renderApp(tiles, '#m=8/46/8&l=Of');
+        const switcher = await openSwitcher();
+        const sections = [...switcher.getByRole('group', { name: 'Basemaps' }).element().querySelectorAll('fieldset')];
+        expect(sections.map((section) => section.querySelector('legend')?.textContent?.trim())).toEqual([
+            'Topo maps',
+            'Maps',
+            'Satellite',
+            'Other',
+        ]);
+        expect(rowNames(switcher, 'Maps')).toEqual(['Google Map', 'Yandex map', 'OpenStreetMap', 'Google Terrain']);
+        expect(rowNames(switcher, 'Other')).toEqual(['Satellite by date']);
+    });
+
+    test('A section choice is the map of its circle', async () => {
+        await renderApp(tiles, '#m=8/46/8&l=Of');
+        await pick('Yandex map');
+        await page.getByRole('button', { name: 'OpenFreeMap Outdoor' }).click();
+        await page.getByRole('button', { name: 'Yandex map' }).click();
+        await expect.poll(() => location.hash).toContain('l=Y');
+    });
+});
+
 describe('All layers in one list', () => {
     test('Полный список', async () => {
         await renderApp(tiles);
@@ -174,8 +199,8 @@ describe('All layers in one list', () => {
     test('List without tile requests', async () => {
         await renderApp(tiles, '#m=8/46/8&l=O');
         const switcher = await openSwitcher();
-        // the basemaps of the groups have an image from the build
-        await expect.poll(() => switcher.element().querySelectorAll('img').length).toBe(15);
+        // the 15 basemaps of the groups and the 3 section labels have an image from the build
+        await expect.poll(() => switcher.element().querySelectorAll('img').length).toBe(18);
         expect(tiles.requested.filter((url) => !url.includes('tile.openstreetmap.org'))).toEqual([]);
     });
 
@@ -285,7 +310,7 @@ const heatmapButton = () => columnButtons()[3];
 
 // the rows of one part of the list, with the zoom hint
 function rowNames(switcher: ReturnType<typeof page.getByTestId>, part: string) {
-    const group = switcher.getByRole('group', { name: part }).element();
+    const group = switcher.getByRole('group', { name: part, exact: true }).element();
     return [...group.querySelectorAll('label[data-layer]')].map((row) => row.textContent?.trim());
 }
 

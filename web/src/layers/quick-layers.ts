@@ -8,6 +8,8 @@
 export interface QuickLayerGroup {
     // the first code is the circle itself (for basemaps, also the preview image)
     codes: readonly string[];
+    // the section of the group in All layers (design basemap-sections): only the basemap groups have it
+    title?: string;
 }
 
 // The content of the basemap groups is the owner's table (design quick-layer-menus). Hls and custom layers are in no
@@ -16,9 +18,9 @@ export interface QuickLayerGroup {
 // first, the circle would show its image while Of is on, and after a group change it would return to Tracestrack and
 // spend its quota
 export const QUICK_BASE_GROUPS: readonly QuickLayerGroup[] = [
-    { codes: ['Of', 'Tt', 'Otm', 'Oso', 'Ocm', 'Co'] },
-    { codes: ['G', 'Y', 'O', 'P'] },
-    { codes: ['L', 'E', 'I', 'S', 'S2'] },
+    { codes: ['Of', 'Tt', 'Otm', 'Oso', 'Ocm', 'Co'], title: 'Topo maps' },
+    { codes: ['G', 'Y', 'O', 'P'], title: 'Maps' },
+    { codes: ['L', 'E', 'I', 'S', 'S2'], title: 'Satellite' },
 ];
 
 // Overlays with a button in the column: the map has one layer of the group (a choice in the list turns off the

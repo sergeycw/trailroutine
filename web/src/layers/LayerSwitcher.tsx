@@ -37,6 +37,25 @@ function baseRank(layer: LayerDef): number {
     return layer.dated ? BASE_ORDER.length : BASE_ORDER.length + 1;
 }
 
+// The basemaps are in one section for each circle, with the circle image (owner 2026-12-19, variant A, design
+// basemap-sections): the three circles did not show which basemaps belong to which circle. A choice in a section is
+// the map of that circle (rememberQuickLayer). Dated imagery and custom basemaps belong to no circle: they go last
+interface BaseSection {
+    title: string;
+    image?: string;
+    layers: LayerDef[];
+}
+
+function baseSections(bases: LayerDef[]): BaseSection[] {
+    const sections: BaseSection[] = QUICK_BASE_GROUPS.map((group) => ({
+        title: group.title ?? group.codes[0],
+        image: thumbnailOf(group.codes[0]),
+        layers: bases.filter((layer) => group.codes.includes(layer.code)),
+    }));
+    sections.push({ title: 'Other', layers: bases.filter((layer) => !BASE_ORDER.includes(layer.code)) });
+    return sections.filter((section) => section.layers.length > 0);
+}
+
 // The image is from the build (scripts/layer-thumbnails.mjs), the list requests no tiles. Dated imagery has the icon of
 // its column button, a custom basemap has no image that the app knows
 function BasePreview({ layer }: { layer: LayerDef }) {
@@ -50,6 +69,8 @@ function BasePreview({ layer }: { layer: LayerDef }) {
 
 // as the DropdownMenuLabel label: 12 px, muted (the uniformity rule in AGENTS.md)
 const LIST_LABEL = 'px-1 py-1 font-medium text-muted-foreground text-xs';
+// a section of Basemaps: the same label with the image of its circle, so that the section and the circle look the same
+const SECTION_LABEL = 'flex items-center gap-1.5 px-1 pt-1.5 pb-0.5 text-muted-foreground text-xs';
 
 function LayerHint({ layer }: { layer: LayerDef }) {
     if (layer.minZoom === undefined) {
@@ -217,7 +238,22 @@ export function LayerSwitcher() {
                                             onValueChange={(code) => selectBase(String(code))}
                                             className="gap-0"
                                         >
-                                            {bases.map((layer) => row(layer))}
+                                            {baseSections(bases).map((section) => (
+                                                <fieldset key={section.title}>
+                                                    <legend className={SECTION_LABEL}>
+                                                        {section.image && (
+                                                            <img
+                                                                src={section.image}
+                                                                alt=""
+                                                                draggable={false}
+                                                                className="size-3.5 rounded-full object-cover"
+                                                            />
+                                                        )}
+                                                        {section.title}
+                                                    </legend>
+                                                    {section.layers.map((layer) => row(layer))}
+                                                </fieldset>
+                                            ))}
                                         </RadioGroup>
                                     </fieldset>
                                 )}
