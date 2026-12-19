@@ -10,7 +10,7 @@ import {PMTiles} from 'pmtiles';
 import {archive} from './archive.mjs';
 import {loadLayercake} from './layercake.mjs';
 import {checkCount, KINDS, names} from './osm.mjs';
-import {overpassQuery, parseOverpass} from './overpass.mjs';
+import {loadOverpass, overpassQuery, parseOverpass} from './overpass.mjs';
 import {buildTiles, LAYER} from './tiles.mjs';
 
 const place = (lng, lat, properties = {}) => ({
@@ -93,6 +93,23 @@ describe('Overpass', () => {
 
     test('the query asks for the shelter types', () => {
         assert.match(overpassQuery(shelter), /nwr\["shelter_type"~"\^\(basic_hut\|lean_to\|weather_shelter\|rock_shelter\)\$"\]/u);
+    });
+
+    test('a busy instance: the next instance answers', async (t) => {
+        t.mock.method(console, 'log', () => {});
+        const asked = [];
+        const fetch = async (url) => {
+            asked.push(new URL(url).host);
+            if (asked.length < 3) {
+                return new Response('', {status: 502});
+            }
+            return Response.json({elements: [{type: 'node', lat: 1, lon: 2, tags: {}}]});
+        };
+        const endpoints = ['https://a.test/api/interpreter', 'https://b.test/api/interpreter'];
+        assert.deepEqual(await loadOverpass(shelter, {fetch, endpoints, pause: 0}), [place(2, 1)]);
+        assert.deepEqual(asked, ['a.test', 'a.test', 'b.test']);
+        const busy = async () => new Response('', {status: 504});
+        await assert.rejects(loadOverpass(shelter, {fetch: busy, endpoints, pause: 0}), /no instance answered/u);
     });
 
     test('nodes and the centres of ways become places', () => {
