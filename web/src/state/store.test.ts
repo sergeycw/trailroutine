@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { buildCatalog } from '@/layers/catalog';
 import type { CustomLayerFields } from '@/layers/custom';
-import { QUICK_BASE_GROUPS, QUICK_OVERLAY_GROUPS, quickTarget } from '@/layers/quick-layers';
+import { QUICK_OVERLAY_GROUPS } from '@/layers/quick-layers';
 import { EMPTY_SETTINGS } from '@/layers/settings';
 import { geoData } from '@/tracks/model';
 import { createAppStore, savedSelection } from './store';
@@ -189,32 +189,27 @@ describe('треки', () => {
     });
 });
 
-describe('Круг помнит выбор типа', () => {
-    const maps = QUICK_BASE_GROUPS[1];
-
-    test('откат не пишет память', () => {
+describe('Pinned basemaps', () => {
+    test('a selection, a fallback and a link do not change the pins; a pin does', () => {
         const s = store('Tt');
         s.getState().fallBackBase('Tt');
-        expect(s.getState().settings.quickLayers).toEqual({});
-        s.getState().selectBase('L');
-        // the regular map circle: the fallback OpenStreetMap is not remembered, so the circle gives Google Map
-        expect(quickTarget(maps, s.getState().settings.quickLayers, undefined, maps.codes)).toBe('G');
-    });
-
-    test('выбор подложки, оверлея и слои ссылки запоминаются, повтор не пишет настройки заново', () => {
-        const s = store('Tt');
         s.getState().selectBase('S2');
-        s.getState().toggleOverlay('Sb');
-        expect(s.getState().settings.quickLayers).toEqual({ L: 'S2', Sa: 'Sb' });
-        const settings = s.getState().settings;
-        s.getState().selectBase('S2');
-        expect(s.getState().settings).toBe(settings);
         s.getState().applyLayersParam({ selection: { base: 'P', overlays: ['Sr', 'Hs'] }, custom: [] });
-        expect(s.getState().settings.quickLayers).toEqual({ L: 'S2', Sa: 'Sr', G: 'P' });
+        expect(s.getState().settings.pinned).toEqual(['Of', 'G', 'L']);
+        // the heatmap of the link is the kind of the heatmap button; no basemap memory
+        expect(s.getState().settings.quickLayers).toEqual({ Sa: 'Sr' });
+        s.getState().togglePin('Otm');
+        expect(s.getState().settings.pinned).toEqual(['Of', 'Otm', 'G', 'L']);
+        const settings = s.getState().settings;
+        // at the limit nothing changes, the settings are not written again
+        s.getState().togglePin('Y');
+        expect(s.getState().settings).toBe(settings);
+        s.getState().togglePin('G');
+        expect(s.getState().settings.pinned).toEqual(['Of', 'Otm', 'L']);
     });
 });
 
-describe('Меню слоёв столбца', () => {
+describe('Heatmap in All layers', () => {
     const heatmaps = QUICK_OVERLAY_GROUPS[0];
 
     test('оверлей группы столбца встаёт вместо остальных её оверлеев, null выключает группу', () => {

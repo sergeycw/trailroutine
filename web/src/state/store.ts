@@ -2,7 +2,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Elevation, ProfileSamples } from '@/elevation/profile';
 import type { LayerDef } from '@/layers/catalog';
 import { type CustomLayerFields, customLayerDef, parseCustomLayerCode, serializeCustomLayer } from '@/layers/custom';
-import { type QuickLayerGroup, rememberQuickLayer } from '@/layers/quick-layers';
+import { type QuickLayerGroup, rememberQuickLayer, togglePin } from '@/layers/quick-layers';
 import { BASEMAP_FALLBACKS, type ParsedLayers, validSelection } from '@/layers/selection';
 import type { LayerSettings, Selection } from '@/layers/settings';
 import type { End } from '@/routing/editor';
@@ -83,6 +83,8 @@ export interface AppState {
     setView(view: View): void;
     requestView(view: View): void;
     selectBase(code: string): void;
+    // the pin of a basemap in All layers: a circle of the column (design pinned-basemaps); nothing at a limit
+    togglePin(code: string): void;
     setImageryDate(date: string | null): void;
     // move the basemap code to the next one in BASEMAP_FALLBACKS; false: code is not the basemap any more (tile errors
     // come also after a layer change) or it has no fallback
@@ -305,23 +307,31 @@ export function createAppStore(init: AppStoreInit): AppStore {
             setImageryDate: (imageryDate) => set({ imageryDate }),
 
             selectBase: (code) => {
-                const { selection, layers, settings, basemapFallback } = get();
+                const { selection, layers, basemapFallback } = get();
                 if (layers.get(code)?.isOverlay !== false) {
                     return;
                 }
-                // the circle of its group remembers the user selection (design quick-layer-menus), also when the
-                // basemap is already on the map: a press on the marked circle after old settings without the memory
-                const quickLayers = rememberQuickLayer(settings.quickLayers, code);
-                // an explicit selection of the fallback basemap is already a user selection: the fallback resets,
-                // although the basemap is the same
-                if (selection.base === code && !basemapFallback && quickLayers === settings.quickLayers) {
+                // a selection does not change the circles: only a pin does (design pinned-basemaps). An explicit
+                // selection of the fallback basemap is already a user selection: the fallback resets, although the
+                // basemap is the same
+                if (selection.base === code && !basemapFallback) {
                     return;
                 }
                 set({
                     selection: selection.base === code ? selection : { ...selection, base: code },
                     basemapFallback: null,
-                    settings: quickLayers === settings.quickLayers ? settings : { ...settings, quickLayers },
                 });
+            },
+
+            togglePin: (code) => {
+                const { settings, layers } = get();
+                if (!layers.has(code)) {
+                    return;
+                }
+                const pinned = togglePin(settings.pinned, code);
+                if (pinned !== settings.pinned) {
+                    set({ settings: { ...settings, pinned: [...pinned] } });
+                }
             },
 
             fallBackBase: (code) => {
@@ -343,7 +353,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                     set({ selection: { ...selection, overlays: selection.overlays.filter((item) => item !== code) } });
                     return;
                 }
-                // the button of the column group remembers an overlay that is turned on (design quick-layer-menus)
+                // a heatmap on the map is the kind of the heatmap button (design pinned-basemaps)
                 const quickLayers = rememberQuickLayer(settings.quickLayers, code);
                 set({
                     selection: { ...selection, overlays: [...selection.overlays, code] },
@@ -374,12 +384,9 @@ export function createAppStore(init: AppStoreInit): AppStore {
                     listed[code] = true;
                 }
                 const merged = [...settings.custom, ...custom.filter((code) => !settings.custom.includes(code))];
-                // the layers of the link are also the last selected ones in their groups; the fallback (fallBackBase)
-                // does not touch the memory
-                const quickLayers = [selection.base, ...selection.overlays].reduce(
-                    rememberQuickLayer,
-                    settings.quickLayers,
-                );
+                // a heatmap of the link is the kind of the heatmap button, as any heatmap on the map; the basemap of
+                // the link does not change the pins
+                const quickLayers = selection.overlays.reduce(rememberQuickLayer, settings.quickLayers);
                 set({
                     ...withCustom({ ...settings, listed, custom: merged, quickLayers }, selection),
                     basemapFallback: null,

@@ -374,7 +374,7 @@ export function App({
                                     >
                                         {/* before MapButtons: the controls on the right go in the mount order
                                             (control-portal.tsx) */}
-                                        <LayerSwitcher />
+                                        <LayerSwitcher notify={notify} />
                                         <MapButtons
                                             notify={notify}
                                             storage={localStorageOrNull()}
