@@ -9,7 +9,9 @@ import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {archive} from './archive.mjs';
-import {KINDS, loadPlaces} from './osm.mjs';
+import {loadLayercake} from './layercake.mjs';
+import {checkCount, KINDS} from './osm.mjs';
+import {loadOverpass} from './overpass.mjs';
 import {buildTiles, LAYER, MAX_ZOOM} from './tiles.mjs';
 
 const BUCKET = process.env.R2_BUCKET ?? 'nakarte-tiles';
@@ -35,9 +37,10 @@ function upload() {
     execFileSync('aws', args, {env, stdio: 'inherit'});
 }
 
+const layercake = await loadLayercake(KINDS.filter((kind) => kind.from === 'layercake'));
 const kinds = [];
 for (const kind of KINDS) {
-    const places = await loadPlaces(kind);
+    const places = checkCount(kind, kind.from === 'overpass' ? await loadOverpass(kind) : layercake.get(kind.id));
     console.log(`${kind.id}: ${places.length} places`);
     kinds.push({...kind, places});
 }

@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import {randomBytes, randomInt} from 'node:crypto';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {describe, test} from 'node:test';
+import {DuckDBInstance} from '@duckdb/node-api';
 import {PbfReader} from 'pbf';
 import {PMTiles} from 'pmtiles';
 import {archive} from './archive.mjs';
-import {KINDS, loadPlaces, names, parse, query} from './osm.mjs';
+import {loadLayercake} from './layercake.mjs';
+import {checkCount, KINDS, names} from './osm.mjs';
+import {overpassQuery, parseOverpass} from './overpass.mjs';
 import {buildTiles, LAYER} from './tiles.mjs';
 
 const place = (lng, lat, properties = {}) => ({
@@ -47,41 +53,60 @@ function decode(bytes) {
 }
 
 describe('OpenStreetMap', () => {
-    test('rows of the answer become places with names', () => {
-        const tsv = [
-            '?o\t?point\t?name\t?en\t?int',
-            '<https://www.openstreetmap.org/node/1>\t"POINT(44.5 42.6)"^^geo:wktLiteral\t"ბეთლემი"\t"Bethlemi Hut"\t',
-            '<https://www.openstreetmap.org/way/2>\tPOINT(-1 2)\t"The \\"Old\\" hut"@en\t\t',
-            '<https://www.openstreetmap.org/node/3>\tPOINT(5 6)\t\t\t',
-            // the second value of a tag: the same object again
-            '<https://www.openstreetmap.org/node/3>\tPOINT(5 6)\t"Other"\t\t',
-            '<https://www.openstreetmap.org/node/4>\t\t\t\t',
-            '',
-        ].join('\n');
-        assert.deepEqual(
-            [...parse(tsv).values()],
-            [
-                place(44.5, 42.6, {name: 'ბეთლემი', 'name:latin': 'Bethlemi Hut'}),
-                place(-1, 2, {name: 'The "Old" hut', 'name:latin': 'The "Old" hut'}),
-                place(5, 6),
-            ],
-        );
-    });
-
     test('a name that is not in Latin script has no Latin copy', () => {
         assert.deepEqual(names('Приют 11', '', ''), {name: 'Приют 11'});
         assert.deepEqual(names('Приют 11', '', 'Priyut 11'), {name: 'Приют 11', 'name:latin': 'Priyut 11'});
     });
 
-    test('the query asks for one tag', () => {
-        assert.match(query('tourism', 'alpine_hut'), /osmkey:tourism "alpine_hut"/u);
+    test('too few places stop the build', () => {
+        const kind = {id: 'hut', min: 2};
+        assert.equal(checkCount(kind, [place(1, 1), place(2, 2)]).length, 2);
+        assert.throws(() => checkCount({...kind, min: 3}, [place(1, 1), place(2, 2)]), /hut: 2 places, expected at least 3/u);
+    });
+});
+
+describe('Layercake', () => {
+    test('Names of a place', async (t) => {
+        const directory = mkdtempSync(join(tmpdir(), 'places-'));
+        t.after(() => rmSync(directory, {recursive: true, force: true}));
+        const file = join(directory, 'pois.parquet');
+        const db = await (await DuckDBInstance.create()).connect();
+        await db.run(`INSTALL spatial; LOAD spatial;
+            COPY (SELECT * FROM (VALUES
+                ('node', 1, 'alpine_hut', NULL, ['ბეთლემი'], MAP {'en': ['Bethlemi Hut']}, ST_Point(44.5, 42.6)),
+                ('way', 2, 'camp_site', NULL, NULL, MAP {}, ST_GeomFromText('POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))')),
+                ('node', 3, NULL, 'drinking_water', ['Cold Spring'], MAP {}, ST_Point(5, 6)),
+                ('node', 4, 'hotel', NULL, ['Hotel'], MAP {}, ST_Point(7, 8))
+            ) AS pois(type, id, tourism, amenity, name, names, geometry)) TO '${file}' (FORMAT parquet)`);
+        db.closeSync();
+        const kinds = KINDS.filter((kind) => kind.from === 'layercake');
+        const places = await loadLayercake(kinds, file);
+        assert.deepEqual(places.get('hut'), [place(44.5, 42.6, {name: 'ბეთლემი', 'name:latin': 'Bethlemi Hut'})]);
+        assert.deepEqual(places.get('campsite'), [place(1, 1)]);
+        assert.deepEqual(places.get('water'), [place(5, 6, {name: 'Cold Spring', 'name:latin': 'Cold Spring'})]);
+        assert.deepEqual(places.get('viewpoint'), []);
+    });
+});
+
+describe('Overpass', () => {
+    const shelter = KINDS.find((kind) => kind.id === 'shelter');
+
+    test('the query asks for the shelter types', () => {
+        assert.match(overpassQuery(shelter), /nwr\["shelter_type"~"\^\(basic_hut\|lean_to\|weather_shelter\|rock_shelter\)\$"\]/u);
     });
 
-    test('too few places stop the build', async () => {
-        const kind = {id: 'hut', tags: {tourism: ['alpine_hut', 'wilderness_hut']}, min: 2};
-        const one = async (_, value) => new Map([[value, place(1, 1)]]);
-        assert.equal((await loadPlaces(kind, one)).length, 2);
-        await assert.rejects(loadPlaces({...kind, min: 3}, one), /hut: 2 places, expected at least 3/u);
+    test('nodes and the centres of ways become places', () => {
+        const answer = {
+            elements: [
+                {type: 'node', lat: 42.6, lon: 44.5, tags: {name: 'Приют', int_name: 'Priyut'}},
+                {type: 'way', center: {lat: 2, lon: -1}, tags: {name: 'Lean-to'}},
+                {type: 'relation', tags: {}},
+            ],
+        };
+        assert.deepEqual(parseOverpass(answer), [
+            place(44.5, 42.6, {name: 'Приют', 'name:latin': 'Priyut'}),
+            place(-1, 2, {name: 'Lean-to', 'name:latin': 'Lean-to'}),
+        ]);
     });
 });
 

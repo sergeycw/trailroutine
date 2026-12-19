@@ -65,7 +65,6 @@
 ## Сопровождение
 
 - Расписания GitHub выключает в публичном репо после 60 дней без активности: это синхронизация тайлов, `strava heatmap check`, `tracestrack check`, `openfreemap check` и `prod check`. Ошибки клиента видит Sentry (архив `add-error-tracking`).
-- Автосборка файла мест (`places tiles`, раз в месяц): QLever отвечает серверу GitHub `403` (первый запуск 2026-12-17), поэтому `places.pmtiles` залит с Mac из сборки 2026-12-16. Обходить запрет нельзя; кандидат на замену — слой `pois` выгрузки Layercake, из неё же собираются тропы (`scripts/trails/ways.mjs`): проверить, есть ли там все виды мест. Следующий запуск по расписанию — 2027-01-03.
 - Водяной знак Thunderforest: тайлы OSM Outdoors (`Oso`) и OpenCycleMap (`Ocm`) на проде приходят с надписью «API Key Required» (замечено 2026-12-17). Решение владельца 2026-12-19: оставить слои с надписью, ключ не заводить и слои не убирать. `layer-tiles-check.mjs` надписи не видит: тайл отвечает `200`.
 - Год мозаики Sentinel-2 — константа `SENTINEL_YEAR` в `web/src/layers/catalog.ts`. Новая мозаика — слой `s2cloudless-<год>_3857` в Capabilities: `curl -s https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml | grep -o 's2cloudless-[0-9]*_3857' | sort -u | tail -1`. Тогда поднять год, год в образце адреса и подписи тестов (`catalog.test.ts`, `App.browser.test.tsx`).
 - Безопасность после security-аудита (цены и формулы — `openspec/research/security-audit.md`, «Итог»):
