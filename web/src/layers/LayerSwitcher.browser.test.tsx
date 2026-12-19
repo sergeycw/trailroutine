@@ -112,7 +112,7 @@ describe('Подложка и оверлеи', () => {
 });
 
 // spec map-layers, «Basemap sections of the circles»
-describe('Basemap sections of the circles', () => {
+describe('Basemap sections', () => {
     test('Sections of the circles', async () => {
         await renderApp(tiles, '#m=8/46/8&l=Of');
         const switcher = await openSwitcher();
@@ -127,12 +127,16 @@ describe('Basemap sections of the circles', () => {
         expect(rowNames(switcher, 'Other')).toEqual(['Satellite by date']);
     });
 
-    test('A section choice is the map of its circle', async () => {
+    test('A choice in the list does not change the circles', async () => {
         await renderApp(tiles, '#m=8/46/8&l=Of');
         await pick('Yandex map');
-        await page.getByRole('button', { name: 'OpenFreeMap Outdoor' }).click();
-        await page.getByRole('button', { name: 'Yandex map' }).click();
         await expect.poll(() => location.hash).toContain('l=Y');
+        // Yandex map is not pinned: no circle is marked, and the circles stay
+        expect(names()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
+        expect(pressed()).toEqual(['false', 'false', 'false']);
+        // the section labels have no image of a circle any more
+        const switcher = await openSwitcher();
+        expect(switcher.element().querySelectorAll('legend img')).toHaveLength(0);
     });
 });
 
@@ -160,14 +164,16 @@ describe('All layers in one list', () => {
             'Sentinel-2 cloudless',
             'Satellite by date',
         ]);
+        // the heatmap is the first overlay (owner 2026-12-19): the check box and the kinds
+        await expect.element(switcher.getByRole('checkbox', { name: 'Strava heatmap', exact: true })).toBeVisible();
         expect(rowNames(switcher, 'Overlays')).toEqual([
+            'All',
+            'Run',
+            'Ride',
+            'Winter',
             'Mountains by Aleksey Tsvetkov zoom ≥ 2',
             'Relief shading',
             'Contour lines zoom ≥ 11',
-            'Strava heatmap (all)',
-            'Strava heatmap (run)',
-            'Strava heatmap (ride)',
-            'Strava heatmap (winter)',
         ]);
         await expect.element(switcher.getByRole('radio', { name: 'OpenFreeMap Outdoor' })).toBeChecked();
         await expect.element(switcher.getByRole('button', { name: 'Add custom layer' })).toBeVisible();
@@ -180,27 +186,36 @@ describe('All layers in one list', () => {
         await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
         expect(location.hash).toMatch(/l=S2(&|$)/);
         await expect.element(switcher).toBeVisible();
-        expect(pressed()).toEqual(['false', 'false', 'true']);
+        expect(pressed()).toEqual(['false', 'false', 'false']);
+        await switcher.getByText('Google Satellite').click();
+        await expect.poll(pressed).toEqual(['false', 'false', 'true']);
     });
 
     test('Heatmap from the list', async () => {
         const { map } = await renderApp(tiles, '#m=8/46/8&l=Of/Sa');
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sa']);
         const switcher = await openSwitcher();
-        await switcher.getByText('Strava heatmap (ride)').click();
+        const heatmap = switcher.getByRole('checkbox', { name: 'Strava heatmap', exact: true });
+        await expect.element(heatmap).toBeChecked();
+        await switcher.getByRole('radio', { name: 'Ride' }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sb']);
         expect(location.hash).toMatch(/l=Of\/Sb(&|$)/);
         expect(heatmapButton()?.getAttribute('aria-pressed')).toBe('true');
-        // the second click turns it off
-        await switcher.getByText('Strava heatmap (ride)').click();
+        // the check box turns it off; the radio keeps the kind
+        await heatmap.click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
+        await expect.element(switcher.getByRole('radio', { name: 'Ride' })).toBeChecked();
+        // a choice of a kind while the heatmap is off turns it on
+        await switcher.getByRole('radio', { name: 'Run' }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sr']);
+        await expect.element(heatmap).toBeChecked();
     });
 
     test('List without tile requests', async () => {
         await renderApp(tiles, '#m=8/46/8&l=O');
         const switcher = await openSwitcher();
-        // the 15 basemaps of the groups and the 3 section labels have an image from the build
-        await expect.poll(() => switcher.element().querySelectorAll('img').length).toBe(18);
+        // the 15 basemaps of the groups have an image from the build
+        await expect.poll(() => switcher.element().querySelectorAll('img').length).toBe(15);
         expect(tiles.requested.filter((url) => !url.includes('tile.openstreetmap.org'))).toEqual([]);
     });
 
@@ -271,81 +286,6 @@ describe('Name of a column button', () => {
     });
 });
 
-// the group of a circle: a popover outside the column (portal)
-const group = () => document.querySelector<HTMLElement>('[data-slot=popover-content]');
-const groupItem = (code: string) => {
-    const item = group()?.querySelector<HTMLElement>(`button[data-layer="${code}"]`);
-    if (!item) {
-        throw new Error(`no ${code} in the group`);
-    }
-    return item;
-};
-const circleImage = (index: number) => circles()[index].querySelector('img')?.getAttribute('src');
-
-// spec map-layers, «Group of a basemap circle»
-describe('Group of a basemap circle', () => {
-    test('Group on hover', async () => {
-        await renderApp(tiles);
-        // the element, not the locator: the group has its own «Google Satellite»
-        const circle = page.getByRole('button', { name: 'Google Satellite', exact: true }).element();
-        await userEvent.hover(circle);
-        await expect.poll(group).not.toBeNull();
-        const codes = [...(group()?.querySelectorAll('button[data-layer]') ?? [])].map((item) =>
-            item.getAttribute('data-layer'),
-        );
-        expect(codes).toEqual(['L', 'E', 'I', 'S', 'S2']);
-        expect(groupItem('L').getAttribute('aria-current')).toBe('true');
-        expect(group()?.getBoundingClientRect().right).toBeLessThan(circle.getBoundingClientRect().left);
-        await userEvent.unhover(circle);
-        await expect.poll(group).toBeNull();
-    });
-
-    test('Choice in the group', async () => {
-        await renderApp(tiles);
-        await userEvent.hover(page.getByRole('button', { name: 'Google Map', exact: true }));
-        await expect.poll(group).not.toBeNull();
-        const yandex = groupItem('Y').querySelector('img')?.getAttribute('src');
-        groupItem('Y').click();
-        await expect.poll(() => location.hash).toContain('l=Y');
-        await expect.poll(group).toBeNull();
-        // the circle shows and selects the basemap of the choice
-        expect(names()[1]).toBe('Yandex map');
-        expect(circleImage(1)).toBe(yandex);
-    });
-
-    test('Long press opens the group', async () => {
-        await renderApp(tiles, '#m=8/46/8&l=Of');
-        const circle = circles()[2] as HTMLElement;
-        circle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true }));
-        await expect.poll(group, { timeout: 2000 }).not.toBeNull();
-        circle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', isPrimary: true }));
-        // the click after the long press selects nothing
-        circle.click();
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        expect(location.hash).toContain('l=Of');
-    });
-});
-
-// spec map-layers, «Превью подложек справа»
-describe('Image of a circle', () => {
-    test('Image of the circle after a choice in the list', async () => {
-        await renderApp(tiles, '#m=8/46/8&l=Of');
-        const google = circleImage(1);
-        await pick('Yandex map');
-        await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
-        await expect.poll(() => location.hash).toContain('l=Of');
-        const switcher = (await openSwitcher()).element();
-        const yandex = switcher.querySelector('label[data-layer="Y"] img')?.getAttribute('src');
-        expect(yandex).not.toBe(google);
-        expect(circleImage(1)).toBe(yandex);
-        // the label of the section has the image of its circle
-        const maps = [...switcher.querySelectorAll('fieldset')].find(
-            (section) => section.querySelector('legend')?.textContent?.trim() === 'Maps',
-        );
-        expect(maps?.querySelector('legend img')?.getAttribute('src')).toBe(yandex);
-    });
-});
-
 describe('Единый вид меню', () => {
     test('Строки списка и пункты меню одной высоты', async () => {
         await renderApp(tiles);
@@ -378,10 +318,11 @@ function columnButtons() {
     const group = page.getByRole('group', { name: 'Quick layers' }).element();
     return [...group.querySelectorAll('button[aria-pressed]')];
 }
-const circles = () => columnButtons().slice(0, 3);
+// the circles are the column buttons with an image: 1 to 4 pinned basemaps
+const circles = () => columnButtons().filter((button) => button.querySelector('img'));
 const names = () => circles().map((button) => button.getAttribute('aria-label'));
 const pressed = () => circles().map((button) => button.getAttribute('aria-pressed'));
-const heatmapButton = () => columnButtons()[3];
+const heatmapButton = () => columnButtons().find((button) => !button.querySelector('img'));
 
 // the rows of one part of the list, with the zoom hint
 function rowNames(switcher: ReturnType<typeof page.getByTestId>, part: string) {
@@ -397,7 +338,7 @@ async function pick(title: string) {
     await expect.element(switcher).not.toBeInTheDocument();
 }
 
-describe('Превью подложек справа', () => {
+describe('Circles of the pinned basemaps', () => {
     test('Превью без настроек', async () => {
         await renderApp(tiles);
         await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
@@ -418,9 +359,9 @@ describe('Превью подложек справа', () => {
         expect(pressed()).toEqual(['false', 'false', 'true']);
     });
 
-    test('Подложка группы отмечает круг', async () => {
-        await renderApp(tiles, '#m=8/46/8&l=P');
-        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Terrain', 'Google Satellite']);
+    test('The pinned basemap on the map marks its circle', async () => {
+        await renderApp(tiles, '#m=8/46/8&l=G');
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
         expect(pressed()).toEqual(['false', 'true', 'false']);
     });
 
@@ -468,15 +409,10 @@ describe('Контраст кнопок столбца', () => {
             expect(shadow).toMatch(/rgba\(0, 0, 0, 0\.35\) 0px 1px 4px/u);
         }
         const group = page.getByRole('group', { name: 'Quick layers' }).element();
-        // the menus of the column are gone (design layers-one-list): the circles open their group (design
-        // circle-face-and-group), All layers opens the list
+        // the menus of the column are gone (design layers-one-list, design pinned-basemaps): only All layers opens a
+        // list
         const popups = [...group.querySelectorAll('button[aria-haspopup]')];
-        expect(popups.map((button) => button.getAttribute('aria-label'))).toEqual([
-            'OpenFreeMap Outdoor',
-            'Google Map',
-            'Google Satellite',
-            'All layers',
-        ]);
+        expect(popups.map((button) => button.getAttribute('aria-label'))).toEqual(['All layers']);
     });
 });
 
@@ -545,25 +481,61 @@ describe('Настройка списка слоёв: слой на карте',
     });
 });
 
-describe('Круг помнит выбор типа', () => {
-    async function pickSentinel(map: Awaited<ReturnType<typeof renderApp>>['map']) {
-        await pick('Sentinel-2 cloudless');
-        await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
-        await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
-    }
-
-    test('Круг возвращает выбор', async () => {
+describe('Pinned basemaps', () => {
+    test('Pin a basemap', async () => {
         const { map } = await renderApp(tiles);
-        await pickSentinel(map);
-        expect(names()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Sentinel-2 cloudless']);
+        const switcher = await openSwitcher();
+        const pin = switcher.getByRole('button', { name: 'Pin OpenTopoMap' });
+        await pin.click();
+        // a fourth circle in the order of the list, the map does not change
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'OpenTopoMap', 'Google Map', 'Google Satellite']);
+        await expect.element(pin).toHaveAttribute('aria-pressed', 'true');
+        expect(mapLayerIds(map)).toEqual(['Of']);
+        await pin.click();
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
+    });
+
+    test('Pin limits', async () => {
+        await renderApp(tiles);
+        const switcher = await openSwitcher();
+        await switcher.getByRole('button', { name: 'Pin OpenTopoMap' }).click();
+        await expect.poll(names).toHaveLength(4);
+        const yandex = switcher.getByRole('button', { name: 'Pin Yandex map' });
+        await expect.element(yandex).toHaveAttribute('aria-disabled', 'true');
+        // Playwright does not click an aria-disabled element: a DOM click, as a finger tap
+        (yandex.element() as HTMLElement).click();
+        // the reason in a toast: a finger has no label
+        await expect.element(page.getByText('4 pins at most').first()).toBeVisible();
+        expect(names()).toHaveLength(4);
+        for (const name of ['Pin OpenTopoMap', 'Pin Google Map', 'Pin Google Satellite']) {
+            await switcher.getByRole('button', { name }).click();
+        }
+        await expect.poll(names).toEqual(['OpenFreeMap Outdoor']);
+        const last = switcher.getByRole('button', { name: 'Pin OpenFreeMap Outdoor' });
+        await expect.element(last).toHaveAttribute('aria-disabled', 'true');
+        (last.element() as HTMLElement).click();
+        expect(names()).toEqual(['OpenFreeMap Outdoor']);
+        // no pin for dated imagery
+        expect(switcher.getByRole('button', { name: 'Pin Satellite by date' }).elements()).toHaveLength(0);
+    });
+
+    test('Pins after a reload', async () => {
+        await renderApp(tiles);
+        const switcher = await openSwitcher();
+        await switcher.getByRole('button', { name: 'Pin Sentinel-2 cloudless' }).click();
+        await expect.poll(names).toHaveLength(4);
+        await cleanup();
+        const { map } = await renderApp(tiles);
+        await expect
+            .poll(names)
+            .toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite', 'Sentinel-2 cloudless']);
         await page.getByRole('button', { name: 'Sentinel-2 cloudless', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
     });
 
-    test('Кнопка хитмэпа помнит выбор', async () => {
+    test('Heatmap kind', async () => {
         const { map } = await renderApp(tiles);
-        await pick('Strava heatmap (run)');
+        await pick('Run');
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sr']);
         await page.getByRole('button', { name: 'Strava heatmap (run)', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
@@ -572,50 +544,35 @@ describe('Круг помнит выбор типа', () => {
         expect(heatmapButton()?.getAttribute('aria-label')).toBe('Strava heatmap (run)');
     });
 
-    test('Память после перезагрузки', async () => {
-        const first = await renderApp(tiles);
-        await pickSentinel(first.map);
-        await cleanup();
-        const { map } = await renderApp(tiles);
-        await expect.poll(names).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Sentinel-2 cloudless']);
-        await page.getByRole('button', { name: 'Sentinel-2 cloudless', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['S2']);
-    });
-
-    test('Откат не меняет память', async () => {
+    test('A fallback does not change the pins', async () => {
         // both basemaps before OpenStreetMap in the chain OpenFreeMap → Tracestrack → OpenStreetMap are unavailable
         const unavailable = new URL('/__status__/503/tile.png', location.href).href;
         tiles.respond(/^https:\/\/tiles\.openfreemap\.org\/planet$/, unavailable);
         tiles.respond(/tracestrack/, unavailable);
         const { map } = await renderApp(tiles);
         await expect.poll(() => mapLayerIds(map)).toEqual(['O']);
-        // OpenStreetMap is on the map, so the standard map circle is marked
-        expect(names()).toEqual(['OpenFreeMap Outdoor', 'OpenStreetMap', 'Google Satellite']);
-        expect(pressed()).toEqual(['false', 'true', 'false']);
-        await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['L']);
+        // OpenStreetMap is not pinned: no circle is marked
+        expect(names()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
+        expect(pressed()).toEqual(['false', 'false', 'false']);
         await page.getByRole('button', { name: 'Google Map', exact: true }).click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['G']);
     });
 
-    test('круг во время отката выбирает подложку пользователя, а не подложку отката', async () => {
+    test('Круг во время отката', async () => {
         tiles.respond(
             /^https:\/\/tiles\.openfreemap\.org\/planet$/,
             new URL('/__status__/503/tile.png', location.href).href,
         );
         const { map } = await renderApp(tiles);
-        // OpenFreeMap is unavailable: Tracestrack is on the map, the topo map circle is marked, but its target is
-        // OpenFreeMap
+        // OpenFreeMap is unavailable: Tracestrack is on the map, the circle of OpenFreeMap is not marked
         await expect.poll(() => mapLayerIds(map)).toEqual(['Tt']);
-        expect(pressed()).toEqual(['true', 'false', 'false']);
-        expect(names()).toEqual(['OpenFreeMap Outdoor', 'Google Map', 'Google Satellite']);
+        expect(pressed()).toEqual(['false', 'false', 'false']);
         await page.getByRole('button', { name: 'OpenFreeMap Outdoor', exact: true }).click();
-        // the click tries OpenFreeMap again; Tracestrack does not become the selection, neither in the address nor in
-        // the circle memory
+        // the click tries OpenFreeMap again; Tracestrack does not become the selection or a pin
         await expect.poll(() => location.hash).toContain('l=Of');
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
         expect(saved.selection.base).toBe('Of');
-        expect(saved.quickLayers?.Of).not.toBe('Tt');
+        expect(saved.pinned).toEqual(['Of', 'G', 'L']);
     });
 
     test('Отмеченный круг не меняет подложку', async () => {
@@ -689,6 +646,7 @@ describe('Настройка списка слоёв: кнопки столбц�
         const dialog = page.getByRole('dialog');
         await expect.element(dialog.getByRole('checkbox', { name: 'OpenTopoMap' })).toBeChecked();
         await expect.element(dialog.getByRole('checkbox', { name: 'Tracestrack Topo' })).toBeChecked();
+        // the pinned basemaps, the heatmap button and dated imagery are always in the list
         for (const name of [
             'OpenFreeMap Outdoor',
             'Google Map',

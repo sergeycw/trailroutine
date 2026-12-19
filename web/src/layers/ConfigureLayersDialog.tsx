@@ -38,7 +38,14 @@ export function ConfigureLayersDialog({ open, onOpenChange }: ConfigureLayersDia
         onOpenChange(false);
     }
 
-    const shown = all.filter((layer) => !isColumnButton(layer.code) && !layer.dated && matches(layer, query));
+    // the column buttons and the pinned basemaps are always in the list: no check box (design pinned-basemaps)
+    const shown = all.filter(
+        (layer) =>
+            !isColumnButton(layer.code) &&
+            !settings.pinned.includes(layer.code) &&
+            !layer.dated &&
+            matches(layer, query),
+    );
     const groups: [string, LayerDef[]][] = [...GROUPS, 'Custom layers'].map((group) => [
         group,
         shown

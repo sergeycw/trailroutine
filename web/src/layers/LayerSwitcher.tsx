@@ -1,20 +1,30 @@
-import { LayersIcon, MapIcon, PencilIcon, PlusIcon, SatelliteIcon, Settings2Icon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { LayersIcon, MapIcon, PencilIcon, PinIcon, PlusIcon, SatelliteIcon, Settings2Icon } from 'lucide-react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { LabelTooltip } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import { ControlPortal } from '@/map/control-portal';
 import { useAppStore } from '@/state/context';
-import { savedSelection } from '@/state/store';
 import { ConfigureLayersDialog } from './ConfigureLayersDialog';
 import { CustomLayerDialog } from './CustomLayerDialog';
 import type { LayerDef } from './catalog';
 import { isCustomLayerCode } from './custom';
 import { LayerSearch, matches } from './LayerSearch';
-import { CAPSULE_BUTTON, circleTarget, QuickBases, QuickDated, QuickOverlays, thumbnailOf } from './QuickLayers';
-import { isColumnButton, QUICK_BASE_GROUPS, quickGroupOf } from './quick-layers';
+import { CAPSULE_BUTTON, choices, QuickBases, QuickDated, QuickOverlays, thumbnailOf } from './QuickLayers';
+import {
+    isColumnButton,
+    isPinnable,
+    PINS_MAX,
+    PINS_MIN,
+    QUICK_BASE_GROUPS,
+    QUICK_OVERLAY_GROUPS,
+    type QuickLayerGroup,
+    quickOverlayGroupOf,
+    quickTarget,
+} from './quick-layers';
 import { isListed } from './settings';
 
 // The layer switcher at the top right: the column of quick layers (QuickLayers: the basemap circles, the heatmap and the
@@ -38,21 +48,17 @@ function baseRank(layer: LayerDef): number {
     return layer.dated ? BASE_ORDER.length : BASE_ORDER.length + 1;
 }
 
-// The basemaps are in one section for each circle, with the circle image (owner 2026-12-19, variant A, design
-// basemap-sections): the three circles did not show which basemaps belong to which circle. A choice in a section is
-// the map of that circle (rememberQuickLayer). Dated imagery and custom basemaps belong to no circle: they go last
+// The basemaps are in one section for each type, the groups of quick-layers.ts (owner 2026-12-19, variant A, design
+// basemap-sections). The sections are headings of the catalog: since the pins (design pinned-basemaps) a section has
+// no image of a circle. Dated imagery and custom basemaps belong to no group: they go last
 interface BaseSection {
     title: string;
-    image?: string;
     layers: LayerDef[];
 }
 
-// targets: the basemap of each circle (circleTarget), in the order of QUICK_BASE_GROUPS: the label has the image that
-// the circle has now
-function baseSections(bases: LayerDef[], targets: readonly string[]): BaseSection[] {
-    const sections: BaseSection[] = QUICK_BASE_GROUPS.map((group, index) => ({
+function baseSections(bases: LayerDef[]): BaseSection[] {
+    const sections: BaseSection[] = QUICK_BASE_GROUPS.map((group) => ({
         title: group.title ?? group.codes[0],
-        image: thumbnailOf(targets[index]) ?? thumbnailOf(group.codes[0]),
         layers: bases.filter((layer) => group.codes.includes(layer.code)),
     }));
     sections.push({ title: 'Other', layers: bases.filter((layer) => !BASE_ORDER.includes(layer.code)) });
@@ -71,10 +77,78 @@ function BasePreview({ layer }: { layer: LayerDef }) {
     return <Icon aria-hidden="true" className="size-5 shrink-0 p-0.5 text-muted-foreground" />;
 }
 
+// a 24 px row (44 px for a finger) with a 14 px font, as menu items (the uniformity rule in AGENTS.md, design
+// uniform-layer-menus)
+const LABEL_CLASS = 'flex min-h-6 touch:min-h-11 flex-1 cursor-pointer items-center gap-2';
+
 // as the DropdownMenuLabel label: 12 px, muted (the uniformity rule in AGENTS.md)
 const LIST_LABEL = 'px-1 py-1 font-medium text-muted-foreground text-xs';
-// a section of Basemaps: the same label with the image of its circle, so that the section and the circle look the same
-const SECTION_LABEL = 'flex items-center gap-1.5 px-1 pt-1.5 pb-0.5 text-muted-foreground text-xs';
+// a section of Basemaps: the same label with a smaller padding at the bottom, so that the section and its rows read as
+// one block
+const SECTION_LABEL = 'px-1 pt-1.5 pb-0.5 text-muted-foreground text-xs';
+
+// The pin of a basemap row (design pinned-basemaps): a circle of the column. A pinned row has a filled pin; the pin of
+// another row shows under the pointer, under the keyboard focus and always for a finger (no hover there). At a limit
+// the pin is aria-disabled, not disabled, so that the focus and the label with the reason work; a press tells the
+// reason in a toast, because a finger has no label
+function PinButton({
+    layer,
+    pinned,
+    count,
+    onToggle,
+    notify,
+}: {
+    layer: LayerDef;
+    pinned: boolean;
+    count: number;
+    onToggle: () => void;
+    notify?: (title: string) => void;
+}) {
+    let blocked: string | undefined;
+    if (pinned && count <= PINS_MIN) {
+        blocked = '1 pin at least';
+    } else if (!pinned && count >= PINS_MAX) {
+        blocked = '4 pins at most';
+    }
+    let visibility = '';
+    if (!pinned) {
+        visibility = blocked
+            ? 'opacity-0 group-hover/row:opacity-40 focus-visible:opacity-40 touch:opacity-40'
+            : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 touch:opacity-100';
+    }
+    return (
+        <LabelTooltip label={blocked ?? (pinned ? 'Unpin' : 'Pin')}>
+            <Button
+                variant="ghost"
+                size="icon-xs"
+                className={cn(
+                    'touch:size-11 shrink-0',
+                    pinned ? 'text-foreground' : 'text-muted-foreground',
+                    visibility,
+                )}
+                aria-label={`Pin ${layer.title}`}
+                aria-pressed={pinned}
+                aria-disabled={blocked ? true : undefined}
+                data-pin={layer.code}
+                onClick={() => {
+                    if (blocked) {
+                        notify?.(blocked);
+                        return;
+                    }
+                    onToggle();
+                }}
+            >
+                <PinIcon className={cn(pinned && 'fill-current')} />
+            </Button>
+        </LabelTooltip>
+    );
+}
+
+// the name of a heatmap kind in its radio group: «Strava heatmap (ride)» → «Ride»
+function kindName(layer: LayerDef): string {
+    const kind = /\(([^)]+)\)$/u.exec(layer.title)?.[1];
+    return kind ? kind[0].toUpperCase() + kind.slice(1) : layer.title;
+}
 
 function LayerHint({ layer }: { layer: LayerDef }) {
     if (layer.minZoom === undefined) {
@@ -84,14 +158,15 @@ function LayerHint({ layer }: { layer: LayerDef }) {
     return <span className="whitespace-nowrap text-muted-foreground text-xs">zoom ≥ {layer.minZoom + 1}</span>;
 }
 
-export function LayerSwitcher() {
+// notify: the toast of the app (App.tsx), for the reason of a pin at a limit
+export function LayerSwitcher({ notify }: { notify?: (title: string) => void } = {}) {
     const layers = useAppStore((state) => state.layers);
     const settings = useAppStore((state) => state.settings);
     const selection = useAppStore((state) => state.selection);
     const selectBase = useAppStore((state) => state.selectBase);
     const toggleOverlay = useAppStore((state) => state.toggleOverlay);
     const setQuickOverlay = useAppStore((state) => state.setQuickOverlay);
-    const chosen = useAppStore((state) => savedSelection(state).base);
+    const togglePin = useAppStore((state) => state.togglePin);
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [configOpen, setConfigOpen] = useState(false);
@@ -105,9 +180,11 @@ export function LayerSwitcher() {
                 if (search) {
                     return matches(layer, search);
                 }
-                // the column buttons have no check box in Configure layers: they are always in the column and here
+                // the column buttons and the pinned basemaps have no check box in Configure layers: they are always
+                // in the column and here
                 return (
                     isColumnButton(layer.code) ||
+                    settings.pinned.includes(layer.code) ||
                     layer.dated ||
                     isListed(layer, settings) ||
                     selection.base === layer.code ||
@@ -119,13 +196,12 @@ export function LayerSwitcher() {
     const bases = shown
         .filter((layer) => !layer.isOverlay)
         .sort((a, b) => baseRank(a) - baseRank(b) || a.order - b.order || a.code.localeCompare(b.code));
+    // the heatmaps are one block (HeatmapRows), the first of the overlays: the owner sees them as the most important
+    // overlays (2026-12-19)
     const overlays = shown
-        .filter((layer) => layer.isOverlay)
+        .filter((layer) => layer.isOverlay && !quickOverlayGroupOf(layer.code))
         .sort((a, b) => a.order - b.order || a.code.localeCompare(b.code));
-
-    const circleTargets = QUICK_BASE_GROUPS.map((group) =>
-        circleTarget(group, layers, settings, selection.base, chosen),
-    );
+    const heatmaps = QUICK_OVERLAY_GROUPS.filter((group) => shown.some((layer) => group.codes.includes(layer.code)));
 
     function setListOpen(next: boolean) {
         setOpen(next);
@@ -134,14 +210,45 @@ export function LayerSwitcher() {
         }
     }
 
-    // a heatmap replaces the heatmap on the map, as the heatmap button does
-    function changeOverlay(code: string) {
-        const group = quickGroupOf(code);
-        if (group) {
-            setQuickOverlay(group, selection.overlays.includes(code) ? null : code);
-            return;
-        }
-        toggleOverlay(code);
+    // The heatmap of a group in the list (design pinned-basemaps): the check box «Strava heatmap» is the heatmap button
+    // of the column, it turns the heatmap on and off; the radio group under it is the kind, the heatmap that the check
+    // box and the button turn on. A choice of a kind turns the heatmap on: else the click would look dead. While the
+    // heatmap is off, the radio shows the kind in muted colors. No «Off» item: the button would then have to remember
+    // the kind out of sight again. The kinds are those that the button can turn on (choices), and with a query also the
+    // kinds that the query finds
+    function heatmapRows(group: QuickLayerGroup) {
+        const current = group.codes.find((code) => selection.overlays.includes(code));
+        const allowed = choices(group, layers, settings, current);
+        const kind = quickTarget(group, settings.quickLayers, current, allowed);
+        const kinds = group.codes.flatMap((code) => {
+            const layer = layers.get(code);
+            return layer && (allowed.includes(code) || shown.includes(layer)) ? [layer] : [];
+        });
+        const main = layers.get(group.codes[0]);
+        return (
+            <div key={group.codes[0]} data-heatmap={group.codes[0]}>
+                <label className={cn(LABEL_CLASS, 'px-1')}>
+                    <Checkbox
+                        checked={current !== undefined}
+                        onCheckedChange={() => setQuickOverlay(group, current ? null : kind)}
+                    />
+                    <span>{main ? main.title.replace(/\s*\([^)]*\)$/u, '') : group.codes[0]}</span>
+                </label>
+                <RadioGroup
+                    aria-label="Heatmap kind"
+                    value={kind}
+                    onValueChange={(code) => setQuickOverlay(group, String(code))}
+                    className={cn('gap-0 pl-6', current === undefined && 'opacity-60')}
+                >
+                    {kinds.map((layer) => (
+                        <label key={layer.code} className={cn(LABEL_CLASS, 'px-1')} data-layer={layer.code}>
+                            <RadioGroupItem value={layer.code} />
+                            <span>{kindName(layer)}</span>
+                        </label>
+                    ))}
+                </RadioGroup>
+            </div>
+        );
     }
 
     function row(layer: LayerDef) {
@@ -150,24 +257,31 @@ export function LayerSwitcher() {
                 {layer.title} <LayerHint layer={layer} />
             </span>
         );
-        // a 24 px row (44 px for a finger) with a 14 px font, as menu items (the uniformity rule in AGENTS.md, design uniform-layer-menus)
-        const labelClass = 'flex min-h-6 touch:min-h-11 flex-1 cursor-pointer items-center gap-2';
         return (
-            <div key={layer.code} className="flex items-center gap-1 px-1">
+            <div key={layer.code} className="group/row flex items-center gap-1 px-1">
                 {layer.isOverlay ? (
-                    <label className={labelClass} data-layer={layer.code}>
+                    <label className={LABEL_CLASS} data-layer={layer.code}>
                         <Checkbox
                             checked={selection.overlays.includes(layer.code)}
-                            onCheckedChange={() => changeOverlay(layer.code)}
+                            onCheckedChange={() => toggleOverlay(layer.code)}
                         />
                         {text}
                     </label>
                 ) : (
-                    <label className={labelClass} data-layer={layer.code}>
+                    <label className={LABEL_CLASS} data-layer={layer.code}>
                         <RadioGroupItem value={layer.code} />
                         <BasePreview layer={layer} />
                         {text}
                     </label>
+                )}
+                {isPinnable(layer.code) && (
+                    <PinButton
+                        layer={layer}
+                        pinned={settings.pinned.includes(layer.code)}
+                        count={settings.pinned.length}
+                        onToggle={() => togglePin(layer.code)}
+                        notify={notify}
+                    />
                 )}
                 {isCustomLayerCode(layer.code) && (
                     <Button
@@ -196,8 +310,12 @@ export function LayerSwitcher() {
                 is the height of all the other buttons with gaps. Negative margins cancel the paddings, and the column keeps the width of a
                 circle: p-1 is for the outline of the marked circle. gap-x-4 moves the wrapped part fully out of the
                 cut: with gap-2, its outlines stuck out into the right padding and received clicks. In the capsule, the
-                heatmap and the dated imagery get what is left after the three circles with their gaps */}
-            <fieldset className="flex flex-col items-center gap-2">
+                heatmap and the dated imagery get what is left after the circles with their gaps */}
+            {/* --quick-circles: the number of circles, for the height that the capsule gets */}
+            <fieldset
+                className="flex flex-col items-center gap-2"
+                style={{ '--quick-circles': settings.pinned.length } as CSSProperties}
+            >
                 <legend className="sr-only">Quick layers</legend>
                 {/* the column functions, always present */}
                 <div className="-m-1 flex max-h-[calc(100dvh-var(--bottom-inset)-var(--quick-layers-reserve))] w-[calc(var(--map-button)+8px)] flex-col flex-wrap items-center gap-x-4 gap-y-2 overflow-hidden p-1">
@@ -206,7 +324,7 @@ export function LayerSwitcher() {
                 {/* one capsule for what goes over the basemap and for the full list (design chrome-polish): ten equal
                     circles in a column did not show what belongs together */}
                 <div className="glass pointer-events-auto flex flex-col items-center rounded-full">
-                    <div className="flex max-h-[round(down,calc(100dvh-var(--bottom-inset)-var(--quick-layers-reserve)-3*(var(--map-button)+8px)),var(--capsule-button))] w-(--capsule-button) flex-col flex-wrap gap-x-4 overflow-hidden">
+                    <div className="flex max-h-[round(down,calc(100dvh-var(--bottom-inset)-var(--quick-layers-reserve)-var(--quick-circles)*(var(--map-button)+8px)),var(--capsule-button))] w-(--capsule-button) flex-col flex-wrap gap-x-4 overflow-hidden">
                         <QuickOverlays />
                         <QuickDated />
                     </div>
@@ -247,28 +365,19 @@ export function LayerSwitcher() {
                                             onValueChange={(code) => selectBase(String(code))}
                                             className="gap-0"
                                         >
-                                            {baseSections(bases, circleTargets).map((section) => (
+                                            {baseSections(bases).map((section) => (
                                                 <fieldset key={section.title}>
-                                                    <legend className={SECTION_LABEL}>
-                                                        {section.image && (
-                                                            <img
-                                                                src={section.image}
-                                                                alt=""
-                                                                draggable={false}
-                                                                className="size-3.5 rounded-full object-cover"
-                                                            />
-                                                        )}
-                                                        {section.title}
-                                                    </legend>
+                                                    <legend className={SECTION_LABEL}>{section.title}</legend>
                                                     {section.layers.map((layer) => row(layer))}
                                                 </fieldset>
                                             ))}
                                         </RadioGroup>
                                     </fieldset>
                                 )}
-                                {overlays.length > 0 && (
+                                {overlays.length + heatmaps.length > 0 && (
                                     <fieldset>
                                         <legend className={LIST_LABEL}>Overlays</legend>
+                                        {heatmaps.map((group) => heatmapRows(group))}
                                         {overlays.map((layer) => row(layer))}
                                     </fieldset>
                                 )}

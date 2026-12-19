@@ -88,6 +88,7 @@ describe('Выбор переживает перезагрузку', () => {
             custom: [OLD_CUSTOM],
             selection: { base: 'L', overlays: ['Hs'] },
             quickLayers: { L: 'S2', Sa: 'Sr' },
+            pinned: ['Of', 'Otm', 'L'],
         };
         saveSettings(storage, settings);
         expect(JSON.parse(storage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ version: 1, groupDefaults: true });
@@ -112,7 +113,7 @@ describe('умолчания каталога', () => {
     });
 });
 
-describe('Круг помнит выбор типа', () => {
+describe('Pins of old settings', () => {
     test('память столбца: настройки без поля — пустая, значения не строки отбрасываются', () => {
         const stored = (quickLayers?: unknown) =>
             memoryStorage({
@@ -131,6 +132,25 @@ describe('Круг помнит выбор типа', () => {
         expect(loadSettings(stored({ Tt: 'Otm', E: 'S2' }), catalog).quickLayers).toEqual({ Of: 'Otm', L: 'S2' });
         // the new memory has priority over the old one
         expect(loadSettings(stored({ Tt: 'Otm', Of: 'Co' }), catalog).quickLayers).toEqual({ Of: 'Co' });
+    });
+
+    test('Pins of old settings', () => {
+        const stored = (fields: Record<string, unknown>) =>
+            memoryStorage({
+                [STORAGE_KEY]: JSON.stringify({ version: 1, listed: {}, custom: [], selection: null, ...fields }),
+            });
+        // the circles that the user saw: the saved basemap in its group, the remembered basemaps in the others
+        expect(
+            loadSettings(
+                stored({ selection: { base: 'Y', overlays: [] }, quickLayers: { Tt: 'Otm', E: 'S2' } }),
+                catalog,
+            ).pinned,
+        ).toEqual(['Otm', 'Y', 'S2']);
+        expect(loadSettings(stored({}), catalog).pinned).toEqual(['Of', 'G', 'L']);
+        // saved pins: unknown codes and codes above the limit go away, no pins gives the default
+        expect(loadSettings(stored({ pinned: ['S2', 'Hls', 5, 'Of'] }), catalog).pinned).toEqual(['Of', 'S2']);
+        expect(loadSettings(stored({ pinned: [] }), catalog).pinned).toEqual(['Of', 'G', 'L']);
+        expect(loadSettings(memoryStorage(), catalog).pinned).toEqual(['Of', 'G', 'L']);
     });
 });
 

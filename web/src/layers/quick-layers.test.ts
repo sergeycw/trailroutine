@@ -1,20 +1,23 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { buildCatalog } from './catalog';
 import {
+    DEFAULT_PINS,
+    derivePins,
+    normalizePins,
     QUICK_BASE_GROUPS,
-    QUICK_BASES,
     QUICK_OVERLAY_GROUPS,
     quickGroupOf,
     quickTarget,
     rememberQuickLayer,
+    togglePin,
 } from './quick-layers';
 
-// The groups of the right column and the circle memory (design quick-layer-menus). The describe titles are
+// The groups of All layers, the pins (design pinned-basemaps) and the heatmap kind. The describe titles are
 // requirements of the spec map-layers.
 
 const catalog = buildCatalog({ pixelRatio: 1, language: 'en', corsProxyUrl: 'https://proxy.test/' });
 const byCode = new Map(catalog.map((layer) => [layer.code, layer]));
-const [topo, maps, satellite] = QUICK_BASE_GROUPS;
 
 describe('Меню слоёв столбца', () => {
     test('группы подложек — подложки каталога, каждая подложка кроме снимков по датам в одной группе', () => {
@@ -33,30 +36,57 @@ describe('Меню слоёв столбца', () => {
         expect(codes.filter((code) => QUICK_BASE_GROUPS.some((group) => group.codes.includes(code)))).toEqual([]);
     });
 
-    test('круги — первые подложки групп, у них есть превью', () => {
-        expect(QUICK_BASES).toEqual(['Of', 'G', 'L']);
+    test('у каждой подложки групп есть превью: её можно закрепить кругом', () => {
+        const codes = QUICK_BASE_GROUPS.flatMap((group) => group.codes);
+        expect(codes.filter((code) => !existsSync(new URL(`./thumbnails/${code}.webp`, import.meta.url)))).toEqual([]);
     });
 });
 
-describe('Круг помнит выбор типа', () => {
-    test('выбор запоминается за первым кодом группы, вне групп — тот же объект', () => {
-        const memory = rememberQuickLayer({}, 'S2');
-        expect(memory).toEqual({ L: 'S2' });
-        expect(rememberQuickLayer(memory, 'S2')).toBe(memory);
-        expect(rememberQuickLayer(memory, 'Hls')).toBe(memory);
-        expect(rememberQuickLayer(memory, 'Hs')).toBe(memory);
-        expect(rememberQuickLayer(memory, 'Sr')).toEqual({ L: 'S2', Sa: 'Sr' });
+describe('Pinned basemaps', () => {
+    test('Default pins', () => {
+        expect(DEFAULT_PINS).toEqual(['Of', 'G', 'L']);
+        // the circles go in the order of All layers; unknown codes, custom and dated basemaps, duplicates go away
+        expect(normalizePins(['L', 'Otm', 'Hls', 'L', 'zz', 'Of'])).toEqual(['Of', 'Otm', 'L']);
+        expect(normalizePins(['Hls'])).toEqual(['Of', 'G', 'L']);
+        expect(normalizePins(['Of', 'Tt', 'Otm', 'Oso', 'Ocm'])).toEqual(['Of', 'Tt', 'Otm', 'Oso']);
     });
 
-    test('цель нажатия: слой на карте, иначе запомненный из меню, иначе первый', () => {
-        const menu = satellite.codes;
-        expect(quickTarget(satellite, {}, undefined, menu)).toBe('L');
-        expect(quickTarget(satellite, { L: 'S2' }, undefined, menu)).toBe('S2');
-        // the marked circle stays on the current layer, even if another layer is remembered
-        expect(quickTarget(satellite, { L: 'S2' }, 'L', menu)).toBe('L');
-        // the remembered layer is not in the menu (unchecked in Configure layers): the first layer of the group
-        expect(quickTarget(satellite, { L: 'S2' }, undefined, ['L'])).toBe('L');
-        expect(quickTarget(topo, { L: 'S2' }, undefined, topo.codes)).toBe('Of');
-        expect(quickTarget(maps, { G: 'P' }, undefined, maps.codes)).toBe('P');
+    test('Pin limits', () => {
+        const four = togglePin(DEFAULT_PINS, 'Otm');
+        expect(four).toEqual(['Of', 'Otm', 'G', 'L']);
+        // at 4 pins a new pin does nothing: the same array
+        expect(togglePin(four, 'Y')).toBe(four);
+        expect(togglePin(four, 'G')).toEqual(['Of', 'Otm', 'L']);
+        // the last pin stays
+        const one = ['S2'];
+        expect(togglePin(one, 'S2')).toBe(one);
+        // only the basemaps of the groups have a pin
+        expect(togglePin(DEFAULT_PINS, 'Hls')).toBe(DEFAULT_PINS);
+    });
+
+    test('Pins of old settings', () => {
+        // the saved basemap is the circle of its group, the remembered basemaps are the circles of the other groups
+        expect(derivePins('O', { G: 'Y', L: 'E' })).toEqual(['Of', 'O', 'E']);
+        expect(derivePins('Hls', { Of: 'Otm', L: 'Sa' })).toEqual(['Otm', 'G', 'L']);
+        expect(derivePins(undefined, {})).toEqual(['Of', 'G', 'L']);
+    });
+});
+
+describe('Heatmap in All layers', () => {
+    test('the kind is the heatmap that was on the map last; basemaps are not remembered', () => {
+        const memory = rememberQuickLayer({}, 'Sr');
+        expect(memory).toEqual({ Sa: 'Sr' });
+        expect(rememberQuickLayer(memory, 'Sr')).toBe(memory);
+        expect(rememberQuickLayer(memory, 'S2')).toBe(memory);
+        expect(rememberQuickLayer(memory, 'Hs')).toBe(memory);
+    });
+
+    test('the button turns on the heatmap on the map, else the kind, else the first heatmap', () => {
+        const heatmaps = QUICK_OVERLAY_GROUPS[0];
+        expect(quickTarget(heatmaps, {}, undefined, heatmaps.codes)).toBe('Sa');
+        expect(quickTarget(heatmaps, { Sa: 'Sb' }, undefined, heatmaps.codes)).toBe('Sb');
+        expect(quickTarget(heatmaps, { Sa: 'Sb' }, 'Sw', heatmaps.codes)).toBe('Sw');
+        // the kind is not in the list (unchecked in Configure layers): the first heatmap
+        expect(quickTarget(heatmaps, { Sa: 'Sb' }, undefined, ['Sa'])).toBe('Sa');
     });
 });

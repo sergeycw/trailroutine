@@ -1,6 +1,6 @@
 import type { LayerDef } from './catalog';
 import { isCustomLayerCode, parseCustomLayerCode, serializeCustomLayer } from './custom';
-import { quickGroupOf } from './quick-layers';
+import { DEFAULT_PINS, derivePins, normalizePins, quickGroupOf } from './quick-layers';
 
 // Layer settings of the new app in localStorage, under an own key. leafletLayersSettings of the old client is legacy
 // data: browsers that opened the old client keep it, and the move copies it to trailroutine.com (MOVED_SETTINGS in
@@ -24,10 +24,13 @@ export interface LayerSettings {
     custom: string[];
     // the last selection; it applies if the address has no valid l=
     selection: Selection | null;
-    // the column memory: the first code of a group → the group layer that was selected last (quick-layers.ts, design
-    // quick-layer-menus). Settings without the field (before quick-layer-menus) give an empty memory, the format
+    // the heatmap kind: the first code of the heatmap group → the kind of the heatmap button (quick-layers.ts). The
+    // keys of the basemap groups are the circle memory from before the pins: the app reads them once to make the pins
+    // and does not write them. Settings without the field (before quick-layer-menus) give an empty memory, the format
     // version stays the same
     quickLayers: Record<string, string>;
+    // the pinned basemaps, that is the circles of the column, in the order of All layers (design pinned-basemaps)
+    pinned: string[];
 }
 
 // The format stays version 1: the code before custom-bases-in-list does not read settings of another version, and a
@@ -41,7 +44,13 @@ interface StoredSettings extends LayerSettings {
     groupDefaults: true;
 }
 
-export const EMPTY_SETTINGS: LayerSettings = { listed: {}, custom: [], selection: null, quickLayers: {} };
+export const EMPTY_SETTINGS: LayerSettings = {
+    listed: {},
+    custom: [],
+    selection: null,
+    quickLayers: {},
+    pinned: [...DEFAULT_PINS],
+};
 
 // A custom layer in the settings and in links is stored as a canonical code: the old client re-encoded the code at
 // load (upgrade isTop), and the duplicate comparison uses the code
@@ -73,6 +82,13 @@ function parseOwn(
     }
     const listed = isRecord(raw.listed) ? (raw.listed as Record<string, boolean>) : {};
     const selection = isRecord(raw.selection) && typeof raw.selection.base === 'string' ? raw.selection : null;
+    const quickLayers = isRecord(raw.quickLayers)
+        ? renameQuickKeys(
+              Object.fromEntries(
+                  Object.entries(raw.quickLayers).filter(([, code]) => typeof code === 'string'),
+              ) as Record<string, string>,
+          )
+        : {};
     return {
         listed: raw.groupDefaults === true ? listed : upgrade(listed),
         custom: Array.isArray(raw.custom) ? raw.custom.filter((code) => typeof code === 'string') : [],
@@ -84,13 +100,12 @@ function parseOwn(
                       : [],
               }
             : null,
-        quickLayers: isRecord(raw.quickLayers)
-            ? renameQuickKeys(
-                  Object.fromEntries(
-                      Object.entries(raw.quickLayers).filter(([, code]) => typeof code === 'string'),
-                  ) as Record<string, string>,
-              )
-            : {},
+        quickLayers,
+        // settings from before the pins get the basemaps that their circles showed. sync.ts writes the settings at
+        // the start, so the pins are made one time: else a later selection would change them at the next load
+        pinned: Array.isArray(raw.pinned)
+            ? normalizePins(raw.pinned.filter((code) => typeof code === 'string'))
+            : derivePins(selection?.base as string | undefined, quickLayers),
     };
 }
 
@@ -118,7 +133,7 @@ function parseLegacy(raw: unknown, isKnown: (code: string) => boolean): LayerSet
     if (!isRecord(raw) || !Array.isArray(raw.layers)) {
         return null;
     }
-    const settings: LayerSettings = { listed: {}, custom: [], selection: null, quickLayers: {} };
+    const settings: LayerSettings = { ...EMPTY_SETTINGS, listed: {}, custom: [], pinned: [...DEFAULT_PINS] };
     for (const item of raw.layers) {
         if (!isRecord(item) || typeof item.code !== 'string') {
             continue;

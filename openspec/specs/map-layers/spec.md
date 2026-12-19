@@ -106,7 +106,7 @@
 
 ### Requirement: Настройка списка слоёв
 
-Пользователь SHALL мочь скрыть или показать слой каталога в списке `All layers` и вернуть список по умолчанию кнопкой «Reset». Кнопок столбца — первых слоёв групп и снимков по датам — в настройке SHALL NOT быть: они в столбце и в списке всегда. Слои групп SHALL быть в списке по умолчанию. Снятая галочка такого слоя без умолчания каталога в настройках, записанных раньше, — прежнее умолчание и SHALL NOT скрывать его.
+Пользователь SHALL мочь скрыть или показать слой каталога в списке `All layers` и вернуть список по умолчанию кнопкой «Reset». Закреплённых подложек, кнопки хитмэпа «Strava heatmap (all)» и снимков по датам в настройке SHALL NOT быть: они в столбце и в списке всегда. Слои групп SHALL быть в списке по умолчанию. Снятая галочка такого слоя без умолчания каталога в настройках, записанных раньше, — прежнее умолчание и SHALL NOT скрывать его.
 
 #### Scenario: Скрыть слой из списка
 
@@ -248,55 +248,16 @@
 
 ### Requirement: Круг во время отката
 
-Пока на карте подложка отката, круг группы подложки, с которой начался откат, SHALL выбирать её, а не подложку отката.
+Пока на карте подложка отката, круг подложки, с которой начался откат, SHALL NOT быть отмечен, а его нажатие SHALL снова выбирать её. Откат SHALL NOT менять булавки.
 
 #### Scenario: Круг во время отката
 
-- **WHEN** после отката с OpenFreeMap Outdoor на Tracestrack Topo пользователь нажимает круг топокарты
-- **THEN** приложение снова пробует OpenFreeMap Outdoor, в адресе, в сохранённом выборе и в памяти круга Tracestrack Topo не появляется
-
-### Requirement: Превью подложек справа
-
-Справа сверху над кнопками карты приложение SHALL показывать три круга по типу подложек — топокарта, обычная карта, спутник, — даже если подложка скрыта в Configure layers. Картинка круга — подложка, которую выберет нажатие, в углу — метка группы. Круг SHALL быть отмечен, когда выбрана подложка его группы; при подложке вне групп не отмечен ни один. Превью SHALL NOT запрашивать тайлы: картинки — из сборки. Название подложки, которую выберет нажатие, — подсказкой и в `aria-label`.
-
-#### Scenario: Подложка по превью
-
-- **WHEN** пользователь нажимает превью «Google Satellite»
-- **THEN** подложка — Google Satellite, превью отмечено, в адресе `l=L`
-
-#### Scenario: Превью без настроек
-
-- **WHEN** приложение открыто без настроек слоёв
-- **THEN** в превью — OpenFreeMap Outdoor, Google Map и Google Satellite, отмечено OpenFreeMap Outdoor
-
-#### Scenario: Подложка группы отмечает круг
-
-- **WHEN** выбрана подложка «Google Terrain»
-- **THEN** отмечен круг обычной карты, его название — «Google Terrain»
-
-#### Scenario: Выбранная подложка вне превью
-
-- **WHEN** выбрана своя подложка
-- **THEN** ни один круг не отмечен
-
-#### Scenario: Скрытая подложка в превью
-
-- **WHEN** «Google Map» скрыта в Configure layers
-- **THEN** превью «Google Map» на месте, нажатие на него выбирает подложку
-
-#### Scenario: Превью без запросов тайлов
-
-- **WHEN** приложение открыто по адресу с `l=O`
-- **THEN** три превью видны, тайлы OpenFreeMap Outdoor, Google Map и Google Satellite не запрашиваются
-
-#### Scenario: Картинка круга после выбора в списке
-
-- **WHEN** пользователь выбирает в `All layers` «Yandex map», затем нажимает круг топокарты
-- **THEN** у круга обычной карты картинка Yandex map, у раздела «Maps» в `All layers` — тоже
+- **WHEN** после отката с OpenFreeMap Outdoor на Tracestrack Topo пользователь нажимает круг OpenFreeMap Outdoor
+- **THEN** до нажатия ни один круг не отмечен; приложение снова пробует OpenFreeMap Outdoor, в адресе, в сохранённом выборе и в булавках Tracestrack Topo не появляется
 
 ### Requirement: Переключатели оверлеев справа
 
-Под кругами подложек приложение SHALL показывать круглую кнопку тепловой карты Strava, даже если «Strava heatmap (all)» снят в сохранённых настройках; кнопки отмывки в столбце нет. Нажатие SHALL включать хитмэп Strava, выбранный последним, или выключать включённый; кнопка с включённым хитмэпом SHALL быть отмечена. Название хитмэпа, который включит или выключит нажатие, — подсказкой и в `aria-label`.
+Под кругами подложек приложение SHALL показывать круглую кнопку тепловой карты Strava, даже если «Strava heatmap (all)» снят в сохранённых настройках; кнопки отмывки в столбце нет. Нажатие SHALL включать хитмэп Strava вида, отмеченного в `All layers`, или выключать включённый; кнопка с включённым хитмэпом SHALL быть отмечена. Название хитмэпа, который включит или выключит нажатие, — подсказкой и в `aria-label`.
 
 #### Scenario: Оверлей кнопкой
 
@@ -483,35 +444,6 @@ When «Relief shading» is on and no other overlay is between it and the basemap
 - **WHEN** the map has the basemap OpenFreeMap Outdoor, an opaque map overlay and «Relief shading»
 - **THEN** the shadows are above the overlay
 
-### Requirement: Круг помнит выбор типа
-
-Нажатие на круг подложки или на кнопку хитмэпа SHALL включать слой группы, выбранный последним — в списке или по ссылке, — а без такого или если он скрыт в Configure layers — первый слой группы. Нажатие на отмеченный круг SHALL NOT менять подложку. Память SHALL переживать перезагрузку; откат Tracestrack на OpenStreetMap SHALL NOT её менять.
-
-#### Scenario: Круг возвращает выбор
-
-- **WHEN** пользователь в `All layers` выбирает «Sentinel-2 cloudless», нажимает круг топокарты, затем круг спутника
-- **THEN** подложка — Sentinel-2 cloudless
-
-#### Scenario: Кнопка хитмэпа помнит выбор
-
-- **WHEN** пользователь в `All layers` включает «Strava heatmap (run)» и дважды нажимает кнопку хитмэпа
-- **THEN** включён «Strava heatmap (run)», название кнопки — «Strava heatmap (run)»
-
-#### Scenario: Память после перезагрузки
-
-- **WHEN** пользователь в `All layers` выбирает «Sentinel-2 cloudless», нажимает круг топокарты, перезагружает вкладку и нажимает круг спутника
-- **THEN** подложка — Sentinel-2 cloudless
-
-#### Scenario: Отмеченный круг не меняет подложку
-
-- **WHEN** сохранённый выбор — OpenTopoMap, памяти групп нет, и пользователь нажимает круг топокарты
-- **THEN** подложка остаётся OpenTopoMap
-
-#### Scenario: Откат не меняет память
-
-- **WHEN** подложка Tracestrack Topo откатилась на OpenStreetMap, пользователь выбирает «Google Satellite» и нажимает круг обычной карты
-- **THEN** до выбора отмечен круг обычной карты с названием «OpenStreetMap», после нажатия подложка — Google Map
-
 ### Requirement: Контраст кнопок столбца
 
 Круги подложек SHALL иметь тонкое тёмное кольцо и тень, чтобы отделяться и от светлой, и от тёмной карты.
@@ -532,7 +464,7 @@ While the basemap is «Satellite by date», the date button SHALL show «No imag
 
 ### Requirement: Name of a column button
 
-When the pointer is over the heatmap button or the dated imagery button, or the keyboard focus is on it, the app SHALL show its name in a glass label to the left of it. The name of the heatmap button is the layer that a press selects. A basemap circle SHALL show its group instead of the label. The label SHALL NOT get clicks of the map.
+When the pointer is over a button of the layer column or the keyboard focus is on it, the app SHALL show its name in a glass label to the left of it. The name of a circle is its basemap, the name of the heatmap button is the heatmap that a press turns on or off. The label SHALL NOT get clicks of the map.
 
 #### Scenario: Name on hover
 
@@ -555,22 +487,22 @@ When the pointer is over the heatmap button or the dated imagery button, or the 
 
 ### Requirement: All layers in one list
 
-Under the column buttons there SHALL be the button `All layers`. It opens one flat list: under `Basemaps`, radio buttons of the catalog basemaps, dated imagery and custom basemaps; under `Overlays`, check boxes of the overlays with the Strava heatmaps. Each catalog basemap of a circle group SHALL have a preview from the build. A choice SHALL NOT close the list. At the bottom are `Configure layers` and `Add custom layer`. The list SHALL NOT be higher than the window, the rest scrolls.
+Under the column buttons there SHALL be the button `All layers`. It opens one flat list: under `Basemaps`, radio buttons of the catalog basemaps, dated imagery and custom basemaps; under `Overlays`, first the Strava heatmap, then check boxes of the other overlays. Each catalog basemap of a circle group SHALL have a preview from the build. A choice SHALL NOT close the list. At the bottom are `Configure layers` and `Add custom layer`. The list SHALL NOT be higher than the window, the rest scrolls.
 
 #### Scenario: Полный список
 
 - **WHEN** пользователь без своих слоёв нажимает `All layers`
-- **THEN** в списке под `Basemaps` — OpenFreeMap Outdoor (отмечена), Tracestrack Topo, Google Map, Google Satellite, «Satellite by date» и остальные подложки групп, под `Overlays` — Relief shading и Strava heatmap (all), внизу — `Configure layers` и `Add custom layer`
+- **THEN** в списке под `Basemaps` — OpenFreeMap Outdoor (отмечена), Tracestrack Topo, Google Map, Google Satellite, «Satellite by date» и остальные подложки групп, под `Overlays` — сначала Strava heatmap, потом Relief shading, внизу — `Configure layers` и `Add custom layer`
 
 #### Scenario: Basemap from the list
 
 - **WHEN** the user selects «Sentinel-2 cloudless» in `All layers`
-- **THEN** the basemap is Sentinel-2 cloudless, the address has `l=S2`, the satellite circle is marked, the list stays open
+- **THEN** the basemap is Sentinel-2 cloudless, the address has `l=S2`, no circle is marked (Sentinel-2 cloudless is not pinned), the list stays open
 
 #### Scenario: Heatmap from the list
 
-- **WHEN** «Strava heatmap (all)» is on, and the user checks «Strava heatmap (ride)» in `All layers`
-- **THEN** only «Strava heatmap (ride)» of the heatmaps is on, the address has `l=Of/Sb`, the heatmap button is marked
+- **WHEN** «Strava heatmap (all)» is on, the user selects the kind «Ride» in `All layers`, clears the check box «Strava heatmap» and selects the kind «Run»
+- **THEN** after «Ride» only «Strava heatmap (ride)» of the heatmaps is on, the address has `l=Of/Sb`, the heatmap button is marked; the check box turns the heatmap off, and «Ride» stays marked; «Run» turns on «Strava heatmap (run)»
 
 #### Scenario: Своя подложка в списке
 
@@ -748,35 +680,101 @@ The app SHALL have the basemap Yandex map (`Y`) in the group of the map circle a
 - **WHEN** the map has the basemap Yandex Satellite at a zoom that Yandex does not have for this place
 - **THEN** the map shows the image of a smaller zoom, and there is no message about tiles
 
-### Requirement: Basemap sections of the circles
+### Requirement: Circles of the pinned basemaps
 
-Under `Basemaps` in `All layers`, the basemaps SHALL be in one section for each circle: «Topo maps», «Maps», «Satellite», in the order of the circles. The label of a section SHALL have the image of its circle. Dated imagery and custom basemaps SHALL be in the last section «Other». A choice in a section SHALL be the basemap that a click on its circle selects.
+Справа сверху над кнопками карты приложение SHALL показывать круги закреплённых подложек в порядке `All layers`, даже если подложка скрыта в Configure layers. Картинка круга — его подложка, нажатие SHALL выбирать её. Круг SHALL быть отмечен, пока его подложка на карте; иначе не отмечен ни один. Превью SHALL NOT запрашивать тайлы: картинки — из сборки. Название подложки — подсказкой и в `aria-label`.
+
+#### Scenario: Подложка по превью
+
+- **WHEN** пользователь нажимает превью «Google Satellite»
+- **THEN** подложка — Google Satellite, превью отмечено, в адресе `l=L`
+
+#### Scenario: Превью без настроек
+
+- **WHEN** приложение открыто без настроек слоёв
+- **THEN** в превью — OpenFreeMap Outdoor, Google Map и Google Satellite, отмечено OpenFreeMap Outdoor
+
+#### Scenario: The pinned basemap on the map marks its circle
+
+- **WHEN** the app opens with `l=G`
+- **THEN** the circles are OpenFreeMap Outdoor, Google Map and Google Satellite, the circle of Google Map is marked
+
+#### Scenario: Выбранная подложка вне превью
+
+- **WHEN** выбрана своя подложка
+- **THEN** ни один круг не отмечен
+
+#### Scenario: Скрытая подложка в превью
+
+- **WHEN** «Google Map» скрыта в Configure layers
+- **THEN** превью «Google Map» на месте, нажатие на него выбирает подложку
+
+#### Scenario: Превью без запросов тайлов
+
+- **WHEN** приложение открыто по адресу с `l=O`
+- **THEN** три превью видны, тайлы OpenFreeMap Outdoor, Google Map и Google Satellite не запрашиваются
+
+### Requirement: Pinned basemaps
+
+A basemap of the sections «Topo maps», «Maps» and «Satellite» SHALL have a pin in its row of `All layers`. A press on the pin SHALL add the basemap to the circles or remove it and SHALL NOT change the basemap on the map. A choice in the list, a link and a fallback SHALL NOT change the circles. The pins SHALL survive a reload. Without settings, the pins are OpenFreeMap Outdoor, Google Map and Google Satellite.
+
+#### Scenario: Pin a basemap
+
+- **WHEN** the user presses the pin of «OpenTopoMap» in `All layers`, then presses it again
+- **THEN** after the first press the circles are OpenFreeMap Outdoor, OpenTopoMap, Google Map and Google Satellite, and the basemap does not change; after the second press OpenTopoMap is not a circle
+
+#### Scenario: A choice in the list does not change the circles
+
+- **WHEN** the user selects «Yandex map» in `All layers`
+- **THEN** the basemap is Yandex map, the circles stay OpenFreeMap Outdoor, Google Map and Google Satellite, no circle is marked, and the section labels have no image
+
+#### Scenario: Pins after a reload
+
+- **WHEN** the user pins «Sentinel-2 cloudless», reloads the tab and presses its circle
+- **THEN** after the reload Sentinel-2 cloudless is the fourth circle, and the press selects it
+
+#### Scenario: A fallback does not change the pins
+
+- **WHEN** OpenFreeMap Outdoor and Tracestrack Topo are unavailable, the map shows OpenStreetMap, and the user presses the circle of Google Map
+- **THEN** before the press the circles are the default pins and no circle is marked; after the press the basemap is Google Map
+
+### Requirement: Pin limits
+
+There SHALL be at least 1 and at most 4 pins. At a limit the pin SHALL NOT act, and SHALL tell the reason «4 pins at most» or «1 pin at least» in its label and, on a press, in a toast. Dated imagery and custom basemaps SHALL NOT have a pin.
+
+#### Scenario: Pin limits
+
+- **WHEN** the user pins «OpenTopoMap», presses the pin of «Yandex map», unpins all circles but OpenFreeMap Outdoor and presses its pin
+- **THEN** Yandex map does not become a circle and the toast says «4 pins at most»; OpenFreeMap Outdoor stays the only circle; «Satellite by date» has no pin
+
+### Requirement: Pins of old settings
+
+Settings from before the pins SHALL give the pins that the circles showed: in each section, the saved basemap if it is of the section, else the basemap that the circle remembered, else the first basemap of the section. Unknown codes and codes above the limit SHALL go away.
+
+#### Scenario: Pins of old settings
+
+- **WHEN** the saved basemap is Yandex map, and the circles remembered OpenTopoMap and Sentinel-2 cloudless
+- **THEN** the pins are OpenTopoMap, Yandex map and Sentinel-2 cloudless
+
+#### Scenario: Отмеченный круг не меняет подложку
+
+- **WHEN** сохранённый выбор — OpenTopoMap, памяти групп нет, и пользователь нажимает круг OpenTopoMap
+- **THEN** круги — OpenTopoMap, Google Map и Google Satellite, подложка остаётся OpenTopoMap
+
+### Requirement: Heatmap in All layers
+
+Under `Overlays`, first, the app SHALL show the check box «Strava heatmap» and under it radio buttons of the kinds: All, Run, Ride, Winter. The check box SHALL turn the heatmap of the marked kind on and off, as the heatmap button. A choice of a kind SHALL turn on the heatmap of that kind. While the heatmap is off, the kind SHALL stay marked in muted colors. A heatmap on the map, also from a link, SHALL be the kind. The kind SHALL survive a reload.
+
+#### Scenario: Heatmap kind
+
+- **WHEN** the user selects the kind «Run» in `All layers` and presses the heatmap button two times
+- **THEN** «Strava heatmap (run)» is on, the name of the button is «Strava heatmap (run)»
+
+### Requirement: Basemap sections
+
+Under `Basemaps` in `All layers`, the basemaps SHALL be in the sections «Topo maps», «Maps» and «Satellite», then «Other» with dated imagery and custom basemaps. The section labels SHALL have no image.
 
 #### Scenario: Sections of the circles
 
 - **WHEN** the user opens `All layers`
 - **THEN** under `Basemaps` there are the sections «Topo maps», «Maps», «Satellite» and «Other»; «Maps» has Google Map, Yandex map, OpenStreetMap and Google Terrain; «Other» has «Satellite by date»
-
-#### Scenario: A section choice is the map of its circle
-
-- **WHEN** the user selects «Yandex map» in the section «Maps», clicks the topo map circle, then the map circle
-- **THEN** the basemap is Yandex map, the address has `l=Y`
-
-### Requirement: Group of a basemap circle
-
-When the pointer is over a basemap circle, the keyboard focus is on it or a finger presses it for 500 ms, the app SHALL show the group of the circle to the left of it: the basemaps that the circle can select, with images and names. The basemap of the circle SHALL have the outline of a marked circle. A choice in the group SHALL select the basemap and close the group. A press on the circle SHALL NOT open the group; a long press SHALL NOT select a basemap.
-
-#### Scenario: Group on hover
-
-- **WHEN** the pointer comes over the satellite circle
-- **THEN** to the left of the circle there are Google Satellite, ESRI Satellite, Bing Satellite, Yandex Satellite and Sentinel-2 cloudless, Google Satellite has the outline; the group goes away with the pointer
-
-#### Scenario: Choice in the group
-
-- **WHEN** the user opens the group of the map circle and selects «Yandex map»
-- **THEN** the basemap is Yandex map, the address has `l=Y`, the group is closed, the circle has the name and the image of Yandex map
-
-#### Scenario: Long press opens the group
-
-- **WHEN** a finger presses the satellite circle for 500 ms
-- **THEN** the group of the circle opens, and the basemap does not change
