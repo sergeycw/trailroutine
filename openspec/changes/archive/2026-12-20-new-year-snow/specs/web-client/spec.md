@@ -13,3 +13,8 @@ From December 20 to January 7, in the local time of the user, snow SHALL fall ov
 
 - **WHEN** the user opens the app on January 8
 - **THEN** there is no snow
+
+#### Scenario: No snow with reduced motion
+
+- **WHEN** the system setting to reduce motion is on, and the user opens the app on December 24
+- **THEN** there is no snow
