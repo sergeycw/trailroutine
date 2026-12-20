@@ -10,7 +10,9 @@ export default defineConfig({
     reporter: process.env.CI ? 'github' : 'list',
     // the runners of GitHub draw the map without a GPU, and a slow one needs more than the default 30 s for the long tests
     timeout: process.env.CI ? 60_000 : 30_000,
-    use: { baseURL: BASE_URL, trace: 'retain-on-failure' },
+    // reducedMotion: no New Year snow (web/src/seasonal/) in the season, so a run in the season does the same work as
+    // a run out of it. The browser test of the snow checks the snow
+    use: { baseURL: BASE_URL, trace: 'retain-on-failure', reducedMotion: 'reduce' },
     // Chrome on iPad uses WebKit, so the same e2e also run in WebKit with the iPad window. The tests that Playwright
     // cannot run in WebKit skip there with the reason.
     projects: [

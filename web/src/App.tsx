@@ -45,6 +45,7 @@ import { loadPosition, refreshPosition } from './map/locate';
 import { MapActions } from './map/MapActions';
 import { MapButtons } from './map/MapButtons';
 import { loadedPlaces } from './map/places';
+import { NewYearSnow } from './seasonal/NewYearSnow';
 import { TopBar } from './TopBar';
 
 export function localStorageOrNull(): Storage | null {
@@ -380,6 +381,7 @@ export function App({
                                             storage={localStorageOrNull()}
                                             attributionOpen={newBrowser}
                                         />
+                                        <NewYearSnow now={now} />
                                     </BaseMap>
                                     <TopBar fetch={fetch} firstVisit={firstVisit} />
                                     <MapActions fetch={fetch} />

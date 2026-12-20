@@ -45,6 +45,8 @@ interface RenderOptions {
     // the track list is open after the load (by default, yes): in the app it is closed until the Tracks button
     // (mock-up 4a, design polish-web-ui), but the tests of the list and the editor need it open
     tracksOpen?: boolean;
+    // the date of the app; by default NAME_DATE, out of the New Year season (no snow)
+    now?: Date;
 }
 
 // The date in the name of a new track without places («Oct 9, 1.57 km»); AUTO_NAME matches such a name
@@ -114,7 +116,7 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
             streetView={options.streetView ?? fakeStreetView([]).api}
             notice={options.notice}
             places={options.places === 'map' ? undefined : (options.places ?? (() => []))}
-            now={() => NAME_DATE}
+            now={() => options.now ?? NAME_DATE}
         />,
     );
     await expect.poll(() => mapRef.current?.getMap().loaded(), { timeout: 10_000 }).toBe(true);
