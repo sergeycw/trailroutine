@@ -64,6 +64,7 @@
 
 ## Сопровождение
 
+- Новогодний снег — удалить после 7 января 2027 (архив `new-year-snow`): папку `web/src/seasonal/`, строку `NewYearSnow` в `web/src/App.tsx` и требование «New Year snow» спеки `web-client`. После 7 января снег и так не идёт.
 - Расписания GitHub выключает в публичном репо после 60 дней без активности: это синхронизация тайлов, `strava heatmap check`, `tracestrack check`, `openfreemap check` и `prod check`. Ошибки клиента видит Sentry (архив `add-error-tracking`).
 - Водяной знак Thunderforest: тайлы OSM Outdoors (`Oso`) и OpenCycleMap (`Ocm`) на проде приходят с надписью «API Key Required» (замечено 2026-12-17). Решение владельца 2026-12-19: оставить слои с надписью, ключ не заводить и слои не убирать. `layer-tiles-check.mjs` надписи не видит: тайл отвечает `200`.
 - Год мозаики Sentinel-2 — константа `SENTINEL_YEAR` в `web/src/layers/catalog.ts`. Новая мозаика — слой `s2cloudless-<год>_3857` в Capabilities: `curl -s https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml | grep -o 's2cloudless-[0-9]*_3857' | sort -u | tail -1`. Тогда поднять год, год в образце адреса и подписи тестов (`catalog.test.ts`, `App.browser.test.tsx`).

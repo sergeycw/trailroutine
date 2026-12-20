@@ -75,6 +75,8 @@
 
 Обратная связь — `web/src/feedback/` (решения — архив change `add-feedback`, поведение — спека `feedback`): круглая кнопка справа внизу и форма — `FeedbackButton.tsx` (email обязателен — решение владельца против спама; треки — галочкой, по умолчанию включена), контекст письма и POST формы на `feedbackUrl` из `config.ts` — `send.ts` (страница, ссылка `nktl=` на треки через `storeTracks`, браузер, экран). Лимиты формы (10 файлов, 10 МБ) повторяют `workers/feedback/src/index.js`: правка одних — правка других. Развёрнутая подпись карты на 44 px уже экрана, чтобы не уходить под кнопку (`index.css`). В browser-тестах сервис — заглушка `fetch`.
 
+Новогодний снег — `web/src/seasonal/` (архив change `new-year-snow`, поведение — спека `web-client`, «New Year snow»): холст над картой и под контролами без кликов, 6 с после загрузки карты с 20 декабря по 7 января; удаляется целиком — папка и строка `NewYearSnow` в `App.tsx` (backlog, «Сопровождение»). `renderApp` по умолчанию даёт дату вне сезона (`NAME_DATE`), e2e идут с `reducedMotion: 'reduce'` (`playwright.config.ts`) и снега не видят: прогон в сезон делает ту же работу, что вне его.
+
 Тесты: unit (`*.test.ts`, Node) и browser mode (`*.browser.test.ts[x]`, Chromium) — `npm test`; e2e — `npm run build && npm run e2e` против `vite preview`. Тайлы любых слоёв — фикстура `src/test/tile.png` (векторные `.pbf` — `src/test/openfreemap-tile.pbf`, TileJSON OpenFreeMap — `data:` URL в `src/test/tiles.ts`): в browser mode через проп `transformRequest` у `App` (`src/test/tiles.ts`), в e2e — по регуляркам из того же каталога (`e2e/fixtures.ts`); запрос мимо `localhost` и подменённых тайлов валит тест. Названия тестов совпадают со сценариями спеки.
 
 Подвохи:
