@@ -116,6 +116,16 @@ describe('Тост при ошибке тайлов', () => {
         expect(map.getZoom()).toBe(10);
     });
 
+    test('Разовый сбой показанного слоя', async () => {
+        const { map } = await renderApp('#l=O');
+        await expect.poll(() => map.loaded(), { timeout: 10_000 }).toBe(true);
+        // the tiles of the new zoom fail in one batch, as after a network change; 500 is not a refusal of the service
+        tiles.respond(/tile\.openstreetmap\.org/, new URL('/__status__/500/tile.png', location.href).href);
+        map.jumpTo({ zoom: 10 });
+        await expect.poll(() => map.loaded(), { timeout: 10_000 }).toBe(true);
+        expect(page.getByText('Map tiles failed to load').all()).toHaveLength(0);
+    });
+
     test('Тайла нет в покрытии', async () => {
         tiles.respond(/waymarkedtrails/, MISSING_URL);
         const { map } = await renderApp('#l=O/Wh');

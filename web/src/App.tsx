@@ -12,7 +12,7 @@ import { createElevationProfile } from '@/elevation/controller';
 import { ElevationProfile } from '@/elevation/ElevationProfile';
 import { getEngine } from '@/engine/engine';
 import { FeedbackButton } from '@/feedback/FeedbackButton';
-import { createFallbackGate } from '@/layers/basemap-fallback';
+import { createFailureGate } from '@/layers/basemap-fallback';
 import { buildCatalog } from '@/layers/catalog';
 import { PLACES_CODE } from '@/layers/far-places';
 import { TRAILS_CODE } from '@/layers/far-trails';
@@ -210,7 +210,7 @@ export function App({
     const [atPosition] = useState(() => startsAtPosition(window.location.hash));
     // whether to fall back from a basemap on an error of its source (layers/basemap-fallback.ts): it remembers which
     // basemaps already showed tiles
-    const [fallbackGate] = useState(() => createFallbackGate());
+    const [failureGate] = useState(() => createFailureGate());
     useEffect(() => {
         if (atPosition) {
             refreshPosition(navigator.geolocation, localStorageOrNull(), (position) =>
@@ -306,12 +306,12 @@ export function App({
     function showTileError(code: string, status: number | undefined, tile: boolean) {
         // a basemap with a fallback (OpenFreeMap Outdoor without an SLA, Tracestrack Topo without a key or quota) would
         // leave a gray background on a failure, so instead of an error toast the code falls back to the next one in
-        // the chain Of → Tt → O (spec map-layers, «Откат подложки при ошибке тайлов»). fallbackGate decides when to
+        // the chain Of → Tt → O (spec map-layers, «Откат подложки при ошибке тайлов»). failureGate decides when to
         // fall back: a single network failure of a basemap that already showed tiles does not make it fall back. The
         // code silently discards the errors of its tiles that come after the basemap change
         const next = BASEMAP_FALLBACKS[code];
         if (next) {
-            if (fallbackGate.shouldFallBack(code, { status, tile }) && store.getState().fallBackBase(code)) {
+            if (failureGate.isFailing(code, { status, tile }) && store.getState().fallBackBase(code)) {
                 const { layers } = store.getState();
                 toast.add({
                     id: `basemap-fallback:${code}`,
@@ -335,6 +335,11 @@ export function App({
         // PNG and sometimes with 500, mixed (checked with curl on 2026-10-12, design add-dated-imagery): a toast for
         // each such tile would be false. An empty layer is visible without a toast
         if (store.getState().layers.get(code)?.dated) {
+            return;
+        }
+        // the same rule as for the fallback: a single failure of a layer that already showed tiles (a network change,
+        // a wake from sleep, one 5xx) gives no toast, the toast comes when the service refuses or the failures repeat
+        if (!failureGate.isFailing(code, { status, tile })) {
             return;
         }
         // a constant id per layer: Base UI updates a toast with the same id in place, so a series of errors gives one
@@ -369,7 +374,7 @@ export function App({
                                 >
                                     <BaseMap
                                         onTileError={showTileError}
-                                        onTileLoad={fallbackGate.tileLoaded}
+                                        onTileLoad={failureGate.tileLoaded}
                                         transformRequest={transformRequest}
                                         ref={setMap}
                                     >
