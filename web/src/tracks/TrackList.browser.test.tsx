@@ -149,6 +149,29 @@ describe('Треки на карте', () => {
         await expect.poll(() => lines(map)[0]?.properties?.color).toBe(TRACK_COLORS[3]);
     });
 
+    test('Hide all tracks', async () => {
+        const { map } = await renderApp(tiles, `#nktk=${track('A')}/${track('B', { hidden: true })}`);
+        await page.getByRole('button', { name: 'Hide all tracks' }).click();
+        await expect.element(page.getByRole('checkbox', { name: 'Show A' })).not.toBeChecked();
+        await expect.element(page.getByRole('checkbox', { name: 'Show B' })).not.toBeChecked();
+        await expect.poll(() => lines(map).length).toBe(0);
+        await expect.element(page.getByRole('button', { name: 'Show all tracks' })).toBeVisible();
+    });
+
+    test('No tracks', async () => {
+        await renderApp(tiles);
+        await expect.element(page.getByRole('button', { name: 'Open file' }).first()).toBeVisible();
+        expect(page.getByRole('button', { name: /(Hide|Show) all tracks/ }).query()).toBeNull();
+    });
+
+    test('Show all tracks', async () => {
+        const { map } = await renderApp(tiles, `#nktk=${track('A', { hidden: true })}/${track('B', { hidden: true })}`);
+        await page.getByRole('button', { name: 'Show all tracks' }).click();
+        await expect.element(page.getByRole('checkbox', { name: 'Show A' })).toBeChecked();
+        await expect.element(page.getByRole('checkbox', { name: 'Show B' })).toBeChecked();
+        await expect.poll(() => lines(map).length).toBe(2);
+    });
+
     test('Shift+клик по флажку — показать только этот трек', async () => {
         await renderApp(tiles, `#nktk=${track('A')}/${track('B', { hidden: true })}/${track('C')}`);
         await userEvent.keyboard('{Shift>}');
