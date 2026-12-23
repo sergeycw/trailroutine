@@ -1,4 +1,12 @@
-import { EllipsisIcon, EllipsisVerticalIcon, FolderOpenIcon, ListIcon, LoaderCircleIcon } from 'lucide-react';
+import {
+    EllipsisIcon,
+    EllipsisVerticalIcon,
+    EyeIcon,
+    EyeOffIcon,
+    FolderOpenIcon,
+    ListIcon,
+    LoaderCircleIcon,
+} from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
@@ -126,6 +134,9 @@ export function TrackList() {
         (state) => state.tracksSaved && !(state.selected && !state.routeEdit && !state.pointTool),
     );
     const [renaming, setRenaming] = useState<Track | null>(null);
+    // follows the checkboxes, not the last press of the eye button: one checkbox can change at any time
+    const anyVisible = tracks.some((track) => track.visible);
+    const visibilityLabel = anyVisible ? 'Hide all tracks' : 'Show all tracks';
     const fileInput = useRef<HTMLInputElement>(null);
 
     return (
@@ -157,6 +168,18 @@ export function TrackList() {
                         event.target.value = '';
                     }}
                 />
+                {tracks.length > 0 && (
+                    <LabelTooltip label={visibilityLabel} side="bottom">
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={visibilityLabel}
+                            onClick={() => actions.setAllVisible(!anyVisible)}
+                        >
+                            {anyVisible ? <EyeIcon /> : <EyeOffIcon />}
+                        </Button>
+                    </LabelTooltip>
+                )}
                 <DropdownMenu>
                     <LabelTooltip label="Menu" side="bottom">
                         <DropdownMenuTrigger

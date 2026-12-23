@@ -330,6 +330,11 @@ export function createTrackActions({
                 state().updateTrack(other.id, { visible: other.id === track.id });
             }
         },
+        setAllVisible: (visible: boolean) => {
+            for (const track of kept()) {
+                state().updateTrack(track.id, { visible });
+            }
+        },
         setColor: (track: Track, color: TrackColor) => state().updateTrack(track.id, { color }),
         // distance ticks (switchMeasureTicksVisibility of the old client)
         setMeasureTicks: (track: Track, measureTicksShown: boolean) =>
