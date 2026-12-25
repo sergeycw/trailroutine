@@ -131,10 +131,9 @@
 
 ## Шаги владельца
 
-Понадобятся на первом PR, секреты агент не вводит:
+Секреты агент не вводит. Сделано 2026-12-25: база D1 и первый деплой, `trailroutine.com` подключён к Email Sending, проект Google Cloud `trailroutine`. Осталось:
 
-1. Первый деплой Worker'а и создание D1 с поддоменом или права на них в токене «nakarte deploy».
-2. Подключить `trailroutine.com` к Email Sending.
-3. Клиент OAuth в Google Cloud и его секрет в Worker'е.
-4. Секрет Better Auth в Worker'е.
-5. К третьему PR — Search Console и проверка бренда Google.
+1. Клиент OAuth в этом проекте (redirect URI `https://account.trailroutine.com/auth/callback/google`), его ID и секрет — в секреты Worker'а `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET`.
+2. Секрет Worker'а `BETTER_AUTH_SECRET`.
+3. Токену «nakarte deploy» — Editor на Worker `trailroutine-account` и D1 Edit, потом переменная репозитория `ACCOUNT_DEPLOY=on`.
+4. К третьему PR — перевести приложение Google из Testing в Production (до этого входят только тестовые пользователи), Search Console и проверка бренда Google.

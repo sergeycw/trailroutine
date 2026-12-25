@@ -106,6 +106,9 @@ flowchart LR
         feedback["trailroutine-feedback"]
     end
 
+    account["Worker trailroutine-account<br/>account.trailroutine.com"]
+    d1account[("D1 trailroutine-account")]
+
     subgraph r2["R2, EEUR"]
         r2tiles[("nakarte-tiles")]
         r2tracks[("nakarte-tracks")]
@@ -126,6 +129,10 @@ flowchart LR
     spa -->|"POST, GET /track/{key}"| tracks
     spa -->|"POST /feedback, multipart"| feedback
     feedback -->|"send_email, Email Routing"| mail(["Owner's mailbox"])
+    spa -.->|"/auth/*, no interface yet"| account
+    account --> d1account
+    account -->|"OAuth"| google["Google"]
+    account -->|"send_email, Email Sending"| usermail(["User's mailbox"])
     tracks -->|"tracks/{key}"| r2tracks
     spa -->|"POST /"| elev
     elev -->|"range dem3/*"| r2elev
@@ -186,6 +193,8 @@ Each component and each connection, with the file that confirms it. All diagrams
 | Worker `nakarte-cors-proxy` | CORS proxy, Strava heatmap cookies, Tracestrack key (`TRACESTRACK_KEY`) | [workers/cors-proxy/wrangler.toml](../../workers/cors-proxy/wrangler.toml), [index.js](../../workers/cors-proxy/src/index.js), [strava.js](../../workers/cors-proxy/src/strava.js), [tracestrack.js](../../workers/cors-proxy/src/tracestrack.js) |
 | Worker `nakarte-tracks` | track storage for `nktl=` | [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml), [index.js](../../workers/tracks/src/index.js) |
 | Worker `trailroutine-feedback` | feedback form → email to the owner (`send_email` of Email Routing, recipient in the secret `FEEDBACK_TO`) | [workers/feedback/wrangler.toml](../../workers/feedback/wrangler.toml), [index.js](../../workers/feedback/src/index.js) |
+| Worker `trailroutine-account` | optional sign-in: Google or a code by email, session, account deletion (Better Auth); own domain `account.trailroutine.com`, no `workers.dev`; deployed only with the variable `ACCOUNT_DEPLOY` ([ci-cd.md](ci-cd.md#secrets)) | [workers/account/wrangler.toml](../../workers/account/wrangler.toml), [index.js](../../workers/account/src/index.js), [auth.js](../../workers/account/src/auth.js), [quota.js](../../workers/account/src/quota.js) |
+| D1 `trailroutine-account` | accounts, sessions, codes and counters of the sign-in | [migrations](../../workers/account/migrations/0001_sign_in.sql) |
 | Worker `nakarte-elevation` | elevation API (`POST /`), Rust → wasm; no elevation tiles | [workers/elevation/wrangler.toml](../../workers/elevation/wrangler.toml), [http.rs](../../workers/elevation/core/src/http.rs) |
 | R2 `nakarte-tiles` | BRouter tiles `*.rd5`, sync `manifest.json`, the places of the map `places.pmtiles` ([scripts/places](../../scripts/places/build.mjs)), the main trails `trails.pmtiles` ([scripts/trails](../../scripts/trails/build.mjs)) | [wrangler.toml](../../wrangler.toml), [brouter-tiles-sync.mjs](../../scripts/brouter-tiles-sync.mjs) |
 | R2 `nakarte-tracks` | objects `tracks/{key}` | [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml) |
@@ -212,6 +221,9 @@ Each component and each connection, with the file that confirms it. All diagrams
 | `nakarte-tracks` → R2 `nakarte-tracks` | `head`/`put`/`get` `tracks/{key}` | [workers/tracks/src/index.js](../../workers/tracks/src/index.js) |
 | browser → `trailroutine-feedback` | `POST /feedback`, `multipart/form-data`: email, message, context, files | [send.ts](../../web/src/feedback/send.ts) |
 | `trailroutine-feedback` → owner's mailbox | `EMAIL.send()`, from `feedback@trailroutine.com`, Reply-To of the user | [workers/feedback/src/index.js](../../workers/feedback/src/index.js) |
+| browser → `trailroutine-account` | `/auth/*`, the operations and answers are in the design [add-sign-in](../../openspec/changes/archive/2026-12-25-add-sign-in/design.md); the app does not call it yet | [index.js](../../workers/account/src/index.js), [config.ts](../../web/src/config.ts) (`accountUrl`) |
+| `trailroutine-account` → Google | OAuth: the redirect to the consent page, the exchange of the code for a token | [auth.js](../../workers/account/src/auth.js) |
+| `trailroutine-account` → user's mailbox | `EMAIL.send()` of Email Sending, from `sign-in@trailroutine.com`: the code | [email.js](../../workers/account/src/email.js) |
 | browser → `nakarte-elevation` | `POST /` (one point per line) | [api.ts](../../web/src/elevation/api.ts) |
 | `nakarte-elevation` → R2 `nakarte-elevation` | range reads of `dem3/*` | [worker/src/lib.rs](../../workers/elevation/worker/src/lib.rs), [grid.rs](../../workers/elevation/core/src/grid.rs) |
 | browser → `nakarte-cors-proxy` | `GET`/`HEAD /{http,https}/{host}/{path}` | [catalog.ts](../../web/src/layers/catalog.ts), [sources.ts](../../web/src/tracks/sources.ts), [mapycz.ts](../../web/src/search/mapycz.ts), [links.ts](../../web/src/search/links.ts) |
@@ -225,7 +237,7 @@ Each component and each connection, with the file that confirms it. All diagrams
 | browser → photon.komoot.io | `GET /api/` of the search (fallback for mapy.cz) | [photon.ts](../../web/src/search/photon.ts) |
 | browser → Google | Maps JavaScript API for Street View, coverage tiles | [google.ts](../../web/src/streetview/google.ts), [coverage.ts](../../web/src/streetview/coverage.ts) |
 | dev server 8769 → `wrangler dev` of tiles 8788 | proxy for `/tiles/` | [vite.config.ts](../../web/vite.config.ts) (`server.proxy`) |
-| GitHub Actions → Cloudflare | `wrangler pages deploy`, `wrangler deploy`, Pages API (deletion of old deploys), R2 S3 API (BRouter tiles and elevations) | [ci-cd.md](ci-cd.md) |
+| GitHub Actions → Cloudflare | `wrangler pages deploy`, `wrangler deploy`, `wrangler d1 migrations apply`, Pages API (deletion of old deploys), R2 S3 API (BRouter tiles and elevations) | [ci-cd.md](ci-cd.md) |
 
 ## Checked against
 

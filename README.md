@@ -28,7 +28,7 @@ It started as a fork of [wladich/nakarte](https://github.com/wladich/nakarte), t
 
 - The app: React 19, MapLibre GL JS, shadcn/ui on Tailwind, built with Vite. It is a static site on Cloudflare Pages.
 - Routing: BRouter (Java) runs in a Web Worker in the browser through CheerpJ. The routing tiles come from Cloudflare R2.
-- Services on Cloudflare Workers: a CORS proxy, the track storage and the feedback form (JavaScript), and the elevation API (Rust). The tracks and the elevation data are in R2.
+- Services on Cloudflare Workers: a CORS proxy, the track storage and the feedback form (JavaScript), and the elevation API (Rust). The tracks and the elevation data are in R2. An optional sign-in service (JavaScript, D1) is ready, but the app does not use it yet.
 
 The [architecture docs](docs/architecture/README.md) show how the parts connect.
 
