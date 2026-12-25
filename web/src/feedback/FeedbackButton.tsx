@@ -145,7 +145,7 @@ export function FeedbackButton({ fetch, notify }: FeedbackButtonProps) {
                                     </span>
                                     <button
                                         type="button"
-                                        className="cursor-pointer text-muted-foreground hover:text-foreground"
+                                        className="text-muted-foreground hover:text-foreground"
                                         aria-label={`Remove ${file.name}`}
                                         onClick={() => setFiles(files.filter((_, i) => i !== index))}
                                     >

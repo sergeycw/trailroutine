@@ -67,10 +67,7 @@ export function ConfigureLayersDialog({ open, onOpenChange }: ConfigureLayersDia
                             <section key={group} className="pb-3">
                                 <h3 className="pb-1 font-medium text-muted-foreground text-xs">{group}</h3>
                                 {items.map((layer) => (
-                                    <label
-                                        key={layer.code}
-                                        className="flex min-h-6 touch:min-h-11 cursor-pointer items-center gap-2"
-                                    >
+                                    <label key={layer.code} className="flex min-h-6 touch:min-h-11 items-center gap-2">
                                         <Checkbox
                                             checked={current[layer.code]}
                                             onCheckedChange={(checked) =>

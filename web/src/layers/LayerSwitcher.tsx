@@ -79,7 +79,7 @@ function BasePreview({ layer }: { layer: LayerDef }) {
 
 // a 24 px row (44 px for a finger) with a 14 px font, as menu items (the uniformity rule in AGENTS.md, design
 // uniform-layer-menus)
-const LABEL_CLASS = 'flex min-h-6 touch:min-h-11 flex-1 cursor-pointer items-center gap-2';
+const LABEL_CLASS = 'flex min-h-6 touch:min-h-11 flex-1 items-center gap-2';
 
 // as the DropdownMenuLabel label: 12 px, muted (the uniformity rule in AGENTS.md)
 const LIST_LABEL = 'px-1 py-1 font-medium text-muted-foreground text-xs';

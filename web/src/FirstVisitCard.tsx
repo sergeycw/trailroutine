@@ -40,11 +40,7 @@ export function FirstVisitCard({ onClose, onOpenFile }: { onClose: () => void; o
                 <p>Find a place, press +, then click on the map.</p>
                 <p className="text-muted-foreground">
                     Or drop a GPX file here, or{' '}
-                    <button
-                        type="button"
-                        className="cursor-pointer text-primary underline underline-offset-2"
-                        onClick={onOpenFile}
-                    >
+                    <button type="button" className="text-primary underline underline-offset-2" onClick={onOpenFile}>
                         open a file
                     </button>
                     .

@@ -9,6 +9,7 @@ import { config } from './config';
 import './index.css';
 import { fixtureTerrain } from './test/render-app';
 import { type FixtureTiles, fixtureTiles } from './test/tiles';
+import { saveNktk } from './tracks/nktk';
 
 // A real MapLibre map in Chromium; the tiles of all layers are a local fixture (src/test/tiles.ts), and the test does
 // not use the network. The test titles are the scenarios of the specs web-client and map-layers.
@@ -326,6 +327,49 @@ describe('Button tooltips', () => {
         await expect.element(page.getByText('Measure distance', { exact: true })).toBeVisible();
         await userEvent.unhover(button);
         await expect.element(page.getByText('Measure distance', { exact: true })).not.toBeInTheDocument();
+    });
+});
+
+describe('Pointer over controls', () => {
+    const cursor = (element: Element) => getComputedStyle(element).cursor;
+
+    test('Hand over the controls', async () => {
+        const line = [
+            { lat: 41.69, lng: 44.8 },
+            { lat: 41.7, lng: 44.81 },
+        ];
+        await renderApp(`#nktk=${saveNktk({ name: 'A', segments: [line], points: [] })}`);
+        await page.getByRole('button', { name: /^Tracks/ }).click();
+        const checkbox = page.getByRole('checkbox', { name: 'Show A' });
+        await expect.element(checkbox).toBeVisible();
+        expect(cursor(checkbox.element())).toBe('pointer');
+        const arrows = () =>
+            [...document.querySelectorAll('button:not(:disabled)')]
+                .filter((button) => cursor(button) !== 'pointer')
+                .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+        expect(arrows()).toEqual([]);
+        expect(cursor(page.getByRole('combobox').element())).toBe('text');
+
+        await page.getByRole('button', { name: 'Actions for A' }).click();
+        const item = page.getByRole('menuitem', { name: 'Rename' });
+        await expect.element(item).toBeVisible();
+        expect(cursor(item.element())).toBe('pointer');
+        await userEvent.keyboard('{Escape}');
+
+        await page.getByRole('button', { name: 'All layers' }).click();
+        const switcher = page.getByTestId('layer-switcher');
+        await expect.element(switcher.getByText('OpenTopoMap')).toBeVisible();
+        expect(cursor(switcher.getByText('OpenTopoMap').element())).toBe('pointer');
+        expect(cursor(switcher.getByRole('radio', { name: 'OpenTopoMap' }).element())).toBe('pointer');
+        expect(arrows()).toEqual([]);
+    });
+
+    test('No hand over a disabled button', async () => {
+        await renderApp();
+        await page.getByRole('button', { name: 'New track' }).click();
+        const undo = page.getByRole('button', { name: 'Undo' });
+        await expect.element(undo).toBeDisabled();
+        expect(cursor(undo.element())).not.toBe('pointer');
     });
 });
 
