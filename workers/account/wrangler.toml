@@ -1,0 +1,57 @@
+name = "trailroutine-account"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+# Better Auth keeps the request context in AsyncLocalStorage.
+compatibility_flags = ["nodejs_compat"]
+# The service answers only on its own domain: the session cookie works for the site only within one registrable domain,
+# and an old version with old limits must not answer (requirement «Только основной адрес Worker'а», worker-limits).
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "account.trailroutine.com", custom_domain = true }]
+
+# Workers Logs keep records for 7 days, and a record of a request holds the client address and, after Google, the code
+# from the URL. So only the messages of the service are logged (requirement «Stored data», sign-in).
+[observability]
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[limits]
+cpu_ms = 500
+subrequests = 50
+
+# Secrets (the owner adds them with npx wrangler@4 secret put <name>): BETTER_AUTH_SECRET (openssl rand -base64 32),
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET. For local development .dev.vars overrides SERVICE_URL
+# (http://localhost:8790) and SITE_ORIGIN (http://localhost:8769) and holds the test secrets.
+[vars]
+SERVICE_URL = "https://account.trailroutine.com"
+# The only site that can call the service, compared exactly.
+SITE_ORIGIN = "https://trailroutine.com"
+EMAIL_FROM = "sign-in@trailroutine.com"
+# The Workers Paid plan includes 3000 emails a month.
+EMAILS_PER_DAY = "100"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "trailroutine-account"
+database_id = "1b612e4f-d886-4e4b-a218-6c4a1b68920a"
+migrations_dir = "migrations"
+
+# Email Sending, not Email Routing: the recipient is any address of a person, so the domain must be connected to
+# Email Sending in the dashboard.
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["sign-in@trailroutine.com"]
+
+# All requests from one client per 60 s; namespace_id is unique in the account (1002-1009 are the other Workers).
+# The stricter limits of each operation are in src/auth.js and src/quota.js.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1010"
+simple = { limit = 30, period = 60 }
+
+# The daily cleanup of expired records.
+[triggers]
+crons = ["17 3 * * *"]

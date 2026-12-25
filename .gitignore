@@ -7,5 +7,7 @@ _trash
 build_cache
 brouter/segments4/
 .wrangler
+# local secrets of wrangler dev
+.dev.vars
 /scripts/places/places.pmtiles
 /scripts/trails/work/

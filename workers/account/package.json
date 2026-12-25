@@ -1,0 +1,23 @@
+{
+  "name": "trailroutine-account",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "better-auth": "1.7.32"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "0.22.0",
+    "vitest": "^4.1.0"
+  },
+  "overrides": {
+    "better-call": {
+      "zod": "4.6.7"
+    }
+  }
+}

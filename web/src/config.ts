@@ -16,6 +16,8 @@ export interface Config {
     tracksStorageServer: string;
     // the feedback service (workers/feedback, change add-feedback): POST of the form, the service sends an email
     feedbackUrl: string;
+    // the sign-in service (workers/account, change add-sign-in), paths /auth/*; it answers only to siteOrigin
+    accountUrl: string;
     routingEngine: RoutingEngine;
     routingEngineRuntimeUrl: string;
     routingServer: string;
@@ -51,6 +53,7 @@ export function makeConfig(mode: string, googleMapsApiKey = '', sentryDsn = ''):
         },
         tracksStorageServer: 'https://nakarte-tracks.nakarte-routing.workers.dev',
         feedbackUrl: 'https://trailroutine-feedback.nakarte-routing.workers.dev/feedback',
+        accountUrl: 'https://account.trailroutine.com',
         routingEngine: clone ? 'browser' : 'server',
         // the CheerpJ 4.3 loader: the Community license works only with this CDN
         routingEngineRuntimeUrl: 'https://cjrtnc.leaningtech.com/4.3/loader.js',
