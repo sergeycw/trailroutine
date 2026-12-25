@@ -144,12 +144,16 @@ The service SHALL limit the rate of requests by the client address that Cloudfla
 
 ### Requirement: Stored data
 
-The service SHALL store of a person only the email address, the Google account number, the country at sign-up, the day of the last visit, the mark of a closed account, the saved routes and the times of the records. It SHALL NOT store the name, the picture, the browser, a Google key, a readable sign-in code, or a history of searches and map views. The table of request rates SHALL hold a keyed hash and not the client address. A record of the client address or of the address of an email SHALL NOT live longer than two days, except the email address of an account. Logs SHALL NOT hold the client address, an email address or the query of a request.
+The service SHALL store of a person only the email address, the Google account number, the country at sign-up, the day of the last visit, the mark of a closed account, the saved routes and the times of the records. It SHALL NOT store the name, the picture, the browser, a Google key, a readable sign-in code, or a history of searches and map views.
 
 #### Scenario: Codes in the database
 
 - **WHEN** someone reads the database without the secret of the service
 - **THEN** they cannot find a valid code by trying all six-digit numbers
+
+### Requirement: Client addresses and email addresses
+
+The table of request rates SHALL hold a keyed hash and not the client address. A record of the client address or of the address of an email SHALL NOT live longer than two days, except the email address of an account. Logs SHALL NOT hold the client address, an email address or the query of a request.
 
 #### Scenario: Old records
 
