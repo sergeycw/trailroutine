@@ -5,9 +5,13 @@ compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
 # The service answers only on its own domain: the session cookie works for the site only within one registrable domain,
 # and an old version with old limits must not answer (requirement «Только основной адрес Worker'а», worker-limits).
+# Keep both lines: without routes, wrangler turns workers.dev on by default.
 workers_dev = false
 preview_urls = false
-routes = [{ pattern = "account.trailroutine.com", custom_domain = true }]
+# There is no `routes` here on purpose. The domain account.trailroutine.com is a Custom Domain of the Worker already, and
+# a deploy without routes does not touch it. A deploy with routes needs rights for the zone, which the CI token must not
+# have (error 10084). If the domain is lost, the owner attaches it once from this directory:
+# npx wrangler@4.148.0 deploy --domain account.trailroutine.com
 
 # Workers Logs keep records for 7 days, and a record of a request holds the client address and, after Google, the code
 # from the URL. So only the messages of the service are logged (requirement «Stored data», sign-in).
@@ -51,6 +55,12 @@ allowed_sender_addresses = ["sign-in@trailroutine.com"]
 name = "RATE_LIMITER"
 namespace_id = "1010"
 simple = { limit = 30, period = 60 }
+
+# The saved routes have their own counter.
+[[ratelimits]]
+name = "ROUTES_LIMITER"
+namespace_id = "1011"
+simple = { limit = 60, period = 60 }
 
 # The daily cleanup of expired records.
 [triggers]

@@ -141,9 +141,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-  # The account service (change add-sign-in). The job runs only with the repository variable ACCOUNT_DEPLOY = on: until
-  # the owner has made the first deploy and given the token rights for this Worker and D1, a failed job here would stop
-  # the site deploy. After the variable is set, run this workflow by hand once.
+  # The account service (change add-sign-in). The job runs only with the repository variable ACCOUNT_DEPLOY = on: a
+  # failed job here stops the site deploy, so the variable is the way to switch a broken account deploy off. After the
+  # variable is set, run this workflow by hand once. The token has rights for the Worker and D1, not for the zone: the
+  # domain is not in wrangler.toml, and this deploy leaves it as it is.
   # The migrations go first: the new code can need the new tables.
   account:
     needs: changes

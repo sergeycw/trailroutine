@@ -1,4 +1,7 @@
+import {createScheduledController} from 'cloudflare:test';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {reopenSql} from '../reopen-sql.js';
+import worker from '../src/index.js';
 import {cookies, PAGE, SITE, startService} from './service.js';
 
 const ANNA = 'anna@example.com';
@@ -245,18 +248,31 @@ describe('Session', () => {
     });
 });
 
-describe('Account deletion', () => {
-    it('Deletion', async () => {
+describe('Closing an account', () => {
+    it('The account is closed', async () => {
         const phone = cookies(await service.googleSignIn(PROFILE));
         const laptop = await service.signIn(ANNA);
         const boris = await service.signIn('boris@example.com');
-        const response = await service.call('POST', '/delete-user', {cookie: laptop});
+        const saved = await service.send('POST', '/routes', {cookie: laptop, body: {name: 'Omalo', nktk: 'AAAA'}});
+        expect(saved.status).toBe(201);
+        const response = await service.call('POST', '/close-account', {cookie: laptop});
         expect(await response.json()).toEqual({ok: true});
-        expect((await service.rows('user')).map((user) => user.email)).toEqual(['boris@example.com']);
-        expect(await service.rows('account')).toEqual([]);
+        expect(response.headers.getSetCookie().length).toBeGreaterThan(0);
+        expect(cookies(response)).toBe('');
+        for (const cookie of [phone, laptop]) {
+            expect(await service.user(cookie)).toBeNull();
+            expect((await service.send('GET', '/routes', {cookie})).status).toBe(401);
+        }
         expect(await service.rows('session')).toHaveLength(1);
-        expect(await service.user(phone)).toBeNull();
         expect(await service.user(boris)).toEqual({email: 'boris@example.com'});
+        // the data stays, also after the daily cleanup and much later
+        later(400 * DAY);
+        await worker.scheduled(createScheduledController(), service.env);
+        const [anna, other] = await service.rows('user');
+        expect(anna).toMatchObject({email: ANNA, closedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/u)});
+        expect(other.closedAt).toBeNull();
+        expect(await service.rows('account')).toHaveLength(1);
+        expect(await service.rows('route')).toHaveLength(1);
     });
 
     it('Old session', async () => {
@@ -264,15 +280,194 @@ describe('Account deletion', () => {
         later(2 * DAY);
         // the renewal of the session does not make it fresh
         await service.user(cookie);
-        const response = await service.call('POST', '/delete-user', {cookie});
+        const response = await service.call('POST', '/close-account', {cookie});
         expect(response.status).toBe(403);
         expect(await response.json()).toEqual({code: 'SESSION_NOT_FRESH'});
-        expect(await service.rows('user')).toHaveLength(1);
+        expect(await service.user(cookie)).toEqual({email: ANNA});
+        expect((await service.rows('user'))[0].closedAt).toBeNull();
     });
 
     it('needs a session', async () => {
-        const response = await service.call('POST', '/delete-user');
+        const response = await service.call('POST', '/close-account');
         expect(response.status).toBe(401);
         expect(await response.json()).toEqual({code: 'NOT_SIGNED_IN'});
+    });
+
+    it.each([
+        ['GET', '/auth/get-session', 200],
+        ['GET', '/routes', 401],
+        ['POST', '/auth/close-account', 401],
+    ])('A session that appears during the closing: %s %s', async (method, path, status) => {
+        const cookie = await service.signIn(ANNA);
+        await service.env.DB.exec(`update "user" set "closedAt" = '2026-12-25T00:00:00.000Z'`);
+        // the library renews a session that is older than a day
+        later(2 * DAY);
+        const response = await service.send(method, path, {cookie});
+        expect(response.status).toBe(status);
+        expect(await response.text()).not.toContain(ANNA);
+        expect(cookies(response)).toBe('');
+        expect(await service.rows('session')).toEqual([]);
+    });
+
+    it('clears the cookies also after many sign-outs', async () => {
+        const ip = '198.51.100.7';
+        for (let i = 0; i < 11; i++) {
+            await service.call('POST', '/sign-out', {ip});
+        }
+        const cookie = await service.signIn(ANNA, {ip});
+        const response = await service.call('POST', '/close-account', {cookie, ip});
+        expect(response.status).toBe(200);
+        expect(response.headers.getSetCookie().join('\n')).toMatch(
+            /^__Secure-better-auth\.session_token=; Max-Age=0; Path=\/; HttpOnly; SameSite=Lax; Secure$/mu,
+        );
+    });
+});
+
+describe('Sign-in to a closed account', () => {
+    const CLOSED = {code: 'ACCOUNT_CLOSED'};
+
+    async function closeAnna(cookie) {
+        expect((await service.call('POST', '/close-account', {cookie})).status).toBe(200);
+    }
+
+    it('A code by email', async () => {
+        await closeAnna(await service.signIn(ANNA));
+        // before the right code everything looks as for any other address
+        const asked = await service.askCode(ANNA);
+        const stranger = await service.askCode('boris@example.com');
+        expect([asked.status, await asked.json()]).toEqual([stranger.status, await stranger.json()]);
+        await service.askCode(ANNA);
+        const wrong = await service.enterCode(ANNA, otherCode(service.lastCode()));
+        expect(await wrong.json()).toEqual({code: 'INVALID_CODE'});
+        const right = await service.enterCode(ANNA, service.lastCode());
+        expect(right.status).toBe(403);
+        expect(await right.json()).toEqual(CLOSED);
+        expect(cookies(right)).toBe('');
+        expect(await service.rows('session')).toEqual([]);
+        expect(await service.rows('user')).toHaveLength(1);
+        expect((await service.rows('user'))[0].closedAt).not.toBeNull();
+    });
+
+    it('Google', async () => {
+        await closeAnna(cookies(await service.googleSignIn(PROFILE)));
+        const response = await service.googleSignIn(PROFILE);
+        const location = new URL(response.headers.get('Location'));
+        expect(location.origin).toBe(SITE);
+        expect(location.searchParams.get('error')).toBe('ACCOUNT_CLOSED');
+        expect(await service.user(cookies(response))).toBeNull();
+        expect(await service.rows('session')).toEqual([]);
+        expect(await service.rows('user')).toHaveLength(1);
+    });
+
+    it('Google that was not joined to the account', async () => {
+        await closeAnna(await service.signIn(ANNA));
+        const response = await service.googleSignIn(PROFILE);
+        expect(new URL(response.headers.get('Location')).searchParams.get('error')).toBe('ACCOUNT_CLOSED');
+        expect(await service.rows('account')).toEqual([]);
+        expect(await service.rows('user')).toHaveLength(1);
+        // an address that Google has not verified proves nothing, so the answer does not name the closing
+        const unverified = await service.googleSignIn({...PROFILE, email_verified: false});
+        expect(new URL(unverified.headers.get('Location')).searchParams.get('error')).toBe('account_not_linked');
+    });
+
+    it('The owner opens the account again', async () => {
+        const cookie = await service.signIn(ANNA);
+        await service.send('POST', '/routes', {cookie, body: {name: 'Omalo', nktk: 'AAAA'}});
+        await closeAnna(cookie);
+        // a session that a sign-in added during the closing and that nobody used since then
+        const late = await service.signIn('late@example.com');
+        await service.env.DB.exec(
+            `update "session" set "userId" = (select "id" from "user" where "email" = '${ANNA}')`,
+        );
+        await service.reopen(ANNA.toUpperCase());
+        // no old cookie comes back to life
+        expect(await service.user(cookie)).toBeNull();
+        expect(await service.user(late)).toBeNull();
+        const again = await service.signIn(ANNA);
+        expect(await service.user(again)).toEqual({email: ANNA});
+        const {routes} = await (await service.send('GET', '/routes', {cookie: again})).json();
+        expect(routes.map((route) => route.name)).toEqual(['Omalo']);
+    });
+});
+
+describe('The command that opens an account again', () => {
+    it('changes only the account with this address', async () => {
+        const quoted = "o'brien@example.com";
+        for (const email of [ANNA, quoted, 'boris@example.com']) {
+            const cookie = await service.signIn(email);
+            await service.call('POST', '/close-account', {cookie});
+        }
+        const open = await service.signIn('open@example.com');
+        // an address that the sign-in accepts, with SQL inside
+        await service.reopen("'or+1--@evil.example");
+        expect((await service.rows('user')).filter(({closedAt}) => closedAt)).toHaveLength(3);
+        await service.reopen(quoted);
+        const closed = (await service.rows('user')).filter(({closedAt}) => closedAt);
+        expect(closed.map(({email}) => email).sort()).toEqual([ANNA, 'boris@example.com']);
+        // an open account keeps its sessions
+        await service.reopen('open@example.com');
+        expect(await service.user(open)).toEqual({email: 'open@example.com'});
+    });
+
+    it('refuses what is not an address', () => {
+        for (const value of [undefined, '', 'anna', "a@example.com'; drop table user; --"]) {
+            expect(() => reopenSql(value)).toThrow('not an email address');
+        }
+    });
+});
+
+describe('Account statistics', () => {
+    async function account() {
+        const [{country, lastVisitOn}] = await service.rows('user');
+        return {country, lastVisitOn};
+    }
+
+    function day() {
+        return new Date().toISOString().slice(0, 10);
+    }
+
+    it('A new account', async () => {
+        await service.signIn(ANNA, {country: 'GE'});
+        expect(await account()).toEqual({country: 'GE', lastVisitOn: day()});
+        // a later sign-in from another country does not change it
+        await service.signIn(ANNA, {country: 'FR'});
+        expect((await account()).country).toBe('GE');
+    });
+
+    it('A new account with Google', async () => {
+        await service.googleSignIn(PROFILE, {country: 'AM'});
+        expect(await account()).toEqual({country: 'AM', lastVisitOn: day()});
+    });
+
+    it.each(['XX', 'T1', 'ge', undefined])('The country is unknown: %s', async (country) => {
+        await service.signIn(ANNA, {country});
+        expect((await account()).country).toBeNull();
+    });
+
+    it('One write a day', async () => {
+        const cookie = await service.signIn(ANNA);
+        await service.env.DB.exec('create table "writes" ("day" text)');
+        await service.env.DB.exec(
+            'create trigger count_visits after update of "lastVisitOn" on "user" begin insert into "writes" values (new."lastVisitOn"); end',
+        );
+        await service.user(cookie);
+        expect(await service.rows('writes')).toEqual([]);
+        later(DAY);
+        await Promise.all([service.user(cookie), service.user(cookie), service.send('GET', '/routes', {cookie})]);
+        await service.user(cookie);
+        expect(await service.rows('writes')).toEqual([{day: day()}]);
+        expect((await account()).lastVisitOn).toBe(day());
+    });
+
+    it('The visit cannot be recorded', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const cookie = await service.signIn(ANNA);
+        await service.env.DB.exec(
+            `create trigger broken before update of "lastVisitOn" on "user" begin select raise(abort, 'made by the test'); end`,
+        );
+        later(DAY);
+        expect(await service.user(cookie)).toEqual({email: ANNA});
+        expect(log.mock.calls).toEqual([['statistics: the visit is not recorded']]);
+        log.mockRestore();
     });
 });

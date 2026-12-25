@@ -172,14 +172,14 @@ GitHub runs schedules only from the default branch. The workflows that write to 
 
 | Secret | Where it is | Who uses it | Permissions |
 |---|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | GitHub | the steps `wrangler` and `prune` in `deploy pages` | Account API token "nakarte deploy": Pages Write, Editor on `nakarte-cors-proxy`, `nakarte-tracks`, `nakarte-elevation`, `nakarte-guard`, `trailroutine-feedback`; no R2. The job `account` also needs Editor on `trailroutine-account` and D1 Edit |
+| `CLOUDFLARE_API_TOKEN` | GitHub | the steps `wrangler` and `prune` in `deploy pages` | Account API token "nakarte deploy": Pages Write, Editor on `nakarte-cors-proxy`, `nakarte-tracks`, `nakarte-elevation`, `nakarte-guard`, `trailroutine-feedback`, `trailroutine-account`, D1 Edit; no R2 and no rights for the zone: the domain of the account service is not in its `wrangler.toml` |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub | the steps `wrangler` and `prune` in `deploy pages` | — |
 | `GOOGLE_MAPS_API_KEY` | GitHub, optional | the step `web build` in `deploy pages`, variable `VITE_GOOGLE_MAPS_API_KEY`; without the secret, the key is empty and the app uses the keyless mode | key restrictions in Google Cloud (the key is in the bundle) |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | GitHub | `elevation data`, `brouter tiles sync`, `places tiles`, `trails tiles` (R2 S3 API) | Bucket Item Write on `nakarte-elevation` and `nakarte-tiles` |
 | `SENTRY_DSN` | GitHub, optional | the step `web build` in `deploy pages`, variable `VITE_SENTRY_DSN`; without the secret, the build has no error tracker | the DSN is public in the bundle; Allowed Domains of the Sentry project limit the senders |
 | `SENTRY_AUTH_TOKEN`; variables `SENTRY_ORG`, `SENTRY_PROJECT` | GitHub, optional | the step `upload source maps to sentry` in `deploy pages`; without the token, the step skips the upload | — |
 | `STRAVA_SESSION`, `STRAVA_COOKIES` | secrets of the Worker `nakarte-cors-proxy` | the proxy ([cors-proxy.md](cors-proxy.md)) | — |
-| variable `ACCOUNT_DEPLOY` | GitHub, optional | the job `account` in `deploy pages` and the check of the account service in `prod check` run only with the value `on`: the switch for the first deploy, which the token cannot do | — |
+| variable `ACCOUNT_DEPLOY` | GitHub, optional | the job `account` in `deploy pages` and the check of the account service in `prod check` run only with the value `on`: the way to switch a broken account deploy off without a stop of the site deploy | — |
 | `BETTER_AUTH_SECRET` | secret of the Worker `trailroutine-account` | signs the session cookies and hashes the codes; a new value signs everybody out | — |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | secrets of the Worker `trailroutine-account` | sign-in with Google; without them, the service answers `GOOGLE_UNAVAILABLE` | OAuth client with one redirect URI, `https://account.trailroutine.com/auth/callback/google` |
 | `FEEDBACK_TO` | secret of the Worker `trailroutine-feedback` | the feedback email: the recipient, a verified destination address of Email Routing | the address is not in the public repository |
