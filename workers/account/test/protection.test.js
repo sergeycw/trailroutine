@@ -31,9 +31,9 @@ describe('Only the app can call the service', () => {
         const cookie = await service.signIn(ANNA);
         const requests = [
             ['GET', '/get-session'],
-            ['OPTIONS', '/delete-user'],
+            ['OPTIONS', '/close-account'],
             ['POST', '/sign-out'],
-            ['POST', '/delete-user'],
+            ['POST', '/close-account'],
             ['POST', '/sign-in/social', {callbackURL: PAGE, errorCallbackURL: PAGE}],
             ['POST', '/email-otp/send-verification-otp', {email: ANNA}],
         ];
@@ -77,6 +77,9 @@ describe('Only the app can call the service', () => {
         ['POST', '/callback/google'],
         ['POST', '/get-session'],
         ['POST', '/update-user'],
+        ['POST', '/delete-user'],
+        ['GET', '/delete-user/callback'],
+        ['GET', '/routes'],
         ['POST', '/change-email'],
         ['POST', '/sign-up/email'],
         ['POST', '/sign-in/email'],
@@ -97,7 +100,7 @@ describe('Only the app can call the service', () => {
         expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
         expect(preflight.headers.get('Access-Control-Allow-Credentials')).toBe('true');
         expect(preflight.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type');
-        const failure = await service.call('POST', '/delete-user');
+        const failure = await service.call('POST', '/close-account');
         expect(failure.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
     });
 
@@ -119,10 +122,15 @@ describe('Only the app can call the service', () => {
     it('takes only the known fields', async () => {
         await service.askCode(ANNA);
         const response = await service.call('POST', '/sign-in/email-otp', {
-            body: {email: ANNA, otp: service.lastCode(), name: 'Admin', image: 'x', emailVerified: false, id: '1'},
+            body: {email: ANNA, otp: service.lastCode(), name: 'Admin', image: 'x', country: 'XY', closedAt: 'x', id: '1'},
         });
         expect(response.status).toBe(200);
-        expect((await service.rows('user'))[0]).toMatchObject({name: '', image: null, emailVerified: 1});
+        expect((await service.rows('user'))[0]).toMatchObject({
+            name: '',
+            image: null,
+            country: null,
+            closedAt: null,
+        });
     });
 });
 
@@ -264,6 +272,16 @@ describe('Request rate', () => {
         expect(statuses[30]).toBe(429);
     });
 
+    it('parallel requests do not pass the limit of an operation', async () => {
+        const ip = '198.51.100.4';
+        const responses = await Promise.all(
+            Array.from({length: 14}, (_, i) => service.enterCode(`user${i}@example.com`, '123456', {ip})),
+        );
+        expect(responses.filter(({status}) => status === 400)).toHaveLength(10);
+        vi.useFakeTimers({toFake: ['Date'], now: Date.now() + 601 * 1000});
+        expect((await service.enterCode(ANNA, '123456', {ip})).status).toBe(400);
+    });
+
     it('counts a whole IPv6 network as one client', () => {
         expect(clientKey('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2');
         expect(clientKey('2001:0db8:0001:0002::7')).toBe('2001:db8:1:2');
@@ -306,6 +324,7 @@ describe('Stored data', () => {
         await service.enterCode('boris@example.com', '1234567', {ip: '198.51.100.3'});
         await service.enterCode('boris@example.com', '123456', {ip: '198.51.100.3'});
         expect(await service.rows('rateLimit')).not.toEqual([]);
+        expect(JSON.stringify(await service.rows('rateLimit'))).not.toContain('198.51.100.3');
         vi.useFakeTimers({toFake: ['Date'], now: Date.now() + DAY + 1000});
         await worker.scheduled(createScheduledController(), service.env);
         expect(await service.rows('verification')).toEqual([]);

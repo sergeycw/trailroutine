@@ -1,7 +1,8 @@
 const DAY = 24 * 60 * 60 * 1000;
 
 // Better Auth removes an expired record only when someone uses it again. Abandoned ones hold addresses of people and
-// clients, so the daily cron deletes them. Better Auth stores dates in D1 as ISO strings.
+// clients, so the daily cron deletes them. Accounts, also the closed ones, and routes stay. Better Auth stores dates in
+// D1 as ISO strings.
 export async function cleanUp(db) {
     const now = Date.now();
     const iso = new Date(now).toISOString();

@@ -1,7 +1,11 @@
 import {betterAuth} from 'better-auth';
+import {APIError} from 'better-auth/api';
 import {emailOTP} from 'better-auth/plugins';
 import {isEmailAddress} from './address.js';
+import {isClosed} from './closing.js';
 import {keyedHash} from './keyed-hash.js';
+import {hashedRateLimit} from './rate-limit.js';
+import {recordVisit, today} from './statistics.js';
 
 export const AUTH_PATH = '/auth';
 const DAY_SECONDS = 24 * 60 * 60;
@@ -31,9 +35,33 @@ function logError(_level, message, ...details) {
     console.error(`auth: ${String(message).split(':', 1)[0]}`, ...codes);
 }
 
-// The options of Better Auth. sendCode(email, code) sends the email with a code. src/index.js decides which requests
+// Runs after the person has proved who they are, so a stranger cannot learn from the code that a closed account exists.
+async function checkGoogleUser(env, {id, emailVerified}) {
+    // Google can report an address that it has not verified. An account with it would take the address from its real
+    // owner.
+    if (!emailVerified) {
+        return {error: 'email_not_verified'};
+    }
+    // The id is there when the account exists, also before the first join of Google to it.
+    return id && (await isClosed(env.DB, id)) ? {error: 'ACCOUNT_CLOSED'} : undefined;
+}
+
+// Both ways of sign-in end here.
+async function startSession(env, session) {
+    if (await isClosed(env.DB, session.userId)) {
+        throw new APIError('FORBIDDEN', {code: 'ACCOUNT_CLOSED', message: 'The account is closed'});
+    }
+    await recordVisit(env.DB, session.userId);
+    return {data: {...session, ipAddress: null, userAgent: null}};
+}
+
+// A column that only the service writes.
+const OWN_COLUMN = {type: 'string', required: false, input: false};
+
+// The options of Better Auth. sendCode(email, code) sends the email with a code, country is the country of the request
+// for a new account. src/index.js decides which requests
 // get here and what goes back: the library has many more endpoints and fields than the service offers.
-export function authOptions(env, sendCode) {
+export function authOptions(env, sendCode, country = null) {
     return {
         baseURL: env.SERVICE_URL,
         basePath: AUTH_PATH,
@@ -44,17 +72,15 @@ export function authOptions(env, sendCode) {
         onAPIError: {errorURL: `${env.SITE_ORIGIN}/`},
         logger: {level: 'error', log: logError},
         user: {
-            deleteUser: {enabled: true},
-            // Google can report an address that it has not verified. An account with it would take the address from its
-            // real owner.
-            validateUserInfo: ({user}) => (user.emailVerified ? undefined : {error: 'email_not_verified'}),
+            // The library erases the account. The service closes it instead: src/closing.js.
+            deleteUser: {enabled: false},
+            additionalFields: {closedAt: OWN_COLUMN, country: OWN_COLUMN, lastVisitOn: OWN_COLUMN},
+            validateUserInfo: ({user}) => checkGoogleUser(env, user),
         },
         session: {
-            // no cookieCache: a cached session would live after sign-out and account deletion
+            // no cookieCache: a cached session would live after sign-out and the closing of the account
             expiresIn: 7 * DAY_SECONDS,
             updateAge: DAY_SECONDS,
-            // account deletion needs a session younger than this
-            freshAge: DAY_SECONDS,
         },
         account: {
             updateAccountOnSignIn: false,
@@ -63,7 +89,8 @@ export function authOptions(env, sendCode) {
             accountLinking: {enabled: true},
         },
         databaseHooks: {
-            session: {create: {before: async (session) => ({data: {...session, ipAddress: null, userAgent: null}})}},
+            user: {create: {before: async (user) => ({data: {...user, country, lastVisitOn: today()}})}},
+            session: {create: {before: (session) => startSession(env, session)}},
             account: {create: {before: dropGoogleKeys}, update: {before: dropGoogleKeys}},
         },
         socialProviders: googleReady(env)
@@ -98,11 +125,11 @@ export function authOptions(env, sendCode) {
             enabled: true,
             // in memory every isolate would count from zero
             storage: 'database',
+            customStorage: hashedRateLimit(env),
             customRules: {
                 '/sign-in/email-otp': {window: 600, max: 10},
                 '/sign-in/social': {window: 60, max: 10},
                 '/callback/*': {window: 60, max: 10},
-                '/delete-user': {window: 60, max: 5},
                 '/sign-out': {window: 60, max: 10},
                 // src/quota.js counts these before the library runs
                 '/email-otp/send-verification-otp': false,
@@ -123,6 +150,6 @@ export function authOptions(env, sendCode) {
     };
 }
 
-export function createAuth(env, sendCode) {
-    return betterAuth(authOptions(env, sendCode));
+export function createAuth(env, sendCode, country) {
+    return betterAuth(authOptions(env, sendCode, country));
 }
