@@ -137,4 +137,4 @@
 
 Секреты агент не вводит. Сделано 2026-12-25: база D1 и первый деплой, `trailroutine.com` подключён к Email Sending, проект Google Cloud `trailroutine` и клиент OAuth в нём, все три секрета Worker'а, токену «nakarte deploy» — Editor на Worker `trailroutine-account` и D1 Edit. Права на зону токену не нужны: деплой не трогает домен. Осталось:
 
-1. К третьему PR — перевести приложение Google из Testing в Production (до этого входят только тестовые пользователи), Search Console и проверка бренда Google.
+1. Search Console и проверка бренда Google: экран согласия покажет имя и значок trailroutine. Приложение Google уже в Production (2026-12-25), войти через Google могут все.
