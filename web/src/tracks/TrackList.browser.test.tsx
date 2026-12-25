@@ -57,6 +57,31 @@ function track(name: string, fields: Partial<Parameters<typeof saveNktk>[0]> = {
     });
 }
 
+// Luminance (WCAG) of a CSS color over a gray backdrop; the canvas turns oklch into RGB
+function luminance(color: string, backdrop: string) {
+    const context = new OffscreenCanvas(1, 1).getContext('2d') as OffscreenCanvasRenderingContext2D;
+    for (const fill of [backdrop, color]) {
+        context.fillStyle = fill;
+        context.fillRect(0, 0, 1, 1);
+    }
+    const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((byte) => {
+        const c = byte / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// The panel is glass: the test takes a mid-gray map under it, darker than the basemaps of the catalog
+async function expectClear(control: Element, panel: Element) {
+    const MAP = '#808080';
+    const glass = luminance(getComputedStyle(panel).backgroundColor, MAP);
+    // the colors change with a transition: the blue of the checked state goes away first
+    await expect.poll(() => getComputedStyle(control).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    await Promise.all(control.getAnimations().map((animation) => animation.finished));
+    const border = luminance(getComputedStyle(control).borderTopColor, MAP);
+    expect((glass + 0.05) / (border + 0.05)).toBeGreaterThanOrEqual(3);
+}
+
 // data of the GeoJSON source of tracks (the style always has the sources, src/tracks/style.ts)
 function sourceData<T extends FeatureCollection>(map: MaplibreMap, id: string): T['features'] {
     const source = map.getSource(id);
@@ -156,6 +181,19 @@ describe('Треки на карте', () => {
         await expect.element(page.getByRole('checkbox', { name: 'Show B' })).not.toBeChecked();
         await expect.poll(() => lines(map).length).toBe(0);
         await expect.element(page.getByRole('button', { name: 'Show all tracks' })).toBeVisible();
+    });
+
+    test('Clear checkbox on the glass', async () => {
+        await renderApp(tiles, `#nktk=${track('A')}`);
+        const checkbox = page.getByRole('checkbox', { name: 'Show A' });
+        await checkbox.click();
+        await expect.element(checkbox).not.toBeChecked();
+        await expectClear(checkbox.element(), page.getByTestId('track-list').element());
+        await page.getByRole('button', { name: 'All layers' }).click();
+        const switcher = page.getByTestId('layer-switcher');
+        const radio = switcher.getByRole('radio', { name: 'OpenTopoMap' });
+        await expect.element(radio).not.toBeChecked();
+        await expectClear(radio.element(), switcher.element());
     });
 
     test('No tracks', async () => {

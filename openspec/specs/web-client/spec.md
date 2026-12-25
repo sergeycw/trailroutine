@@ -323,6 +323,15 @@ While the basemap is satellite imagery, the glass of the panels, the buttons and
 - **WHEN** the user selects «Google Satellite», and then «Google Map»
 - **THEN** the glass gets more opaque, and then it is as before
 
+### Requirement: Clear checkboxes and radio buttons
+
+The border of a clear checkbox and of a clear radio button SHALL have a contrast of at least 3:1 with the glass panel behind it on the basemaps of the catalog. A clear checkbox and a clear radio button SHALL have no background of their own.
+
+#### Scenario: Clear checkbox on the glass
+
+- **WHEN** the user hides a track, and then opens `All layers`
+- **THEN** the border of the clear checkbox of the track and the border of a clear radio button have a contrast of at least 3:1 with the panel, and the two controls have no background of their own
+
 ### Requirement: Confirm buttons
 
 The button that ends the line editor, the ruler or the addition of track points SHALL be blue, with a check mark and the word «Done»; in the line editor and the ruler, on a screen narrower than 640 px, only with the check mark. A dialog that changes data SHALL end with a verb: «Save» or «Add layer».
