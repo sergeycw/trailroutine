@@ -30,6 +30,16 @@ export interface TrackData {
     // route markup by segment (routing/line.ts): routes[i] is for segments[i], null is a plain polyline. The nktk
     // link (the route field of a segment) and autosave keep it, and GPX/KML files do not (design add-web-autosave).
     routes?: readonly (SegmentRoute | null)[];
+    // the route of the account that this track is (design add-saved-routes-interface). Only the autosave keeps it: a
+    // copy, a link and a file are other tracks
+    saved?: SavedLink;
+}
+
+// nktk is the string of the last save (routeString in account/saved-route.ts): the track has unsaved changes when its
+// string is different
+export interface SavedLink {
+    id: string;
+    nktk: string;
 }
 
 // Error codes of the old client; any other string is a ready text with the {name} substitution

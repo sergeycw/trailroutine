@@ -21,14 +21,18 @@ function withoutParams(url: string): string {
 // (z/x/y of a tile, E40_N40.rd5 of BRouter)
 const URL_IN_TEXT = /https?:\/\/[^\s"'<>()]+/g;
 
-function originsOnly(text: string): string {
-    return text.replace(URL_IN_TEXT, (url) => {
+// the email of the account: no code puts it in a message, but an error of a library can quote its input
+const EMAIL_IN_TEXT = /[^\s"'<>(),;:]+@[^\s"'<>(),;:]+/g;
+
+function scrubText(text: string): string {
+    const origins = text.replace(URL_IN_TEXT, (url) => {
         try {
             return new URL(url).origin;
         } catch {
             return '';
         }
     });
+    return origins.replace(EMAIL_IN_TEXT, '[email]');
 }
 
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
@@ -47,12 +51,14 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
     }
     // extra: the SDK puts a thrown non-Error value here in full (__serialized__), and it can contain anything
     delete event.extra;
+    // the app never sets the user; this line keeps the email and the id of an account out if that changes
+    delete event.user;
     if (event.message) {
-        event.message = originsOnly(event.message);
+        event.message = scrubText(event.message);
     }
     for (const exception of event.exception?.values ?? []) {
         if (exception.value) {
-            exception.value = originsOnly(exception.value);
+            exception.value = scrubText(exception.value);
         }
         // the frames of an inline script and of eval contain the full page address, together with #…; the source maps
         // need the script path, so the frames keep the origin and the path

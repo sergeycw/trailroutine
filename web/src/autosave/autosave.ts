@@ -57,7 +57,7 @@ export function startAutosave(
         }
     }
 
-    // the store says whether the tracks are saved: the card and the list show «Saved in this browser» (design
+    // the store says whether the tracks are saved: the card and the list show «Only in this browser» (design
     // selected-track-card). A failed write turns the text off until a write passes
     function write() {
         dirty = false;

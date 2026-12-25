@@ -1,5 +1,13 @@
 import { isRouteShape, routeFits, type SegmentRoute, settledRoute } from '@/routing/line';
-import { type GeoData, keptTracks, type LatLng, type Track, type TrackColor, type Waypoint } from '@/tracks/model';
+import {
+    type GeoData,
+    keptTracks,
+    type LatLng,
+    type SavedLink,
+    type Track,
+    type TrackColor,
+    type Waypoint,
+} from '@/tracks/model';
 
 // The record of the working set in IndexedDB (design add-web-autosave, «Автосохранение: структура в IndexedDB»):
 // exact coordinates without rounding and simplification, so the waypoint indexes of the markup stay correct as they
@@ -18,6 +26,8 @@ export interface SavedTrack {
     segments: Float64Array[];
     points: Waypoint[];
     routes: (SegmentRoute | null)[];
+    // the route of the account; optional, so the version stays the same and older records read as before
+    saved?: SavedLink;
 }
 
 export interface SavedSet {
@@ -62,8 +72,14 @@ export function toSaved(tracks: readonly Track[]): SavedSet {
             segments: track.segments.map(packLine),
             points: track.points.map(({ lat, lng, name }) => ({ lat, lng, name })),
             routes: track.segments.map((line, i) => savedRoute(line, track.routes?.[i])),
+            ...(track.saved ? { saved: { id: track.saved.id, nktk: track.saved.nktk } } : {}),
         })),
     };
+}
+
+function isSavedLink(value: unknown): value is SavedLink {
+    const link = value as Partial<SavedLink> | null | undefined;
+    return typeof link?.id === 'string' && typeof link.nktk === 'string';
 }
 
 function isSavedTrack(value: unknown): value is SavedTrack {
@@ -117,6 +133,7 @@ export function fromSaved(value: unknown): GeoData[] | null {
             hidden: !saved.visible,
             measureTicksShown: Boolean(saved.measureTicksShown),
             ...(routes.some(Boolean) ? { routes } : {}),
+            ...(isSavedLink(saved.saved) ? { saved: { id: saved.saved.id, nktk: saved.saved.nktk } } : {}),
         });
     }
     return tracks;

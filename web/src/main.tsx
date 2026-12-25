@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, localStorageOrNull } from './App';
+import { sessionStorageOrNull, takeSignInReturn } from './account/return';
 import { indexedDbStorage } from './autosave/idb';
 import { legacySessionSource } from './autosave/legacy-session';
 import { config } from './config';
@@ -42,12 +43,14 @@ async function start() {
         localStorage: local,
         fetch,
     });
+    // before the render: the map reads the address that the sign-in kept
+    const signInReturn = takeSignInReturn(window.location, window.history, sessionStorageOrNull());
     createRoot(document.getElementById('root') as HTMLElement, {
         onUncaughtError: onError,
         onRecoverableError: onError,
     }).render(
         <StrictMode>
-            <App notice={notice} />
+            <App notice={notice} signInReturn={signInReturn} />
         </StrictMode>,
     );
 }

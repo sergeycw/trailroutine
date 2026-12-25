@@ -854,6 +854,11 @@ function bind(
         if (state().mapMenu) {
             return;
         }
+        // an open window takes them too: when its button becomes disabled, the focus goes to the page, and editorKey
+        // sees no dialog around the target
+        if (document.querySelector('[data-slot="dialog-content"][data-open]')) {
+            return;
+        }
         if (toolKey(event)) {
             event.preventDefault();
             return;

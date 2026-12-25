@@ -1,5 +1,6 @@
 import { PlusIcon, RulerIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SavedRoutes } from '@/account/SavedRoutes';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
 import { LabelTooltip } from '@/components/ui/tooltip';
@@ -49,20 +50,21 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
     const lineEdited = useAppStore((state) => state.routeEdit !== null);
     const measuring = useAppStore((state) => state.routeEdit?.ruler === true);
     const pointMode = useAppStore((state) => state.pointTool !== null);
-    const [tracksOpen, setTracksOpen] = useState(false);
+    const panel = useAppStore((state) => state.tracksPanel);
+    const setPanel = useAppStore((state) => state.setTracksPanel);
 
     useEffect(() => {
-        if (!tracksOpen) {
+        if (!panel) {
             return;
         }
         const onPointerDown = (event: PointerEvent) => {
             if (event.target instanceof Element && event.target.closest('.maplibregl-canvas')) {
-                setTracksOpen(false);
+                setPanel(null);
             }
         };
         document.addEventListener('pointerdown', onPointerDown, true);
         return () => document.removeEventListener('pointerdown', onPointerDown, true);
-    }, [tracksOpen]);
+    }, [panel, setPanel]);
 
     let bar = (
         // each button is its own glass, and the gaps between them show the map (design layout-three-zones,
@@ -76,7 +78,7 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
             >
                 <SearchBox sources={{ fetch, corsProxyUrl: config.corsProxyUrl }} onOpenFile={openFile} />
             </div>
-            <TracksButton open={tracksOpen} onToggle={() => setTracksOpen(!tracksOpen)} />
+            <TracksButton open={panel !== null} onToggle={() => setPanel(panel ? null : 'tracks')} />
             <LabelTooltip label="New track" side="bottom">
                 <Button
                     variant="ghost"
@@ -132,7 +134,8 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
             {/* the card of the selected track is always right under the bar, also with the list open: the editor
                 and the point panel have their own row for the same track */}
             {!lineEdited && !pointMode && <TrackCard />}
-            {tracksOpen && <TrackList />}
+            {panel === 'tracks' && <TrackList />}
+            {panel === 'saved' && <SavedRoutes />}
         </div>
     );
 }

@@ -1,6 +1,11 @@
 import type { MapRef } from '@vis.gl/react-maplibre';
 import type { RequestTransformFunction } from 'maplibre-gl';
 import { type Ref, useCallback, useEffect, useRef, useState } from 'react';
+import { AccountDialogs } from '@/account/AccountDialogs';
+import { createAccountApi } from '@/account/api';
+import { AccountContext } from '@/account/context';
+import { createAccount } from '@/account/controller';
+import { type SignInReturn, sessionStorageOrNull } from '@/account/return';
 import { type AutosaveStorage, startAutosave } from '@/autosave/autosave';
 import { indexedDbStorage } from '@/autosave/idb';
 import { legacySessionSource } from '@/autosave/legacy-session';
@@ -11,6 +16,7 @@ import { ElevationProfileContext } from '@/elevation/context';
 import { createElevationProfile } from '@/elevation/controller';
 import { ElevationProfile } from '@/elevation/ElevationProfile';
 import { getEngine } from '@/engine/engine';
+import { stopReportingOnLeave } from '@/errors/tracking';
 import { FeedbackButton } from '@/feedback/FeedbackButton';
 import { createFailureGate } from '@/layers/basemap-fallback';
 import { buildCatalog } from '@/layers/catalog';
@@ -104,6 +110,10 @@ interface AppProps {
     places?: () => readonly Place[];
     // the date for the name of a new track without places
     now?: () => Date;
+    // the return from the Google sign-in, read from the address before the render (account/return.ts)
+    signInReturn?: SignInReturn | null;
+    // leaves for the Google page in this tab; the browser tests put in their own
+    openPage?: (url: string) => void;
 }
 
 // The height of the bottom panels is in CSS variables on <html>: a panorama above the elevation profile starts at
@@ -147,19 +157,32 @@ function notify(title: string, type?: 'error' | 'success', action?: NoticeAction
         toast.add({ title, type });
         return;
     }
+    let pressed = false;
     // Base UI does not close a toast on its action button
     const id = toast.add({
         title,
         type,
         timeout: ACTION_TOAST_MS,
+        onClose: () => {
+            if (!pressed) {
+                action.expired?.();
+            }
+        },
         actionProps: {
             children: action.label,
             onClick: () => {
+                pressed = true;
                 toast.close(id);
                 action.run();
             },
         },
     });
+}
+
+// A browser that leaves the page stops the loads that run, and the error of a stopped import() is not a defect
+function leaveForPage(url: string) {
+    stopReportingOnLeave();
+    window.location.assign(url);
 }
 
 function deferred() {
@@ -181,6 +204,8 @@ export function App({
     notice,
     places,
     now,
+    signInReturn = null,
+    openPage = leaveForPage,
 }: AppProps) {
     // the map for the code outside of React (the places of a new track); the reference of the caller gets it too
     const map = useRef<MapRef | null>(null);
@@ -295,6 +320,20 @@ export function App({
         createElevationProfile({ store, source: { fetch, url: config.elevationsServer }, notify }),
     );
     useEffect(() => elevationProfile.start(), [elevationProfile]);
+    const [account] = useState(() =>
+        createAccount({
+            store,
+            api: createAccountApi(config.accountUrl, fetch),
+            notify,
+            location: () => window.location,
+            openPage,
+            storage: localStorageOrNull(),
+            session: sessionStorageOrNull(),
+            stats: elevationProfile.stats,
+            copyLinkOf: trackActions.copyLinkOf,
+        }),
+    );
+    useEffect(() => account.start(signInReturn, restored.promise), [account, signInReturn, restored]);
     useEffect(
         () => bindAppStore(store, window, localStorageOrNull(), trackActions.openTrackParams),
         [store, trackActions],
@@ -357,47 +396,50 @@ export function App({
             <TrackActionsContext value={trackActions}>
                 <RouteEditingContext value={routeEditing}>
                     <ElevationProfileContext value={elevationProfile}>
-                        <StreetViewContext value={streetViewMode}>
-                            <BottomInset />
-                            <GlassOverImagery />
-                            <Toaster>
-                                <main
-                                    className="fixed inset-0 overflow-hidden"
-                                    // the user can drop track files on the map (onFileDragDrop of the old client)
-                                    onDragOver={(event) => event.preventDefault()}
-                                    onDrop={(event) => {
-                                        event.preventDefault();
-                                        if (event.dataTransfer.files.length) {
-                                            trackActions.openFiles([...event.dataTransfer.files]);
-                                        }
-                                    }}
-                                >
-                                    <BaseMap
-                                        onTileError={showTileError}
-                                        onTileLoad={failureGate.tileLoaded}
-                                        transformRequest={transformRequest}
-                                        ref={setMap}
+                        <AccountContext value={account}>
+                            <StreetViewContext value={streetViewMode}>
+                                <BottomInset />
+                                <GlassOverImagery />
+                                <Toaster>
+                                    <main
+                                        className="fixed inset-0 overflow-hidden"
+                                        // the user can drop track files on the map (onFileDragDrop of the old client)
+                                        onDragOver={(event) => event.preventDefault()}
+                                        onDrop={(event) => {
+                                            event.preventDefault();
+                                            if (event.dataTransfer.files.length) {
+                                                trackActions.openFiles([...event.dataTransfer.files]);
+                                            }
+                                        }}
                                     >
-                                        {/* before MapButtons: the controls on the right go in the mount order
+                                        <BaseMap
+                                            onTileError={showTileError}
+                                            onTileLoad={failureGate.tileLoaded}
+                                            transformRequest={transformRequest}
+                                            ref={setMap}
+                                        >
+                                            {/* before MapButtons: the controls on the right go in the mount order
                                             (control-portal.tsx) */}
-                                        <LayerSwitcher notify={notify} />
-                                        <MapButtons
-                                            notify={notify}
-                                            storage={localStorageOrNull()}
-                                            attributionOpen={newBrowser}
-                                        />
-                                        <NewYearSnow now={now} />
-                                    </BaseMap>
-                                    <TopBar fetch={fetch} firstVisit={firstVisit} />
-                                    <MapActions fetch={fetch} />
-                                    <FeedbackButton fetch={fetch} notify={notify} />
-                                    <ElevationProfile />
-                                    <StreetViewPanel />
-                                    <MapMenu />
-                                    <CopyFallbackDialog />
-                                </main>
-                            </Toaster>
-                        </StreetViewContext>
+                                            <LayerSwitcher notify={notify} />
+                                            <MapButtons
+                                                notify={notify}
+                                                storage={localStorageOrNull()}
+                                                attributionOpen={newBrowser}
+                                            />
+                                            <NewYearSnow now={now} />
+                                        </BaseMap>
+                                        <TopBar fetch={fetch} firstVisit={firstVisit} />
+                                        <MapActions fetch={fetch} />
+                                        <FeedbackButton fetch={fetch} notify={notify} />
+                                        <ElevationProfile />
+                                        <StreetViewPanel />
+                                        <MapMenu />
+                                        <CopyFallbackDialog />
+                                        <AccountDialogs />
+                                    </main>
+                                </Toaster>
+                            </StreetViewContext>
+                        </AccountContext>
                     </ElevationProfileContext>
                 </RouteEditingContext>
             </TrackActionsContext>
