@@ -123,6 +123,15 @@ Source notation: `design` is `openspec/changes/archive/<date>-<name>/design.md`,
 | A cap of 512 R2 reads per elevation API request and a budget of 2 048 reads per minute from one IP | 10 000 scattered points give up to 10 000 class B reads per call; the binding counts calls without weight, so one unit is 64 reads | [limit-elevation-reads](../../openspec/changes/archive/2026-10-08-limit-elevation-reads/design.md) |
 | The Pages Functions limit: the closed Worker `nakarte-guard` through a service binding | Pages does not support the rate limiting binding; a call through a service binding is not billed as a request; the middleware is in the function directory, so the static files stay free | [limit-pages-functions](../../openspec/changes/archive/2026-10-08-limit-pages-functions/design.md) |
 
+## Sign-in
+
+| Decision | Reason | Source |
+|---|---|---|
+| Sign-in is optional, with Google or a code by email, on Better Auth and D1 in an own Worker; no password | owner decision; the data stays in the own database, and a password is a later option of the same library | [add-sign-in](../../openspec/changes/archive/2026-12-25-add-sign-in/design.md) |
+| An own layer in front of the library: a list of operations, the exact `Origin`, own answers | the library has many more endpoints, checks `Origin` only with a cookie and returns the session key in JSON | [add-sign-in](../../openspec/changes/archive/2026-12-25-add-sign-in/design.md) |
+| Codes are an HMAC with the service secret, limits on emails are counters in D1 | a plain hash of six digits is found by trying all of them; the Cloudflare rate counter is local to a data centre and approximate | [add-sign-in](../../openspec/changes/archive/2026-12-25-add-sign-in/design.md) |
+| The deploy of the service waits for the variable `ACCOUNT_DEPLOY` | the deploy token has no rights for a new Worker, and a failed Worker job stops the site deploy | [add-sign-in](../../openspec/changes/archive/2026-12-25-add-sign-in/design.md) |
+
 ## Panoramas and layers
 
 | Decision | Reason | Source |

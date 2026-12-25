@@ -41,6 +41,7 @@ jobs:
       cors_proxy: ${{ steps.diff.outputs.cors_proxy }}
       tracks: ${{ steps.diff.outputs.tracks }}
       feedback: ${{ steps.diff.outputs.feedback }}
+      account: ${{ steps.diff.outputs.account }}
       elevation: ${{ steps.diff.outputs.elevation }}
       guard: ${{ steps.diff.outputs.guard }}
     steps:
@@ -54,7 +55,7 @@ jobs:
         run: |
           all() {
             echo "deploy everything: $1"
-            printf 'pages=true\ncors_proxy=true\ntracks=true\nfeedback=true\nelevation=true\nguard=true\n' >> "$GITHUB_OUTPUT"
+            printf 'pages=true\ncors_proxy=true\ntracks=true\nfeedback=true\naccount=true\nelevation=true\nguard=true\n' >> "$GITHUB_OUTPUT"
           }
           if [ "$EVENT" = workflow_dispatch ]; then all 'manual run'; exit 0; fi
           base=$(gh run list --workflow deploy-pages.yml --branch master --status success --limit 1 \
@@ -68,10 +69,11 @@ jobs:
             echo "cors_proxy=$(has '^workers/cors-proxy/')"
             echo "tracks=$(has '^workers/tracks/')"
             echo "feedback=$(has '^workers/feedback/')"
+            echo "account=$(has '^workers/account/')"
             echo "elevation=$(has '^workers/elevation/')"
             echo "guard=$(has '^workers/guard/')"
             # site: all, except the Workers, documents and other workflows: the app web/, functions/, engine files
-            echo "pages=$(echo "$changed" | grep -vE '^(workers/(cors-proxy|tracks|feedback|elevation|guard)/|docs/|openspec/|\.github/)|\.md$' | grep -q . && echo true || echo false)"
+            echo "pages=$(echo "$changed" | grep -vE '^(workers/(cors-proxy|tracks|feedback|account|elevation|guard)/|docs/|openspec/|\.github/)|\.md$' | grep -q . && echo true || echo false)"
           } | tee -a "$GITHUB_OUTPUT"
 
   cors-proxy:
@@ -139,6 +141,35 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+  # The account service (change add-sign-in). The job runs only with the repository variable ACCOUNT_DEPLOY = on: until
+  # the owner has made the first deploy and given the token rights for this Worker and D1, a failed job here would stop
+  # the site deploy. After the variable is set, run this workflow by hand once.
+  # The migrations go first: the new code can need the new tables.
+  account:
+    needs: changes
+    if: needs.changes.outputs.account == 'true' && vars.ACCOUNT_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/account
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: workers/account/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npx --yes $WRANGLER d1 migrations apply trailroutine-account --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: npx --yes $WRANGLER deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
   elevation:
     needs: changes
     if: needs.changes.outputs.elevation == 'true'
@@ -194,7 +225,7 @@ jobs:
   # and the binding GUARD must not point to a Worker that does not exist.
   # If a Worker deploy fails, Pages do not deploy; skipped Workers do not block it.
   pages:
-    needs: [changes, cors-proxy, tracks, feedback, elevation, guard]
+    needs: [changes, cors-proxy, tracks, feedback, account, elevation, guard]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.pages == 'true' }}
     runs-on: ubuntu-latest
     steps:
@@ -326,11 +357,11 @@ jobs:
 
   # Production check after the deploy of at least one service; the same workflow also runs once a day.
   smoke:
-    needs: [changes, cors-proxy, tracks, feedback, elevation, guard, pages]
+    needs: [changes, cors-proxy, tracks, feedback, account, elevation, guard, pages]
     if: >-
       ${{ !cancelled() && !failure() && (needs.changes.outputs.pages == 'true'
       || needs.changes.outputs.cors_proxy == 'true' || needs.changes.outputs.tracks == 'true'
-      || needs.changes.outputs.feedback == 'true'
+      || needs.changes.outputs.feedback == 'true' || needs.account.result == 'success'
       || needs.changes.outputs.elevation == 'true' || needs.changes.outputs.guard == 'true') }}
     uses: ./.github/workflows/prod-check.yml
     with:

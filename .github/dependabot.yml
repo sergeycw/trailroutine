@@ -18,6 +18,7 @@ updates:
       - "/"
       - "/workers/tracks"
       - "/workers/feedback"
+      - "/workers/account"
       - "/workers/elevation"
       - "/workers/cors-proxy"
       - "/workers/guard"

@@ -14,6 +14,7 @@ flowchart LR
     cproxy["check cors proxy"]
     ctracks["check tracks"]
     cfeedback["check feedback"]
+    caccount["check account"]
     cweb["check web<br/>biome, tsc, vitest, build,<br/>author hosts in build/, e2e"]
     cguard["check guard"]
     ctiles["check tiles"]
@@ -24,18 +25,19 @@ flowchart LR
 
     ghcr["ghcr.io<br/>brouter, pinned digest BROUTER_IMAGE"]
     pages["Pages nakarte-routing<br/>static files + functions/"]
-    workers["Workers nakarte-cors-proxy,<br/>nakarte-tracks, nakarte-elevation,<br/>nakarte-guard, trailroutine-feedback"]
+    workers["Workers nakarte-cors-proxy,<br/>nakarte-tracks, nakarte-elevation,<br/>nakarte-guard, trailroutine-feedback,<br/>trailroutine-account (ACCOUNT_DEPLOY)"]
     prune["deploy pages: prune<br/>delete the Pages deploys, except the current one"]
 
     pr -->|"paths: workers/**/*.js, functions/**,<br/>scripts/**, biome.json, package*.json"| clint
     pr -->|"paths: workers/cors-proxy/**"| cproxy
     pr -->|"paths: workers/tracks/**"| ctracks
     pr -->|"paths: workers/feedback/**"| cfeedback
+    pr -->|"paths: workers/account/**"| caccount
     pr -->|"paths: web/**"| cweb
     pr -->|"paths: workers/guard/**"| cguard
     pr -->|"paths: workers/tiles/**, functions/**,<br/>workers/guard/src/**"| ctiles
     pr -->|"paths: workers/elevation/**"| celev
-    push -->|"the same paths"| clint & cproxy & ctracks & cfeedback & cguard & ctiles & celev & cweb
+    push -->|"the same paths"| clint & cproxy & ctracks & cfeedback & caccount & cguard & ctiles & celev & cweb
     push --> changes
     changes -->|"workers/<service>/ changed"| djobs
     changes -->|"changes outside docs/, openspec/, .github/,<br/>*.md and the Worker directories with a job"| dpages
@@ -148,7 +150,7 @@ flowchart LR
 | Workflow | When | What it does | Target |
 |---|---|---|---|
 | `check lint` | PR and push with changes in `workers/**/*.js`, `functions/`, `scripts/`, `biome.json`, the root `package.json` and `package-lock.json` | `npm run lint` from the root: Biome with the root `biome.json`, linter only | — |
-| `check cors proxy`, `check tracks`, `check feedback`, `check guard`, `check tiles` | PR and push with changes in the service directory (`check tiles` also in `functions/` and `workers/guard/src/`) | `vitest` in `workerd` | — |
+| `check cors proxy`, `check tracks`, `check feedback`, `check account`, `check guard`, `check tiles` | PR and push with changes in the service directory (`check tiles` also in `functions/` and `workers/guard/src/`) | `vitest` in `workerd` | — |
 | `check places` | PR and push with changes in `scripts/places/` | `node --test` of the build of the places file | — |
 | `check trails` | PR and push with changes in `scripts/trails/` | `node --test` of the build of the trails file | — |
 | `check web` | PR and push with changes in `web/` and `scripts/check-no-author-hosts.mjs` | `biome ci`, `tsc -b`, Vitest (unit in Node and browser mode in Chromium), build to `build/`, check of `build/` for author hosts, Playwright e2e against `vite preview` | — |
@@ -170,13 +172,16 @@ GitHub runs schedules only from the default branch. The workflows that write to 
 
 | Secret | Where it is | Who uses it | Permissions |
 |---|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | GitHub | the steps `wrangler` and `prune` in `deploy pages` | Account API token "nakarte deploy": Pages Write, Editor on `nakarte-cors-proxy`, `nakarte-tracks`, `nakarte-elevation`, `nakarte-guard`, `trailroutine-feedback`; no R2 |
+| `CLOUDFLARE_API_TOKEN` | GitHub | the steps `wrangler` and `prune` in `deploy pages` | Account API token "nakarte deploy": Pages Write, Editor on `nakarte-cors-proxy`, `nakarte-tracks`, `nakarte-elevation`, `nakarte-guard`, `trailroutine-feedback`; no R2. The job `account` also needs Editor on `trailroutine-account` and D1 Edit |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub | the steps `wrangler` and `prune` in `deploy pages` | — |
 | `GOOGLE_MAPS_API_KEY` | GitHub, optional | the step `web build` in `deploy pages`, variable `VITE_GOOGLE_MAPS_API_KEY`; without the secret, the key is empty and the app uses the keyless mode | key restrictions in Google Cloud (the key is in the bundle) |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | GitHub | `elevation data`, `brouter tiles sync`, `places tiles`, `trails tiles` (R2 S3 API) | Bucket Item Write on `nakarte-elevation` and `nakarte-tiles` |
 | `SENTRY_DSN` | GitHub, optional | the step `web build` in `deploy pages`, variable `VITE_SENTRY_DSN`; without the secret, the build has no error tracker | the DSN is public in the bundle; Allowed Domains of the Sentry project limit the senders |
 | `SENTRY_AUTH_TOKEN`; variables `SENTRY_ORG`, `SENTRY_PROJECT` | GitHub, optional | the step `upload source maps to sentry` in `deploy pages`; without the token, the step skips the upload | — |
 | `STRAVA_SESSION`, `STRAVA_COOKIES` | secrets of the Worker `nakarte-cors-proxy` | the proxy ([cors-proxy.md](cors-proxy.md)) | — |
+| variable `ACCOUNT_DEPLOY` | GitHub, optional | the job `account` in `deploy pages` and the check of the account service in `prod check` run only with the value `on`: the switch for the first deploy, which the token cannot do | — |
+| `BETTER_AUTH_SECRET` | secret of the Worker `trailroutine-account` | signs the session cookies and hashes the codes; a new value signs everybody out | — |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | secrets of the Worker `trailroutine-account` | sign-in with Google; without them, the service answers `GOOGLE_UNAVAILABLE` | OAuth client with one redirect URI, `https://account.trailroutine.com/auth/callback/google` |
 | `FEEDBACK_TO` | secret of the Worker `trailroutine-feedback` | the feedback email: the recipient, a verified destination address of Email Routing | the address is not in the public repository |
 | `TRACESTRACK_KEY` | secret of the Worker `nakarte-cors-proxy` | the proxy, tiles of the Tracestrack Topo basemap ([cors-proxy.md](cors-proxy.md#tracestrack-key)) | Tracestrack key without a `Referer` list; the free plan gives 100 thousand tiles per month |
 
