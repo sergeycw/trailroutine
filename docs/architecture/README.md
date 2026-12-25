@@ -129,7 +129,7 @@ flowchart LR
     spa -->|"POST, GET /track/{key}"| tracks
     spa -->|"POST /feedback, multipart"| feedback
     feedback -->|"send_email, Email Routing"| mail(["Owner's mailbox"])
-    spa -.->|"/auth/*, /routes, no interface yet"| account
+    spa -.->|"/auth/*, /routes, only after a sign-in"| account
     account --> d1account
     account -->|"OAuth"| google["Google"]
     account -->|"send_email, Email Sending"| usermail(["User's mailbox"])
@@ -221,7 +221,7 @@ Each component and each connection, with the file that confirms it. All diagrams
 | `nakarte-tracks` → R2 `nakarte-tracks` | `head`/`put`/`get` `tracks/{key}` | [workers/tracks/src/index.js](../../workers/tracks/src/index.js) |
 | browser → `trailroutine-feedback` | `POST /feedback`, `multipart/form-data`: email, message, context, files | [send.ts](../../web/src/feedback/send.ts) |
 | `trailroutine-feedback` → owner's mailbox | `EMAIL.send()`, from `feedback@trailroutine.com`, Reply-To of the user | [workers/feedback/src/index.js](../../workers/feedback/src/index.js) |
-| browser → `trailroutine-account` | `/auth/*` and `/routes`, the operations and answers are in the designs [add-sign-in](../../openspec/changes/archive/2026-12-25-add-sign-in/design.md) and [add-account-routes](../../openspec/changes/archive/2026-12-25-add-account-routes/design.md); the app does not call it yet | [index.js](../../workers/account/src/index.js), [config.ts](../../web/src/config.ts) (`accountUrl`) |
+| browser → `trailroutine-account` | `/auth/*` and `/routes`, the operations and answers are in the designs [add-sign-in](../../openspec/changes/archive/2026-12-25-add-sign-in/design.md) and [add-account-routes](../../openspec/changes/archive/2026-12-25-add-account-routes/design.md); the app calls it only in a browser that had a sign-in (design [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md)) | [index.js](../../workers/account/src/index.js), [config.ts](../../web/src/config.ts) (`accountUrl`), [api.ts](../../web/src/account/api.ts) |
 | `trailroutine-account` → Google | OAuth: the redirect to the consent page, the exchange of the code for a token | [auth.js](../../workers/account/src/auth.js) |
 | `trailroutine-account` → user's mailbox | `EMAIL.send()` of Email Sending, from `sign-in@trailroutine.com`: the code | [email.js](../../workers/account/src/email.js) |
 | browser → `nakarte-elevation` | `POST /` (one point per line) | [api.ts](../../web/src/elevation/api.ts) |

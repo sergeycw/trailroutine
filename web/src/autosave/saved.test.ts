@@ -130,6 +130,20 @@ describe('чужие и испорченные записи', () => {
         expect(fromSaved(value)?.map((item) => item.name)).toEqual(['ok']);
     });
 
+    test('связь с маршрутом аккаунта: есть, нет, испорчена', () => {
+        const link = { id: 'r1', nktk: 'abc' };
+        const saved = toSaved([track({ segments: [[A, C]], saved: link })]);
+        expect(saved.version).toBe(1);
+        expect(fromSaved(saved)?.[0].saved).toEqual(link);
+        expect(toSaved([track({ segments: [[A, C]] })]).tracks[0]).not.toHaveProperty('saved');
+        for (const broken of [null, 'r1', { id: 'r1' }, { id: 1, nktk: 'abc' }]) {
+            const value = { ...saved, tracks: [{ ...saved.tracks[0], saved: broken }] };
+            const [read] = fromSaved(value) ?? [];
+            expect(read.name).toBe('T');
+            expect(read.saved).toBeUndefined();
+        }
+    });
+
     test('испорченная разметка — трек без неё', () => {
         const saved = toSaved([track({ segments: [[A, C]] })]);
         for (const route of [

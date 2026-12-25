@@ -8,6 +8,7 @@ import { TRAILS_URL } from '../src/layers/far-trails.ts';
 import { OUTDOOR_TERRAIN } from '../src/layers/outdoor-tiles.ts';
 import { TERRAIN_CODE } from '../src/layers/terrain.ts';
 import { COVERAGE_CODE, COVERAGE_TILES } from '../src/streetview/coverage.ts';
+import { type FakeAccount, fakeAccount } from '../src/test/fake-account.ts';
 
 const TILE_FIXTURE = fileURLToPath(new URL('../src/test/tile.png', import.meta.url));
 // the default vector basemap OpenFreeMap Outdoor (Of): the tile description (TileJSON) is our own answer with a tile
@@ -27,6 +28,11 @@ const PHOTON_FIXTURE = fileURLToPath(new URL('../src/search/fixtures/photon-mtat
 // the URLs of the proxy and the track storage of the clone are the same as in the build (vite build --mode clone)
 export const CORS_PROXY_URL = makeConfig('clone').corsProxyUrl;
 export const TRACKS_STORAGE = makeConfig('clone').tracksStorageServer;
+const ACCOUNT_URL = makeConfig('clone').accountUrl;
+// the page of Google signs in with this address and goes back to the site, as the account service does after it
+export const GOOGLE_EMAIL = 'hiker@example.com';
+const GOOGLE_PAGE = 'https://accounts.google.com/';
+const SITE = 'https://trailroutine.com/';
 // vite preview of the build, the same address as baseURL in playwright.config.ts
 const PREVIEW_ORIGIN = 'http://localhost:4173';
 // elevation service of the clone: in the tests a stub answers, the elevation is a function of latitude (elevationAt)
@@ -182,6 +188,8 @@ const CUSTOM_TILE = new RegExp(`^https://${escapeRegExp(CUSTOM_TILE_HOST)}/`);
 const PROXIED_CUSTOM_TILE = new RegExp(`^${escapeRegExp(CORS_PROXY_URL)}https/${escapeRegExp(CUSTOM_TILE_HOST)}/`);
 
 interface Network {
+    // the account service in memory: its routes, and each request to it
+    account: FakeAccount;
     // requested tiles: the layer code (or 'custom') and the URL
     tiles: { code: string; url: string }[];
     // requests that are not to localhost and not to replaced tiles: the test must end with an empty list
@@ -337,6 +345,7 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
             const proxied = new Map<string, { path?: string; body?: string; status?: number }>();
             const searchStatus: Record<'mapycz' | 'photon', number> = { mapycz: 200, photon: 200 };
             const network: Network = {
+                account: fakeAccount(),
                 searchRequests: [],
                 searchResponds: (service, response) => {
                     searchStatus[service] = response.status;
@@ -450,6 +459,33 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                     const cors = {
                         'Access-Control-Allow-Origin': (await route.request().headerValue('origin')) ?? '*',
                     };
+                    if (url.startsWith(`${ACCOUNT_URL}/`)) {
+                        const headers = {
+                            ...cors,
+                            'Access-Control-Allow-Credentials': 'true',
+                            'Access-Control-Allow-Headers': 'content-type',
+                            'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
+                        };
+                        const method = route.request().method();
+                        if (method === 'OPTIONS') {
+                            return route.fulfill({ status: 204, headers });
+                        }
+                        const answer = network.account.handle({
+                            method,
+                            path: url.slice(ACCOUNT_URL.length),
+                            body: route.request().postDataJSON() ?? undefined,
+                        });
+                        return answer
+                            ? route.fulfill({ status: answer.status, json: answer.body, headers })
+                            : route.abort();
+                    }
+                    if (url.startsWith(GOOGLE_PAGE)) {
+                        network.account.signInAs(GOOGLE_EMAIL);
+                        return route.fulfill({
+                            contentType: 'text/html',
+                            body: `<!doctype html><title>Google</title><script>location.replace('${SITE}')</script>`,
+                        });
+                    }
                     if (url.startsWith(GOOGLE_MAPS_API)) {
                         network.googleApiLoads.push(url);
                         return route.fulfill({ status: 200, body: FAKE_GOOGLE_MAPS, contentType: 'text/javascript' });

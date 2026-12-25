@@ -1,4 +1,5 @@
 import {
+    BookmarkIcon,
     EllipsisIcon,
     EllipsisVerticalIcon,
     EyeIcon,
@@ -8,6 +9,10 @@ import {
     LoaderCircleIcon,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { AccountRow } from '@/account/AccountRow';
+import { useAccountState } from '@/account/context';
+import { isInAccount } from '@/account/controller';
+import { useInAccount } from '@/account/SaveInCard';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -41,6 +46,7 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
     const actions = useTrackActions();
     const edited = useAppStore((state) => state.routeEdit?.trackId === track.id);
     const selected = useAppStore((state) => state.selected?.trackId === track.id);
+    const inAccount = useInAccount(track);
     return (
         // the track in editing and the selected track are highlighted (the edit class of a row in the old client)
         <li
@@ -65,6 +71,12 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
             >
                 {track.name}
             </button>
+            {inAccount && (
+                <BookmarkIcon
+                    className="size-3 shrink-0 fill-primary text-primary"
+                    aria-label="Saved in your account"
+                />
+            )}
             <span className="shrink-0 text-muted-foreground text-xs tabular-nums" data-testid="track-length">
                 {formatLength(tracksLength(track.segments))}
             </span>
@@ -130,9 +142,12 @@ export function TrackList() {
     const allTracks = useAppStore((state) => state.tracks);
     const tracks = useMemo(() => keptTracks(allTracks), [allTracks]);
     // the track card under the top bar has the same text: one of the two is enough on the screen (TopBar)
-    const saved = useAppStore(
+    const inBrowser = useAppStore(
         (state) => state.tracksSaved && !(state.selected && !state.routeEdit && !state.pointTool),
     );
+    // the text is about the tracks that are nowhere else
+    const allInAccount = useAccountState((state) => tracks.every((track) => isInAccount(track, state)));
+    const saved = inBrowser && !(tracks.length > 0 && allInAccount);
     const [renaming, setRenaming] = useState<Track | null>(null);
     // follows the checkboxes, not the last press of the eye button: one checkbox can change at any time
     const anyVisible = tracks.some((track) => track.visible);
@@ -208,9 +223,14 @@ export function TrackList() {
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
+            {tracks.length > 0 && (
+                <h2 className="border-border/60 border-t px-2.5 pt-1.5 font-medium text-muted-foreground text-xs">
+                    On the map
+                </h2>
+            )}
             {tracks.length > 0 ? (
                 <ul
-                    className="max-h-[calc(100dvh-9rem-var(--bottom-inset))] overflow-y-auto border-border/60 border-t px-2.5 pt-1"
+                    className="max-h-[calc(100dvh-14rem-var(--bottom-inset))] overflow-y-auto px-2.5"
                     aria-label="Tracks"
                 >
                     {tracks.map((track) => (
@@ -233,6 +253,7 @@ export function TrackList() {
                     {SAVED_TEXT}
                 </p>
             )}
+            <AccountRow />
             {renaming && <RenameTrackDialog track={renaming} onClose={() => setRenaming(null)} />}
         </Card>
     );

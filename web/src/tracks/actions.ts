@@ -18,6 +18,8 @@ import type { TrackSources } from './sources';
 export interface NoticeAction {
     label: string;
     run: () => void;
+    // the notice went away and the user did not press the button
+    expired?: () => void;
 }
 
 export type Notify = (title: string, type?: 'error' | 'success', action?: NoticeAction) => void;
@@ -75,7 +77,7 @@ export function pointCoordinates(point: LatLng): string {
     return `${lat.toFixed(5)} ${lng.toFixed(5)}`;
 }
 
-function trackBounds(tracks: readonly Pick<GeoData, 'segments' | 'points'>[]) {
+export function trackBounds(tracks: readonly Pick<GeoData, 'segments' | 'points'>[]) {
     return boundsOf(tracks.flatMap((track) => [...track.segments.flat(), ...track.points]));
 }
 
@@ -125,7 +127,13 @@ export function createTrackActions({
             notify('No tracks to copy', 'error');
             return;
         }
-        const link = storeTracks(shareBody(tracks, forceVisible), sources).then((key) => shareLink(location(), key));
+        await copyBody(Promise.resolve(shareBody(tracks, forceVisible)));
+    }
+
+    // The body can come later (a route of the account loads first), but the clipboard gets its promise at once: Safari
+    // accepts a write only in the task of the press
+    async function copyBody(body: Promise<string>) {
+        const link = body.then((text) => storeTracks(text, sources)).then((key) => shareLink(location(), key));
         let clipboard: Promise<void>;
         try {
             clipboard = writeClipboard(link);
@@ -377,6 +385,7 @@ export function createTrackActions({
         },
         saveKml: (track: Track) => save(() => exportTrack(track, 'kml')),
         copyTrackLink: (track: Track) => copyLink([track], true),
+        copyLinkOf: (body: Promise<string>) => copyBody(body),
         copyAllLink: () => copyLink(kept()),
         copyVisibleLink: () => copyLink(kept().filter((track) => track.visible)),
     };

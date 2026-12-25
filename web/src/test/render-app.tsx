@@ -45,6 +45,9 @@ interface RenderOptions {
     // the track list is open after the load (by default, yes): in the app it is closed until the Tracks button
     // (mock-up 4a, design polish-web-ui), but the tests of the list and the editor need it open
     tracksOpen?: boolean;
+    // the return from the sign-in with Google, and the address to which the app goes for it
+    signInReturn?: ComponentProps<typeof App>['signInReturn'];
+    openPage?: ComponentProps<typeof App>['openPage'];
     // the date of the app; by default NAME_DATE, out of the New Year season (no snow)
     now?: Date;
 }
@@ -115,6 +118,8 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
             autosave={options.autosave === undefined ? memoryAutosave() : options.autosave}
             streetView={options.streetView ?? fakeStreetView([]).api}
             notice={options.notice}
+            signInReturn={options.signInReturn}
+            openPage={options.openPage}
             places={options.places === 'map' ? undefined : (options.places ?? (() => []))}
             now={() => options.now ?? NAME_DATE}
         />,

@@ -18,6 +18,7 @@ flowchart LR
     routing["routing/<br/>editor, router"]
     engine["engine/<br/>CheerpJ in a Web Worker"]
     autosave["autosave/<br/>IndexedDB"]
+    account["account/<br/>sign-in, saved routes"]
     elevation["elevation/<br/>elevation profile"]
     search["search/<br/>search, placemark r="]
     streetview["streetview/<br/>Street View"]
@@ -27,6 +28,8 @@ flowchart LR
     app --> store
     app --> map
     app --> autosave
+    app --> account
+    account --- tracks
     map --> layers
     map --> tracks
     map --> routing
@@ -50,6 +53,7 @@ flowchart LR
 | `routing/` | the server BRouter (`routingServer`) or `engine/` | [route-editor.md](route-editor.md), [routing.md](routing.md) |
 | `engine/` | the CheerpJ runtime from the Leaning Technologies CDN, `/brouter-wasm/` and `routingTilesPath` of the same origin | [routing.md](routing.md), spec [browser-routing-engine](../../openspec/specs/browser-routing-engine/spec.md) |
 | `autosave/` | IndexedDB `nakarte-web`; reads `sessions` of the old nakarte client one time | archives `add-web-autosave`, `switch-to-web-app` |
+| `account/` | `accountUrl`, only in a browser that had a sign-in; the link of a track to its saved route is in the autosave record | spec [account-interface](../../openspec/specs/account-interface/spec.md), archive `add-saved-routes-interface` |
 | `elevation/` | `elevationsServer` (profile, GPX with elevations) | [elevation.md](elevation.md) |
 | `search/` | mapy.cz and short links through `corsProxyUrl`, photon.komoot.io directly | spec [map-search](../../openspec/specs/map-search/spec.md) |
 | `streetview/` | Google Maps JavaScript API, coverage tiles | spec [street-view](../../openspec/specs/street-view/spec.md) |

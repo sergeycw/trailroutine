@@ -44,8 +44,13 @@ export interface AppState {
     // the selected track (design selected-track-card): the card shows it and the map marks it. Only a visible track of
     // the list is selected: a removal or a hide clears the selection
     selected: SelectedTrack | null;
-    // the autosave writes the tracks to the browser storage: the card and the list say «Saved in this browser»
+    // the autosave writes the tracks to the browser storage: the card and the list say «Only in this browser»
     tracksSaved: boolean;
+    // the panel under the top bar: the tracks of the map or the routes of the account. In the store and not in
+    // TopBar.tsx, because a sign-in opens it (design add-saved-routes-interface)
+    tracksPanel: TracksPanel | null;
+    // the feedback form: the message about a closed account opens it too
+    feedbackOpen: boolean;
     // the color of the next track without its own color: in a cycle, as _lastTrackColor of the old client
     nextColor: number;
     // how many track loads (files, links, address parameters) run now
@@ -107,13 +112,15 @@ export interface AppState {
     updateTrack(
         id: string,
         patch: Partial<
-            Pick<Track, 'name' | 'color' | 'visible' | 'segments' | 'points' | 'routes' | 'measureTicksShown'>
+            Pick<Track, 'name' | 'color' | 'visible' | 'segments' | 'points' | 'routes' | 'measureTicksShown' | 'saved'>
         >,
     ): void;
     removeTracks(ids: readonly string[]): void;
     // segment: the segment that the user clicked on the map, «Edit» starts with it; null clears the selection
     selectTrack(trackId: string | null, segment?: number | null): void;
     setTracksSaved(saved: boolean): void;
+    setTracksPanel(panel: TracksPanel | null): void;
+    setFeedbackOpen(open: boolean): void;
     // «Undo» of a removal: each track goes back to its old place in the list, with its id (spec tracks, «Undo of a
     // track removal»). A track whose id is in the list is skipped
     restoreTracks(removed: readonly RemovedTrack[]): void;
@@ -223,6 +230,8 @@ export interface RouteEditState {
 
 export type AppStore = StoreApi<AppState>;
 
+export type TracksPanel = 'tracks' | 'saved';
+
 export interface AppStoreInit {
     catalog: readonly LayerDef[];
     corsProxyUrl: string;
@@ -278,6 +287,8 @@ export function createAppStore(init: AppStoreInit): AppStore {
             tracks: [],
             selected: null,
             tracksSaved: false,
+            tracksPanel: null,
+            feedbackOpen: false,
             nextColor: 0,
             loadingTracks: 0,
             copyFallback: null,
@@ -461,6 +472,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                         measureTicksShown: item.measureTicksShown ?? false,
                         ...(item.routes ? { routes: item.routes } : {}),
                         ...(item.temporary ? { temporary: true } : {}),
+                        ...(item.saved ? { saved: item.saved } : {}),
                     };
                 });
                 set({ tracks: atStart ? [...added, ...get().tracks] : [...get().tracks, ...added], nextColor });
@@ -497,6 +509,9 @@ export function createAppStore(init: AppStoreInit): AppStore {
                     set({ tracksSaved });
                 }
             },
+
+            setTracksPanel: (tracksPanel) => set({ tracksPanel }),
+            setFeedbackOpen: (feedbackOpen) => set({ feedbackOpen }),
 
             restoreTracks: (removed) => {
                 const tracks = get().tracks.slice();

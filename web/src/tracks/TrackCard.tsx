@@ -1,5 +1,6 @@
 import { EllipsisIcon, MountainIcon, PencilIcon, Share2Icon, Trash2Icon, XIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { SaveBookmark, SaveRow, useInAccount } from '@/account/SaveInCard';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
@@ -24,7 +25,7 @@ import { TrackMenuItems } from './TrackMenuItems';
 // an edit select a track; before, a track at rest had no numbers and no actions outside the list menu, and a click on
 // its line started an edit.
 
-export const SAVED_TEXT = 'Saved in this browser';
+export const SAVED_TEXT = 'Only in this browser';
 export const SAVED_HINT = 'Tracks stay in this browser. To take a track to another device, share a link or save a file';
 
 // The ascent and the descent come from the elevation API, one request per set of lines (controller.stats). A leg
@@ -60,7 +61,8 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
     const editing = useRouteEditing();
     const profile = useElevationProfile();
     const select = useAppStore((state) => state.selectTrack);
-    const saved = useAppStore((state) => state.tracksSaved);
+    const inBrowser = useAppStore((state) => state.tracksSaved);
+    const inAccount = useInAccount(track);
     const profileOpen = useAppStore((state) => state.profile?.trackId === track.id && state.profile.segment === null);
     // the numbers of the router come with the route and have the travel time; a track from a file, or with a straight
     // leg, has the ascent and the descent of the elevation API (design live-route-stats)
@@ -89,6 +91,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                 <h2 className="min-w-0 flex-1 truncate font-semibold text-[15px] leading-6" title={track.name}>
                     {track.name}
                 </h2>
+                <SaveBookmark track={track} />
                 <LabelTooltip label="Close" side="bottom">
                     <Button
                         variant="ghost"
@@ -160,7 +163,8 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                     </Button>
                 </LabelTooltip>
             </div>
-            {saved && (
+            <SaveRow track={track} />
+            {inBrowser && !inAccount && (
                 <p className="text-muted-foreground text-xs" title={SAVED_HINT}>
                     {SAVED_TEXT}
                 </p>

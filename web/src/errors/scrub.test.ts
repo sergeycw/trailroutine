@@ -76,4 +76,16 @@ describe('Отчёт без места и треков пользователя'
         event.extra = { __serialized__: { track: 'Kazbek', lat: 43.27 } };
         expect(scrubEvent(event).extra).toBeUndefined();
     });
+
+    test('Ошибка у вошедшего пользователя', () => {
+        const event = eventFrom(PAGE);
+        event.message = 'Not sent to nino@example.com';
+        event.exception = { values: [{ type: 'Error', value: 'bad input "nino+maps@mail.example.com", retry' }] };
+        event.user = { id: 'account-1', email: 'nino@example.com' };
+        const scrubbed = scrubEvent(event);
+        expect(scrubbed.user).toBeUndefined();
+        expect(scrubbed.message).toBe('Not sent to [email]');
+        expect(scrubbed.exception?.values?.[0].value).toBe('bad input "[email]", retry');
+        expect(JSON.stringify(scrubbed)).not.toMatch(/nino|account-1/u);
+    });
 });

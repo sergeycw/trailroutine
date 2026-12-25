@@ -34,6 +34,29 @@ async function openProfile(page: Page) {
 test.describe('Ошибки в браузере пользователей', () => {
     test.skip(!buildHasDsn, 'сборка без VITE_SENTRY_DSN: трекер выключен');
 
+    test('Ошибка у вошедшего пользователя', async ({ page, network }) => {
+        const email = 'hiker@example.com';
+        network.account.signInAs(email);
+        const route = network.account.addRoute({ name: 'Mtatsminda', nktk: TBILISI });
+        await page.addInitScript(() => localStorage.setItem('nakarte-web:account', '1'));
+        await page.goto('./#m=15/41.692/44.788');
+        await page.getByTestId('account-row').getByRole('button').click();
+        await page.getByRole('button', { name: 'Account', exact: true }).click();
+        await expect(page.getByText(email)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await page.getByTestId('saved-routes').getByRole('button', { name: 'Mtatsminda', exact: true }).click();
+        await expect(page.getByTestId('track-card')).toBeVisible();
+        await page.addScriptTag({
+            content: `setTimeout(() => { throw new Error('e2e crash at https://account.trailroutine.com/routes/${route.id}'); }, 0);`,
+        });
+        await expect.poll(() => network.sentryEnvelopes.length).toBe(1);
+        const text = network.takeSentryEnvelopes()[0];
+        const leaks = [email, route.id, 'Mtatsminda', TBILISI.slice(0, 20)];
+        expect(leaks.filter((part) => text.includes(part))).toEqual([]);
+        expect(eventOf(text).user?.email).toBeUndefined();
+        expect(eventOf(text).user?.id).toBeUndefined();
+    });
+
     test('Ошибка на ссылке с треком', async ({ page, network }) => {
         await page.goto(LINK);
         await openProfile(page);

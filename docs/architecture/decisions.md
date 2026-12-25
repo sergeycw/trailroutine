@@ -135,6 +135,10 @@ Source notation: `design` is `openspec/changes/archive/<date>-<name>/design.md`,
 | A person closes the account, the service does not delete it: the data stays without a time limit, and only the owner opens the account again | owner decision of 2026-12-25 | [add-account-routes](../../openspec/changes/archive/2026-12-25-add-account-routes/design.md) |
 | Statistics are the country at sign-up, the day of the last visit and the number of routes with their dates | owner decision; no client address, no history of visits, no content of routes | [add-account-routes](../../openspec/changes/archive/2026-12-25-add-account-routes/design.md) |
 | Saved routes are rows of the same D1, at most 1.9 MB each, 500 routes and 50 MB per account; the last save wins | one statement checks the owner and the limits and saves; R2 would need two writes without a common transaction | [add-account-routes](../../openspec/changes/archive/2026-12-25-add-account-routes/design.md) |
+| "Unsaved changes" is a comparison of the `nktk` strings of the track and of its last save, not a flag | an undo of an edit makes the track saved again | [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md) |
+| The app sends nothing to the account service before a sign-in: a key in `localStorage` tells that this browser had one | a person without an account sees and sends nothing new; the page cannot read the cookie of another host | [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md) |
+| Sign-in with Google is a full redirect; the save that waits stays in `sessionStorage` | on a phone a popup is a new tab, and blockers stop it | [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md) |
+| A deleted route leaves the account when the notice with `Undo` closes | the service cannot restore a route with its id | [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md) |
 
 ## Panoramas and layers
 

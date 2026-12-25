@@ -306,7 +306,7 @@ describe('сессия старого клиента', () => {
     });
 });
 
-describe('Saved in this browser', () => {
+describe('Only in this browser', () => {
     test('the flag is set when the autosave is ready, not before', async () => {
         const store = appStore();
         const { storage, load } = manualStorage();

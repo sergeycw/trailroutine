@@ -41,7 +41,8 @@ interface FeedbackButtonProps {
 }
 
 export function FeedbackButton({ fetch, notify }: FeedbackButtonProps) {
-    const [open, setOpen] = useState(false);
+    const open = useAppStore((state) => state.feedbackOpen);
+    const setOpen = useAppStore((state) => state.setFeedbackOpen);
     const [email, setEmail] = useState('');
     const [message, setMessage] = useState('');
     const [files, setFiles] = useState<File[]>([]);

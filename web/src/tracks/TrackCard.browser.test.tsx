@@ -15,7 +15,7 @@ import { parseNktk, saveNktk } from './nktk';
 import { TRACK_LINES } from './style';
 
 // The selected track and its card in App on a real map (spec tracks: «Selected track», «Loaded track is selected»,
-// «Track card», «Saved in this browser»). Test names are scenarios of the spec.
+// «Track card», «Only in this browser»). Test names are scenarios of the spec.
 
 let tiles: FixtureTiles;
 
@@ -230,15 +230,15 @@ describe('Track card', () => {
     });
 });
 
-describe('Saved in this browser', () => {
+describe('Only in this browser', () => {
     test('Text in the card and in the list', async () => {
         const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
-        await expect.element(trackCard().getByText('Saved in this browser')).toBeVisible();
+        await expect.element(trackCard().getByText('Only in this browser')).toBeVisible();
         // one copy on the screen: the open list does not repeat the text of the card
         expect(page.getByTestId('tracks-saved').query()).toBeNull();
         await click(map, PAST);
         await openTracks();
-        await expect.element(page.getByTestId('tracks-saved')).toHaveTextContent('Saved in this browser');
+        await expect.element(page.getByTestId('tracks-saved')).toHaveTextContent('Only in this browser');
     });
 });
 
@@ -282,7 +282,7 @@ describe('Source of the card numbers', () => {
         const db = memoryAutosave();
         await renderApp(tiles, `${VIEW}&nktk=${routedLink(numbered)}`, { fetch: elevations, autosave: db });
         await expect.element(cardStats()).toHaveTextContent('1.01 km · ↑ 600 m · ↓ 431 m · ~3 h 20 min · Hiking');
-        await expect.element(page.getByText('Saved in this browser')).toBeVisible();
+        await expect.element(page.getByText('Only in this browser')).toBeVisible();
         await cleanup();
         const { map } = await renderApp(tiles, VIEW, { fetch: elevations, autosave: db });
         await click(map, BEND[1]);

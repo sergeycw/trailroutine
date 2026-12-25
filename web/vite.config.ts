@@ -34,6 +34,8 @@ export default defineConfig({
             input: {
                 index: fileURLToPath(new URL('./index.html', import.meta.url)),
                 bench: fileURLToPath(new URL('./engine-bench.html', import.meta.url)),
+                // Pages gives it at /privacy
+                privacy: fileURLToPath(new URL('./privacy.html', import.meta.url)),
             },
         },
     },
