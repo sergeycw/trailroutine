@@ -12,6 +12,8 @@ OLD_SITE=${OLD_SITE:-https://nakarte-routing.pages.dev}
 ELEVATION=${ELEVATION:-https://nakarte-elevation.nakarte-routing.workers.dev}
 TRACKS=${TRACKS:-https://nakarte-tracks.nakarte-routing.workers.dev}
 PROXY=${PROXY:-https://nakarte-cors-proxy.nakarte-routing.workers.dev}
+# the account service, empty = no check (its deploy has a switch, .github/workflows/deploy-pages.yml)
+ACCOUNT=${ACCOUNT:-}
 # Tbilisi: the area of the tests and the engine bench (web/src/bench/engine-bench.ts), BRouter tile E40_N40
 POINT='41.687 44.776'
 
@@ -85,6 +87,15 @@ if [ "$status" = 204 ] && [ "$(header access-control-allow-origin)" = "$SITE" ];
     report 'cors proxy' ok
 else
     report 'cors proxy' "status $status"
+fi
+
+if [ -n "$ACCOUNT" ]; then
+    status=$(fetch -H "Origin: $SITE" "$ACCOUNT/auth/get-session")
+    if [ "$status" = 200 ] && [ "$(cat "$body")" = '{"user":null}' ]; then
+        report 'account' ok
+    else
+        report 'account' "status $status, body $(head -c 80 "$body")"
+    fi
 fi
 
 exit "$failed"

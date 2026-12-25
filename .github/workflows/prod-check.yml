@@ -25,3 +25,6 @@ jobs:
       - if: inputs.settle_seconds > 0
         run: sleep ${{ inputs.settle_seconds }}
       - run: sh scripts/prod-check.sh
+        env:
+          # the account service exists in production only after its switch is on (deploy-pages.yml, job account)
+          ACCOUNT: ${{ vars.ACCOUNT_DEPLOY == 'on' && 'https://account.trailroutine.com' || '' }}
