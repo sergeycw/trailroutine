@@ -305,6 +305,20 @@ An icon button of the app SHALL show its name in a glass tooltip 150 ms after th
 - **WHEN** the user moves the mouse pointer to the button «Measure distance»
 - **THEN** a tooltip «Measure distance» shows under the button, and the button has no system tooltip
 
+### Requirement: Pointer over controls
+
+Over a control that the user can press, the mouse pointer SHALL be a hand: a button, a menu item, a checkbox, a radio button and the row label of a checkbox or a radio button. Over a disabled control it SHALL NOT be a hand. A text field and the map SHALL keep their own pointers.
+
+#### Scenario: Hand over the controls
+
+- **WHEN** the user moves the mouse pointer over the buttons of the app, a menu item, the checkbox of a track and a row of `All layers`
+- **THEN** the pointer is a hand, and over the search bar it is a text cursor
+
+#### Scenario: No hand over a disabled button
+
+- **WHEN** the user starts a new track and moves the mouse pointer to the disabled button «Undo»
+- **THEN** the pointer is not a hand
+
 ### Requirement: Groups of the right column
 
 Under the basemap circles, the right column SHALL have three groups: a capsule with the Strava heatmap, dated imagery and `All layers`; Street View; a capsule with the zoom and the geolocation. On a phone, the groups change (requirement «Buttons of a phone»). In a low window, the heatmap and dated imagery SHALL go away before the other buttons.

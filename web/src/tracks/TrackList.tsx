@@ -59,7 +59,7 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
             <ColorPicker track={track} />
             <button
                 type="button"
-                className="min-w-0 flex-1 cursor-pointer self-stretch truncate text-left hover:underline"
+                className="min-w-0 flex-1 self-stretch truncate text-left hover:underline"
                 title={track.name}
                 onClick={() => actions.showTrack(track)}
             >
