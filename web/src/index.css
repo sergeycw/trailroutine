@@ -170,6 +170,13 @@
     html {
         @apply font-sans;
     }
+    /* Tailwind 4 leaves the arrow on buttons. The map and MapLibre have their own cursors. A label is a control only
+       together with a checkbox or a radio button: the label of a text field keeps the arrow */
+    button:not(:disabled, [aria-disabled="true"]),
+    :is([role="checkbox"], [role="radio"]):not([data-disabled]),
+    label:has(:is([role="checkbox"], [role="radio"]):not([data-disabled])) {
+        cursor: pointer;
+    }
 }
 
 /* The MapLibre controls in the glass style (mock-up 4a, design polish-web-ui), round: the zoom is a vertical
