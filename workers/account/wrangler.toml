@@ -22,7 +22,7 @@ invocation_logs = false
 cpu_ms = 500
 subrequests = 50
 
-# Secrets (the owner adds them with npx wrangler@4 secret put <name>): BETTER_AUTH_SECRET (openssl rand -base64 32),
+# Secrets (the owner adds them with npx wrangler@4.148.0 secret put <name>): BETTER_AUTH_SECRET (openssl rand -base64 32),
 # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET. For local development .dev.vars overrides SERVICE_URL
 # (http://localhost:8790) and SITE_ORIGIN (http://localhost:8769) and holds the test secrets.
 [vars]
