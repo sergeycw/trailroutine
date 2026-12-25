@@ -216,7 +216,7 @@ describe('a save', () => {
         await app.account.save(app.track.id);
         const { segments } = app.current();
         const requests = service.requests.length;
-        app.store.getState().updateTrack(app.track.id, { segments: OTHER.segments });
+        app.store.getState().updateTrack(app.track.id, { segments: segments.map((s) => [...s, s[0]]) });
         expect(hasUnsavedChanges(app.current())).toBe(true);
         app.store.getState().updateTrack(app.track.id, { segments });
         expect(hasUnsavedChanges(app.current())).toBe(false);
