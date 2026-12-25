@@ -1,5 +1,6 @@
 import {createScheduledController} from 'cloudflare:test';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {reopenSql} from '../reopen-sql.js';
 import worker from '../src/index.js';
 import {cookies, PAGE, SITE, startService} from './service.js';
 
@@ -292,12 +293,33 @@ describe('Closing an account', () => {
         expect(await response.json()).toEqual({code: 'NOT_SIGNED_IN'});
     });
 
-    it('A session that appears during the closing', async () => {
+    it.each([
+        ['GET', '/auth/get-session', 200],
+        ['GET', '/routes', 401],
+        ['POST', '/auth/close-account', 401],
+    ])('A session that appears during the closing: %s %s', async (method, path, status) => {
         const cookie = await service.signIn(ANNA);
         await service.env.DB.exec(`update "user" set "closedAt" = '2026-12-25T00:00:00.000Z'`);
-        expect(await service.user(cookie)).toBeNull();
-        expect((await service.send('GET', '/routes', {cookie})).status).toBe(401);
-        expect((await service.call('POST', '/close-account', {cookie})).status).toBe(401);
+        // the library renews a session that is older than a day
+        later(2 * DAY);
+        const response = await service.send(method, path, {cookie});
+        expect(response.status).toBe(status);
+        expect(await response.text()).not.toContain(ANNA);
+        expect(cookies(response)).toBe('');
+        expect(await service.rows('session')).toEqual([]);
+    });
+
+    it('clears the cookies also after many sign-outs', async () => {
+        const ip = '198.51.100.7';
+        for (let i = 0; i < 11; i++) {
+            await service.call('POST', '/sign-out', {ip});
+        }
+        const cookie = await service.signIn(ANNA, {ip});
+        const response = await service.call('POST', '/close-account', {cookie, ip});
+        expect(response.status).toBe(200);
+        expect(response.headers.getSetCookie().join('\n')).toMatch(
+            /^__Secure-better-auth\.session_token=; Max-Age=0; Path=\/; HttpOnly; SameSite=Lax; Secure$/mu,
+        );
     });
 });
 
@@ -352,13 +374,45 @@ describe('Sign-in to a closed account', () => {
         const cookie = await service.signIn(ANNA);
         await service.send('POST', '/routes', {cookie, body: {name: 'Omalo', nktk: 'AAAA'}});
         await closeAnna(cookie);
-        await service.reopen(ANNA);
-        // the old cookie does not come back to life
+        // a session that a sign-in added during the closing and that nobody used since then
+        const late = await service.signIn('late@example.com');
+        await service.env.DB.exec(
+            `update "session" set "userId" = (select "id" from "user" where "email" = '${ANNA}')`,
+        );
+        await service.reopen(ANNA.toUpperCase());
+        // no old cookie comes back to life
         expect(await service.user(cookie)).toBeNull();
+        expect(await service.user(late)).toBeNull();
         const again = await service.signIn(ANNA);
         expect(await service.user(again)).toEqual({email: ANNA});
         const {routes} = await (await service.send('GET', '/routes', {cookie: again})).json();
         expect(routes.map((route) => route.name)).toEqual(['Omalo']);
+    });
+});
+
+describe('The command that opens an account again', () => {
+    it('changes only the account with this address', async () => {
+        const quoted = "o'brien@example.com";
+        for (const email of [ANNA, quoted, 'boris@example.com']) {
+            const cookie = await service.signIn(email);
+            await service.call('POST', '/close-account', {cookie});
+        }
+        const open = await service.signIn('open@example.com');
+        // an address that the sign-in accepts, with SQL inside
+        await service.reopen("'or+1--@evil.example");
+        expect((await service.rows('user')).filter(({closedAt}) => closedAt)).toHaveLength(3);
+        await service.reopen(quoted);
+        const closed = (await service.rows('user')).filter(({closedAt}) => closedAt);
+        expect(closed.map(({email}) => email).sort()).toEqual([ANNA, 'boris@example.com']);
+        // an open account keeps its sessions
+        await service.reopen('open@example.com');
+        expect(await service.user(open)).toEqual({email: 'open@example.com'});
+    });
+
+    it('refuses what is not an address', () => {
+        for (const value of [undefined, '', 'anna', "a@example.com'; drop table user; --"]) {
+            expect(() => reopenSql(value)).toThrow('not an email address');
+        }
     });
 });
 

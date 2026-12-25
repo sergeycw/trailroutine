@@ -6,7 +6,7 @@ import {isEmailAddress} from './address.js';
 import {AUTH_PATH, createAuth, googleReady} from './auth.js';
 import {cleanUp} from './cleanup.js';
 import {clientKey} from './client.js';
-import {closeAccount} from './closing.js';
+import {closeAccount, endSessions} from './closing.js';
 import {sendCodeEmail} from './email.js';
 import {takeEmail} from './quota.js';
 import {
@@ -247,16 +247,32 @@ async function callLibrary(env, request, operation, client) {
     return json(env, 200, operation.answer(data), response.headers.getSetCookie());
 }
 
+// The Set-Cookie lines that end the session in the browser. Not the sign-out of the library: it has a rate limit, and a
+// refusal would leave the cookies.
+async function endedCookies(auth) {
+    const {sessionToken, sessionData, dontRememberToken} = (await auth.$context).authCookies;
+    return [sessionToken, sessionData, dontRememberToken].map(
+        ({name, attributes}) =>
+            `${name}=; Max-Age=0; Path=${attributes.path}; HttpOnly; SameSite=Lax${attributes.secure ? '; Secure' : ''}`,
+    );
+}
+
 // Who sends the request: {user, session} are null for nobody and for a closed account, cookies renew the session.
 async function identify(env, request) {
-    const response = await createAuth(env, () => {}).handler(innerRequest(env, request, 'GET', '/get-session'));
+    const auth = createAuth(env, () => {});
+    const response = await auth.handler(innerRequest(env, request, 'GET', '/get-session'));
     if (!response.ok) {
         throw new Error('the session check failed');
     }
     const data = await response.json();
     const cookies = response.headers.getSetCookie();
-    if (!data?.user || data.user.closedAt) {
+    if (!data?.user) {
         return {user: null, session: null, cookies};
+    }
+    // This session appeared during the closing. It must not wait for the day when the owner opens the account again.
+    if (data.user.closedAt) {
+        await endSessions(env.DB, data.user.id);
+        return {user: null, session: null, cookies: await endedCookies(auth)};
     }
     await recordVisit(env.DB, data.user.id, data.user.lastVisitOn);
     return {user: data.user, session: data.session, cookies};
@@ -272,13 +288,12 @@ async function close(env, request) {
     if (!user) {
         return fail(env, 401, 'NOT_SIGNED_IN');
     }
-    if (Date.now() - Date.parse(session.createdAt) >= FRESH_SESSION) {
+    // the negation also refuses a date that cannot be read
+    if (!(Date.now() - Date.parse(session.createdAt) < FRESH_SESSION)) {
         return fail(env, 403, 'SESSION_NOT_FRESH');
     }
     await closeAccount(env.DB, user.id);
-    // The session is gone already; the library only knows how to clear its cookies.
-    const signOut = await createAuth(env, () => {}).handler(innerRequest(env, request, 'POST', '/sign-out', {}));
-    return json(env, 200, done(), signOut.headers.getSetCookie());
+    return json(env, 200, done(), await endedCookies(createAuth(env, () => {})));
 }
 
 async function callRoutes(env, request, operation, id) {

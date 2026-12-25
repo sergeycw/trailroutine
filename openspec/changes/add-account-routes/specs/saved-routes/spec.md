@@ -87,6 +87,15 @@ A track string SHALL be at most 1,900,000 characters. An account SHALL hold at m
 - **WHEN** one client sends more than 60 requests for routes in a minute
 - **THEN** the next request for routes gets `429`, and the session check of the sign-in still works
 
+### Requirement: Space for the sign-in
+
+When the database is almost full, the service SHALL refuse saves of routes, so that the sign-in keeps its space.
+
+#### Scenario: The database is almost full
+
+- **WHEN** the database holds more than 8,000,000,000 bytes and a person saves a route
+- **THEN** the answer is `503` with the code `UNAVAILABLE`, and sign-in, reading and deletion of routes work
+
 ### Requirement: Logs hold no routes
 
 The logs of the service SHALL NOT hold the name or the content of a route.

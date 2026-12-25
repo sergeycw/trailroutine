@@ -62,7 +62,7 @@ A signed-in person SHALL be able to close their account. The service SHALL mark 
 #### Scenario: A session that appears during the closing
 
 - **WHEN** a sign-in adds a session to the account at the moment of the closing
-- **THEN** this session opens nothing
+- **THEN** this session opens nothing, and it does not work after the owner of the service opens the account again
 
 ### Requirement: Sign-in to a closed account
 

@@ -17,4 +17,4 @@
 
 ## 4. Check before merge
 
-- [ ] 4.1 One independent security check of the service; fix the findings.
+- [x] 4.1 One independent security check of the service; fix the findings.

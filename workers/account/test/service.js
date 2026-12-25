@@ -1,5 +1,6 @@
 import {applyD1Migrations, reset} from 'cloudflare:test';
 import {env as bindings} from 'cloudflare:workers';
+import {reopenSql} from '../reopen-sql.js';
 import worker from '../src/index.js';
 
 export const SITE = 'https://trailroutine.com';
@@ -91,9 +92,9 @@ export async function startService(overrides = {}) {
         return (await env.DB.prepare(`select * from "${table}"`).all()).results;
     }
 
-    // What the owner does by hand: the command from the design of the change add-account-routes.
+    // What the script reopen.js does in the remote database.
     function reopen(email) {
-        return env.DB.prepare(`update "user" set "closedAt" = null where "email" = '${email}'`).run();
+        return env.DB.exec(reopenSql(email));
     }
 
     return {env, emails, send, call, reopen, askCode, lastCode, enterCode, signIn, user, googleSignIn, rows};

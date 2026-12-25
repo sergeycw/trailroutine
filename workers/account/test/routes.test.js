@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {MAX_ACCOUNT_SIZE, MAX_NKTK_LENGTH, MAX_ROUTES} from '../src/routes.js';
+import {MAX_ACCOUNT_SIZE, MAX_DATABASE_SIZE, MAX_NKTK_LENGTH, MAX_ROUTES} from '../src/routes.js';
 import {SITE, startService} from './service.js';
 
 const ROUTE = {name: 'Omalo → Dochu', nktk: 'BASE64_-=/link', length: 12345, ascent: 678, outline: '_p~iF~ps|U_ulLnnqC'};
@@ -208,6 +208,29 @@ describe('Limits of the routes', () => {
         expect(await ask('PUT', `/routes/${id}`, anna, larger)).toEqual([409, {code: 'STORAGE_FULL'}]);
         expect((await ask('PUT', `/routes/${id}`, anna, {...ROUTE, nktk: 'x'.repeat(200)}))[0]).toBe(200);
         await save(boris);
+    });
+
+    it('The database is almost full', async () => {
+        const {id} = await save(anna);
+        const {DB} = service.env;
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const prepare = DB.prepare.bind(DB);
+        const spy = vi
+            .spyOn(DB, 'prepare')
+            .mockImplementation((sql) =>
+                sql === 'select 1' ? {run: async () => ({meta: {size_after: MAX_DATABASE_SIZE + 1}})} : prepare(sql),
+            );
+        expect(await ask('POST', '/routes', anna, ROUTE)).toEqual([503, {code: 'UNAVAILABLE'}]);
+        expect(await ask('PUT', `/routes/${id}`, anna, {...ROUTE, name: 'x'})).toEqual([503, {code: 'UNAVAILABLE'}]);
+        expect(String(log.mock.calls[0][0])).toContain('almost full');
+        // the rest works: a new sign-in, reading and deletion
+        await service.signIn('vera@example.com');
+        expect(await names(anna)).toEqual([ROUTE.name]);
+        expect((await ask('DELETE', `/routes/${id}`, anna))[0]).toBe(200);
+        spy.mockRestore();
+        log.mockRestore();
+        // the size that D1 reports is a number
+        expect((await DB.prepare('select 1').run()).meta.size_after).toBeGreaterThan(0);
     });
 
     it.each([

@@ -31,13 +31,17 @@ The sign-in service (`workers/account`, archive `add-sign-in`) runs on `account.
 - **The refusal comes from the hook that creates a session.** This is the last step of both ways of sign-in, after the proof of the address. For Google there is one more check before it, because the library joins a new Google account to the account before the session: a closed account must not change. A request for a code sends an email for a closed account too: a different answer would tell a stranger about the account.
 - **Not erasure.** No text for people may say that the data is erased.
 
-The owner opens an account again with one command from `workers/account`. The address is in lower case:
+The owner opens an account again with one command from `workers/account` (Node 22, signed in to wrangler):
 
 ```bash
-npx wrangler@4.148.0 d1 execute trailroutine-account --remote --command "update \"user\" set \"closedAt\" = null where \"email\" = 'person@example.com'"
+node reopen.js person@example.com
 ```
 
-The answer must say that one row changed. The person then signs in as usual and sees the same routes. Before the command, the owner must be sure that the letter came from this address: the person proves the address again at sign-in, so a wrong decision does not give the routes to a stranger.
+One id under `opened` in the answer means success; no id means that there is no closed account with this address. The shell reads the line first: put an address with other characters than letters, digits, `.`, `-`, `_` and `+` in quotes, and look at it twice. The person then signs in as usual and sees the same routes. The person proves the address again at sign-in, so a wrong decision does not give the routes to a stranger.
+
+- **A script, not an SQL line to copy.** The address comes from a letter, and a valid address can hold an apostrophe: `'or+1--@evil.example` would open every closed account. The script checks the address, escapes it and starts wrangler without a shell.
+- **Two places end a late session.** A sign-in can add a session at the moment of the closing. The first use of this session deletes it, and the script deletes the sessions before it clears the mark. Without this, an old cookie would open the account after the owner opens it again.
+- **The closing clears the cookies itself.** The sign-out of the library has a rate limit, and a refusal would leave the cookies in the browser.
 
 ### Statistics
 
@@ -90,5 +94,6 @@ New codes: `ROUTE_NOT_FOUND` (404), `TOO_MANY_ROUTES` and `STORAGE_FULL` (409), 
 - [The data of closed accounts stays without a limit] → owner decision of 2026-12-25; the texts for people must say it.
 - [A closed account gives a different answer after the right code] → only the owner of the address sees it.
 - [Google with an address that is not verified gives `account_not_linked` when an account exists and `email_not_verified` when it does not] → this is the behaviour of the library from before this change. It needs a Google account with an unverified foreign address.
-- [10 GB hold only 200 full accounts of 50 MB] → a usual route takes some kilobytes. The size of the database is visible in Cloudflare; a second database or R2 is a later change.
+- [Many accounts of one person can fill the database of 10 GB: 200 full accounts of 50 MB] → above 8 GB the service refuses saves with `503` and writes a line to the log. Sign-in, reading and deletion still work. A usual route takes some kilobytes; a second database or R2 is a later change.
+- [The code from before this change does not know `closedAt`: after a rollback, closed accounts can sign in] → do not roll the Worker back past this change, fix forward.
 - [The deploy without `routes` was checked only in the source of wrangler and with `--dry-run`] → `ACCOUNT_DEPLOY` goes to `on` after the merge, and the live check of the service runs right after the deploy. If it fails, the variable goes back to `off`.

@@ -8,6 +8,9 @@ export const MAX_ROUTE_BODY_BYTES = MAX_NKTK_LENGTH + 16_384;
 export const MAX_ROUTES = 500;
 // One database holds 10 GB for all accounts.
 export const MAX_ACCOUNT_SIZE = 50_000_000;
+// Without space in the database the sign-in stops too, because it writes sessions. So the saves stop earlier. Many
+// accounts of one person could fill the database.
+export const MAX_DATABASE_SIZE = 8_000_000_000;
 const MAX_NAME_LENGTH = 255;
 const MAX_OUTLINE_LENGTH = 1000;
 // The alphabet of the `nktk` links, the same as LINK_BODY in workers/tracks/src/index.js.
@@ -53,6 +56,14 @@ function routeFields({name, nktk, length = null, ascent = null, outline = null})
     return valid ? {name, nktk, length, ascent, outline} : {code: 'INVALID_REQUEST'};
 }
 
+// D1 tells its size only with an answer to a statement. A few parallel saves can pass the limit: the rest is large.
+async function checkDatabaseSize(db) {
+    const {meta} = await db.prepare('select 1').run();
+    if (meta.size_after > MAX_DATABASE_SIZE) {
+        throw new Error('the database is almost full: the service saves no routes');
+    }
+}
+
 export async function listRoutes(db, userId) {
     const {results} = await db
         .prepare(`select ${LISTED} from "route" where "userId" = ?1 and ${OPEN} order by "savedAt" desc, "id"`)
@@ -75,6 +86,7 @@ export async function addRoute(db, userId, input) {
     if (code) {
         return {code};
     }
+    await checkDatabaseSize(db);
     const now = new Date().toISOString();
     const route = await db
         .prepare(
@@ -119,6 +131,7 @@ export async function replaceRoute(db, userId, id, input) {
     if (code) {
         return {code};
     }
+    await checkDatabaseSize(db);
     const route = await db
         .prepare(
             `update "route"
