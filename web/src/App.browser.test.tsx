@@ -158,18 +158,18 @@ describe('Подложка Tracestrack', () => {
 
     test('Нет ключа или квоты', async () => {
         tiles.respond(TRACESTRACK, UNAVAILABLE_URL);
-        const { map } = await renderApp('#m=8/41.7/44.8&l=Tt/Hs');
+        const { map } = await renderApp('#m=8/41.7/44.8&l=Tt/Sh');
         await expect.element(page.getByText('Tracestrack Topo is unavailable')).toBeVisible();
         await expect.element(page.getByText('Switched to OpenStreetMap')).toBeVisible();
         expect(page.getByText('Map tiles failed to load').all()).toHaveLength(0);
         await expect.poll(() => map.getLayer('O')).toBeDefined();
         expect(map.getLayer('Tt')).toBeUndefined();
-        expect(map.getLayer('Hs')).toBeDefined();
+        expect(map.getLayer('Sh')).toBeDefined();
         // a fallback is not a selection: the address and localStorage keep the Tracestrack basemap
-        expect(location.hash).toContain('l=Tt/Hs');
+        expect(location.hash).toContain('l=Tt/Sh');
         expect(JSON.parse(localStorage.getItem('nakarte-web:layers') ?? '').selection).toEqual({
             base: 'Tt',
-            overlays: ['Hs'],
+            overlays: ['Sh'],
         });
         await expect.poll(() => tiles.requested.some((url) => url.includes('tile.openstreetmap.org'))).toBe(true);
     });
@@ -207,16 +207,16 @@ describe('Подложка OpenFreeMap Outdoor', () => {
         ['тайлы', OPENFREEMAP_TILES],
     ])('OpenFreeMap недоступен: %s', async (_what, pattern) => {
         tiles.respond(pattern, UNAVAILABLE_URL);
-        const { map } = await renderApp('#m=8/41.7/44.8&l=Of/Hs');
+        const { map } = await renderApp('#m=8/41.7/44.8&l=Of/Sh');
         await expect.element(page.getByText('OpenFreeMap Outdoor is unavailable')).toBeVisible();
         await expect.element(page.getByText('Switched to Tracestrack Topo')).toBeVisible();
         expect(page.getByText('Map tiles failed to load').all()).toHaveLength(0);
         await expect.poll(() => map.getLayer('Tt')).toBeDefined();
-        expect(map.getLayer('Hs')).toBeDefined();
-        expect(location.hash).toContain('l=Of/Hs');
+        expect(map.getLayer('Sh')).toBeDefined();
+        expect(location.hash).toContain('l=Of/Sh');
         expect(JSON.parse(localStorage.getItem('nakarte-web:layers') ?? '').selection).toEqual({
             base: 'Of',
-            overlays: ['Hs'],
+            overlays: ['Sh'],
         });
         await expect.poll(() => tiles.requested.some((url) => TRACESTRACK.test(url))).toBe(true);
     });

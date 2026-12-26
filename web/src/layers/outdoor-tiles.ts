@@ -12,7 +12,7 @@ export const OUTDOOR_PROTOCOL = 'trailroutine-outdoor';
 // The map without the relief is better than no map: a part that is ready waits for the others not longer than this, ms
 export const WAIT_LIMIT = 3000;
 
-// Mapterhorn (https://mapterhorn.com, open data, no key and no request limit by its FAQ), not the Terrarium tiles of Hs:
+// Mapterhorn (https://mapterhorn.com, open data, no key and no request limit by its FAQ), not the Terrarium tiles of Ct:
 // the map waits for the relief, and Mapterhorn is on a CDN. The whole world has tiles up to zoom 12, deeper ones are
 // only for some countries (404). Its tiles are 512 px: with a tile of one zoom less, four map tiles share one request
 export const OUTDOOR_TERRAIN: TerrainServer = {

@@ -74,18 +74,6 @@ describe('Подложка и оверлеи', () => {
         expect(location.hash).toContain('l=Of/Nm/Sa');
     });
 
-    test('Включить отмывку', async () => {
-        const { map } = await renderApp(tiles);
-        const switcher = await openSwitcher();
-        await switcher.getByText('Relief shading').click();
-        await expect.poll(() => map.getLayer('Hs')?.type).toBe('hillshade');
-        await expect
-            .poll(() => tiles.requested.some((url) => url.includes('elevation-tiles-prod/terrarium')))
-            .toBe(true);
-        await openAttribution();
-        await expect.element(page.getByRole('link', { name: 'Terrain: Mapzen, sources' })).toBeInTheDocument();
-    });
-
     test('Атрибуция слоя', async () => {
         await renderApp(tiles, '#l=O/Wh');
         await openAttribution();
@@ -172,7 +160,7 @@ describe('All layers in one list', () => {
             'Ride',
             'Winter',
             'Mountains by Aleksey Tsvetkov zoom ≥ 2',
-            'Relief shading',
+            'Mountain shade zoom ≥ 8',
             'Contour lines zoom ≥ 11',
         ]);
         await expect.element(switcher.getByRole('radio', { name: 'OpenFreeMap Outdoor' })).toBeChecked();
@@ -449,10 +437,10 @@ describe('Переключатели оверлеев справа', () => {
     test('Отмывки в столбце нет', async () => {
         const { map } = await renderApp(tiles);
         await expect.poll(names).toHaveLength(3);
-        expect(page.getByRole('button', { name: 'Relief shading' }).elements()).toHaveLength(0);
+        expect(page.getByRole('button', { name: /^Mountain shade/ }).elements()).toHaveLength(0);
         const switcher = await openSwitcher();
-        await switcher.getByRole('checkbox', { name: 'Relief shading' }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Hs']);
+        await switcher.getByRole('checkbox', { name: /^Mountain shade/ }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sh']);
     });
 });
 

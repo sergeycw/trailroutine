@@ -78,7 +78,7 @@ describe('Heatmap in All layers', () => {
         expect(memory).toEqual({ Sa: 'Sr' });
         expect(rememberQuickLayer(memory, 'Sr')).toBe(memory);
         expect(rememberQuickLayer(memory, 'S2')).toBe(memory);
-        expect(rememberQuickLayer(memory, 'Hs')).toBe(memory);
+        expect(rememberQuickLayer(memory, 'Sh')).toBe(memory);
     });
 
     test('the button turns on the heatmap on the map, else the kind, else the first heatmap', () => {

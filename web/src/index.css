@@ -25,6 +25,9 @@
     --color-slope-3: oklch(0.67 0.1 255);
     --color-slope-4: oklch(0.54 0.105 257);
     --color-slope-5: oklch(0.4 0.085 259);
+    /* the day and the night on the time slider of the mountain shade (ShadeControl.tsx) */
+    --color-shade-day: oklch(0.86 0.15 90);
+    --color-shade-night: oklch(0.45 0.04 257);
 }
 
 /* The glass over satellite imagery (the attribute is from GlassOverImagery, App.tsx; design chrome-polish): dark and
@@ -218,6 +221,71 @@
     border-radius: 0 0 calc(var(--map-button) / 2) calc(var(--map-button) / 2);
     clip-path: inset(0 -30px -30px -30px);
 }
+/* The buttons at the bottom center (MapActions.tsx). The shade control and the buttons stand in one row; in a window
+   that is too narrow for them, the shade control goes above the buttons */
+.map-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+.shade-control {
+    --shade-thumb: 18px;
+    display: grid;
+    grid-template-columns: auto 1fr 2.75rem;
+    align-items: center;
+    gap: 0 12px;
+    width: min(460px, 100%);
+    height: var(--map-button);
+    padding: 0 14px;
+    border-radius: 9999px;
+}
+.shade-slider {
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    background: none;
+    cursor: pointer;
+    appearance: none;
+    outline: none;
+}
+.shade-slider::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--shade-track);
+}
+.shade-slider::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--shade-track);
+}
+.shade-slider::-webkit-slider-thumb {
+    width: var(--shade-thumb);
+    height: var(--shade-thumb);
+    margin-top: calc(3px - var(--shade-thumb) / 2);
+    border-radius: 50%;
+    background: white;
+    box-shadow:
+        0 0 0 1px oklch(0 0 0 / 0.12),
+        0 1px 4px oklch(0 0 0 / 0.35);
+    appearance: none;
+}
+.shade-slider::-moz-range-thumb {
+    width: var(--shade-thumb);
+    height: var(--shade-thumb);
+    border: 0;
+    border-radius: 50%;
+    background: white;
+    box-shadow:
+        0 0 0 1px oklch(0 0 0 / 0.12),
+        0 1px 4px oklch(0 0 0 / 0.35);
+}
+.shade-slider:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--ring);
+}
+.shade-slider:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px var(--ring);
+}
 /* A phone (design phone-pass): the layers stay at the top right, Street View and the geolocation go down to the
    feedback button, where the thumb is. Two fingers zoom, so there are no zoom buttons: with them, the 44 px buttons do
    not fit. position: fixed, because the controls stay in the MapLibre column at the top right */
@@ -254,6 +322,37 @@
     }
     .maplibregl-ctrl-top-right .street-view-control {
         right: calc(12px + 2 * (var(--map-button) + 8px));
+    }
+}
+/* A narrow window and a phone on its side: one row has no room between the attribution button and the feedback button.
+   The shade control is a card of two rows on the left of the button column: the slider needs the full width of it. The
+   scale bar and the attribution button at the bottom left stay free below it, also without the other buttons */
+@media (width < 48rem) or ((pointer: coarse) and (height <= 500px)) {
+    .map-actions:has(> [data-testid="shade-control"]) {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        padding-right: calc(var(--map-button) + 8px);
+    }
+    .shade-control {
+        --shade-thumb: 24px;
+        grid-template-columns: 1fr auto;
+        width: 100%;
+        height: auto;
+        margin-bottom: 16px;
+        padding: 0 16px 8px;
+        border-radius: 22px;
+    }
+    .shade-control:has(+ :empty) {
+        margin-bottom: 68px;
+    }
+    .shade-control > button {
+        justify-self: start;
+        height: var(--map-button);
+    }
+    .shade-slider {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        height: 32px;
     }
 }
 /* After a key press the browser shows the focus ring of the canvas around the full map, and it looks like an error. The

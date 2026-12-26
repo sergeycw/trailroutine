@@ -26,7 +26,7 @@ import { withDate } from './dated';
 import { farPlacesLayers, PLACES_CODE } from './far-places';
 import { farTrailsLayers, TRAILS_CODE } from './far-trails';
 import { outdoorLayers } from './outdoor';
-import { BACKGROUND_LAYER, buildStyle, HILLSHADE_PAINT, layerCodeOfSource, overlaySources } from './style';
+import { BACKGROUND_LAYER, buildStyle, layerCodeOfSource, overlaySources } from './style';
 import { TERRAIN_CODE } from './terrain';
 
 // the track and editor layers are above all map layers (always present, empty without tracks)
@@ -65,17 +65,17 @@ function pick(...codes: string[]) {
 }
 
 test('подложка снизу, оверлеи по порядку наложения, а не по порядку включения', () => {
-    const style = buildStyle(pick('Sa', 'Nm', 'Hs', 'O'));
-    expect(style.layers.map((layer) => layer.id)).toEqual(['background', 'O', 'Nm', 'Hs', 'Sa', ...TRACKS]);
-    expect(Object.keys(style.sources).sort()).toEqual(['Hs', 'Nm', 'O', 'Sa', ...OVERLAY_SOURCES].sort());
+    const style = buildStyle(pick('Sa', 'Nm', 'Sh', 'O'));
+    expect(style.layers.map((layer) => layer.id)).toEqual(['background', 'O', 'Nm', 'Sh', 'Sa', ...TRACKS]);
+    expect(Object.keys(style.sources).sort()).toEqual(['Sh', 'Nm', 'O', 'Sa', ...OVERLAY_SOURCES].sort());
 });
 
 test('Горизонтали над отмывкой: линии и подписи над отмывкой, под тепловой картой Strava', () => {
-    const style = buildStyle(pick('Sa', 'Ct', 'Hs', 'O'));
+    const style = buildStyle(pick('Sa', 'Ct', 'Sh', 'O'));
     expect(style.layers.map((layer) => layer.id)).toEqual([
         'background',
         'O',
-        'Hs',
+        'Sh',
         'Ct',
         'Ct-labels',
         'Sa',
@@ -111,11 +111,12 @@ function outdoorWith(...terrain: string[]) {
 
 test('Подложка OpenFreeMap Outdoor: слои своего стиля одним источником, горизонтали над ней — свои', () => {
     const [of] = pick('Of');
-    const style = buildStyle(pick('Ct', 'Hs', 'Of'));
-    // the relief is inside the style of the basemap (Relief inside OpenFreeMap Outdoor)
+    const style = buildStyle(pick('Ct', 'Sh', 'Of'));
+    // the quiet relief is inside the style of the basemap, the overlays are above it
     expect(style.layers.map((layer) => layer.id)).toEqual([
         'background',
-        ...outdoorWith('Hs'),
+        ...outdoorWith('Of-relief'),
+        'Sh',
         'Ct',
         'Ct-labels',
         ...TRACKS,
@@ -128,9 +129,9 @@ test('Подложка OpenFreeMap Outdoor: слои своего стиля о�
 });
 
 test('Снимок за дату из ссылки: Landsat и Sentinel-2 — по своему источнику, Sentinel-2 сверху', () => {
-    const [hls, hs] = pick('Hls', 'Hs');
-    const style = buildStyle([hs, withDate(hls, '2026-10-05')]);
-    expect(style.layers.map((layer) => layer.id)).toEqual(['background', 'Hls@0', 'Hls', 'Hs', ...TRACKS]);
+    const [hls, shade] = pick('Hls', 'Sh');
+    const style = buildStyle([shade, withDate(hls, '2026-10-05')]);
+    expect(style.layers.map((layer) => layer.id)).toEqual(['background', 'Hls@0', 'Hls', 'Sh', ...TRACKS]);
     const tiles = (id: string) => (style.sources[id] as { tiles: string[] }).tiles;
     expect(tiles('Hls@0')).toEqual([
         expect.stringContaining('/HLS_L30_Nadir_BRDF_Adjusted_Reflectance/default/2026-10-05/'),
@@ -143,17 +144,16 @@ test('Снимок за дату из ссылки: Landsat и Sentinel-2 — п
     expect(layerCodeOfSource('O')).toBe('O');
 });
 
-test('отмывка — слой hillshade поверх raster-dem', () => {
-    const style = buildStyle(pick('O', 'Hs'));
-    expect(style.sources.Hs).toMatchObject({ type: 'raster-dem', encoding: 'terrarium' });
+test('Mountain shade is a raster layer without a fade: the slider of the time changes all tiles at once', () => {
+    const style = buildStyle(pick('O', 'Sh'));
+    expect(style.sources.Sh).toMatchObject({ type: 'raster', minzoom: 7 });
     expect(style.layers[2]).toEqual({
-        id: 'Hs',
-        type: 'hillshade',
-        source: 'Hs',
-        paint: HILLSHADE_PAINT,
+        id: 'Sh',
+        type: 'raster',
+        source: 'Sh',
+        minzoom: 7,
+        paint: { 'raster-fade-duration': 0 },
     });
-    // no white highlight: it makes the basemap lighter
-    expect(HILLSHADE_PAINT['hillshade-highlight-color']).toMatch(/, 0\)$/);
 });
 
 test('прозрачность Strava и минимальный зум региональных слоёв', () => {
@@ -179,7 +179,7 @@ test('серый фон старого клиента — первым слое�
 test('Трек над слоями: линии и точки треков — последними слоями, скрытый трек не рисуется', () => {
     const base = { segments: [], points: [], measureTicksShown: false };
     const style = buildStyle(
-        pick('O', 'Hs'),
+        pick('O', 'Sh'),
         overlaySources([
             {
                 ...base,
@@ -275,25 +275,6 @@ test('Радиалка на обзоре: до зума 13 включитель�
     }
 });
 
-describe('Relief inside OpenFreeMap Outdoor', () => {
-    test('Relief under the roads of the basemap', () => {
-        const style = buildStyle(pick('Of', 'Hs'));
-        const ids = style.layers.map((layer) => layer.id);
-        expect(ids).toEqual(['background', ...outdoorWith('Hs', 'Of-contours'), ...TRACKS]);
-        expect(ids.indexOf('Hs')).toBeLessThan(ids.indexOf('Of-water'));
-        expect(ids.indexOf('Hs')).toBeLessThan(ids.indexOf('Of-path'));
-        expect(ids.indexOf('Hs')).toBeLessThan(ids.indexOf('Of-places'));
-        expect(style.layers.find((layer) => layer.id === 'Hs')).toMatchObject({ type: 'hillshade', source: 'Hs' });
-        // the toggle stays: without Hs, there is no relief
-        expect(buildStyle(pick('Of')).layers.map((layer) => layer.id)).not.toContain('Hs');
-    });
-
-    test('Relief above an overlay', () => {
-        const ids = buildStyle(pick('Of', 'Hs', 'Nm')).layers.map((layer) => layer.id);
-        expect(ids).toEqual(['background', ...outdoorWith('Of-contours'), 'Nm', 'Hs', ...TRACKS]);
-    });
-});
-
 describe('Quiet terrain of OpenFreeMap Outdoor', () => {
     const terrainOf = (...codes: string[]) => {
         const style = buildStyle(pick(...codes));
@@ -322,11 +303,10 @@ describe('Quiet terrain of OpenFreeMap Outdoor', () => {
     });
 
     test('Strong versions replace the quiet ones', () => {
-        expect(terrainOf('Of', 'Hs').sources).toEqual(['terrain@contours']);
-        expect(terrainOf('Of', 'Ct').sources).toEqual(['terrain@relief']);
-        const { sources, layers } = terrainOf('Of', 'Hs', 'Ct');
-        expect(sources).toEqual([]);
-        expect(layers).toEqual(['background', ...outdoorWith('Hs'), 'Ct', 'Ct-labels', ...TRACKS]);
+        expect(terrainOf('Of', 'Sh').sources).toEqual(['terrain@relief', 'terrain@contours']);
+        const { sources, layers } = terrainOf('Of', 'Ct');
+        expect(sources).toEqual(['terrain@relief']);
+        expect(layers).toEqual(['background', ...outdoorWith('Of-relief'), 'Ct', 'Ct-labels', ...TRACKS]);
     });
 
     test('Terrain only on this basemap', () => {

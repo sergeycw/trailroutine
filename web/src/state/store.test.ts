@@ -92,11 +92,11 @@ describe('свои слои', () => {
 describe('откат подложки', () => {
     test('OpenFreeMap недоступен: подложка OpenFreeMap уступает Tracestrack, оверлеи остаются', () => {
         const s = store('Of');
-        s.getState().toggleOverlay('Hs');
+        s.getState().toggleOverlay('Sh');
         expect(s.getState().fallBackBase('Of')).toBe(true);
-        expect(s.getState().selection).toEqual({ base: 'Tt', overlays: ['Hs'] });
+        expect(s.getState().selection).toEqual({ base: 'Tt', overlays: ['Sh'] });
         expect(s.getState().basemapFallback).toBe('Of');
-        expect(savedSelection(s.getState())).toEqual({ base: 'Of', overlays: ['Hs'] });
+        expect(savedSelection(s.getState())).toEqual({ base: 'Of', overlays: ['Sh'] });
     });
 
     test('Недоступны обе: дальше OpenStreetMap, сохраняется подложка, с которой начался откат', () => {
@@ -113,12 +113,12 @@ describe('откат подложки', () => {
 
     test('Нет ключа или квоты: подложка Tracestrack уступает OpenStreetMap, оверлеи остаются', () => {
         const s = store('Tt');
-        s.getState().toggleOverlay('Hs');
+        s.getState().toggleOverlay('Sh');
         expect(s.getState().fallBackBase('Tt')).toBe(true);
-        expect(s.getState().selection).toEqual({ base: 'O', overlays: ['Hs'] });
+        expect(s.getState().selection).toEqual({ base: 'O', overlays: ['Sh'] });
         expect(s.getState().basemapFallback).toBe('Tt');
         // the basemap that the fallback started from is saved
-        expect(savedSelection(s.getState())).toEqual({ base: 'Tt', overlays: ['Hs'] });
+        expect(savedSelection(s.getState())).toEqual({ base: 'Tt', overlays: ['Sh'] });
     });
 
     test('ошибка тайлов прежней подложки после её смены не откатывает', () => {
@@ -194,7 +194,7 @@ describe('Pinned basemaps', () => {
         const s = store('Tt');
         s.getState().fallBackBase('Tt');
         s.getState().selectBase('S2');
-        s.getState().applyLayersParam({ selection: { base: 'P', overlays: ['Sr', 'Hs'] }, custom: [] });
+        s.getState().applyLayersParam({ selection: { base: 'P', overlays: ['Sr', 'Sh'] }, custom: [] });
         expect(s.getState().settings.pinned).toEqual(['Of', 'G', 'L']);
         // the heatmap of the link is the kind of the heatmap button; no basemap memory
         expect(s.getState().settings.quickLayers).toEqual({ Sa: 'Sr' });
@@ -214,18 +214,18 @@ describe('Heatmap in All layers', () => {
 
     test('оверлей группы столбца встаёт вместо остальных её оверлеев, null выключает группу', () => {
         const s = store('Tt');
-        s.getState().toggleOverlay('Hs');
+        s.getState().toggleOverlay('Sh');
         s.getState().toggleOverlay('Sa');
         s.getState().toggleOverlay('Sw');
         s.getState().setQuickOverlay(heatmaps, 'Sr');
-        expect(s.getState().selection.overlays).toEqual(['Hs', 'Sr']);
+        expect(s.getState().selection.overlays).toEqual(['Sh', 'Sr']);
         expect(s.getState().settings.quickLayers).toEqual({ Sa: 'Sr' });
         s.getState().setQuickOverlay(heatmaps, null);
-        expect(s.getState().selection.overlays).toEqual(['Hs']);
+        expect(s.getState().selection.overlays).toEqual(['Sh']);
         expect(s.getState().settings.quickLayers).toEqual({ Sa: 'Sr' });
         // a layer not from the group: nothing changes
-        s.getState().setQuickOverlay(heatmaps, 'Hs');
-        expect(s.getState().selection.overlays).toEqual(['Hs']);
+        s.getState().setQuickOverlay(heatmaps, 'Sh');
+        expect(s.getState().selection.overlays).toEqual(['Sh']);
     });
 });
 

@@ -1,10 +1,11 @@
 import type { RequestTransformFunction } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { CONTOUR_PROTOCOL, TERRARIUM_MAX_ZOOM, TERRARIUM_TILES } from '@/layers/catalog';
+import { CONTOUR_PROTOCOL, SHADE_PROTOCOL, TERRARIUM_MAX_ZOOM, TERRARIUM_TILES } from '@/layers/catalog';
 import { contourProtocol, terrainTiles } from '@/layers/contours';
 import { PLACES_PROTOCOL, placesProtocol } from '@/layers/far-places';
 import { TRAILS_PROTOCOL, trailsProtocol } from '@/layers/far-trails';
 import { OUTDOOR_PROTOCOL, OUTDOOR_TERRAIN, outdoorProtocol } from '@/layers/outdoor-tiles';
+import { shadeInWorker, shadeOnMainThread, shadeProtocol } from '@/layers/shade/protocol';
 import { SPARSE_PROTOCOL, sparseProtocol } from '@/layers/sparse-tiles';
 import { YANDEX_PROTOCOL, yandexProtocol } from '@/layers/yandex-tiles';
 
@@ -35,5 +36,9 @@ export function registerTileProtocols(
     lib.addProtocol(PLACES_PROTOCOL, placesProtocol(places));
     lib.addProtocol(TRAILS_PROTOCOL, trailsProtocol(trails));
     lib.addProtocol(CONTOUR_PROTOCOL, contourProtocol(terrainTiles(TERRARIUM, transformRequest)));
+    lib.addProtocol(
+        SHADE_PROTOCOL,
+        shadeProtocol(transformRequest ? shadeOnMainThread(transformRequest) : shadeInWorker()),
+    );
     lib.addProtocol(OUTDOOR_PROTOCOL, outdoorProtocol(terrainTiles(OUTDOOR_TERRAIN, transformRequest), lib.AJAXError));
 }

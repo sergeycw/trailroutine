@@ -79,11 +79,11 @@ describe('старт', () => {
         const storage = memoryStorage();
         const first = start('', storage);
         first.store.getState().selectBase('L');
-        first.store.getState().toggleOverlay('Hs');
+        first.store.getState().toggleOverlay('Sh');
         first.unbind();
         const second = start('', storage);
-        expect(second.store.getState().selection).toEqual({ base: 'L', overlays: ['Hs'] });
-        expect(second.win.location.hash).toBe('#m=8/49.73868/33.45886&l=L/Hs');
+        expect(second.store.getState().selection).toEqual({ base: 'L', overlays: ['Sh'] });
+        expect(second.win.location.hash).toBe('#m=8/49.73868/33.45886&l=L/Sh');
     });
 
     test('Старая ссылка с OpenStreetMap: l=O важнее подложки по умолчанию', () => {
@@ -95,15 +95,15 @@ describe('старт', () => {
     test('Следующий заход после отката', () => {
         const storage = memoryStorage();
         const first = start('', storage);
-        first.store.getState().toggleOverlay('Hs');
+        first.store.getState().toggleOverlay('Sh');
         // fallback along the whole chain: OpenFreeMap → Tracestrack → OSM
         first.store.getState().fallBackBase('Of');
         first.store.getState().fallBackBase('Tt');
         expect(first.store.getState().selection.base).toBe('O');
         // the address has the selection, not the fallback basemap
-        expect(first.win.location.hash).toBe('#m=8/49.73868/33.45886&l=Of/Hs');
+        expect(first.win.location.hash).toBe('#m=8/49.73868/33.45886&l=Of/Sh');
         first.unbind();
-        expect(start('', storage).store.getState().selection).toEqual({ base: 'Of', overlays: ['Hs'] });
+        expect(start('', storage).store.getState().selection).toEqual({ base: 'Of', overlays: ['Sh'] });
     });
 
     test('перезагрузка вкладки после отката снова пробует OpenFreeMap и не сохраняет Tracestrack', () => {

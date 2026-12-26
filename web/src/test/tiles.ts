@@ -1,5 +1,5 @@
 import type { RequestTransformFunction } from 'maplibre-gl';
-import { CONTOUR_PROTOCOL, OPENFREEMAP_TILEJSON } from '@/layers/catalog';
+import { CONTOUR_PROTOCOL, OPENFREEMAP_TILEJSON, SHADE_PROTOCOL } from '@/layers/catalog';
 import { PLACES_PROTOCOL } from '@/layers/far-places';
 import { TRAILS_PROTOCOL } from '@/layers/far-trails';
 import { OUTDOOR_PROTOCOL } from '@/layers/outdoor-tiles';
@@ -23,7 +23,9 @@ const OPENFREEMAP_TILEJSON_FIXTURE = `data:application/json,${encodeURIComponent
     JSON.stringify({ tilejson: '3.0.0', tiles: [OPENFREEMAP_TILES], minzoom: 0, maxzoom: 14 }),
 )}`;
 
-const APP_PROTOCOLS = [CONTOUR_PROTOCOL, OUTDOOR_PROTOCOL, PLACES_PROTOCOL, TRAILS_PROTOCOL].map((name) => `${name}:`);
+const APP_PROTOCOLS = [CONTOUR_PROTOCOL, OUTDOOR_PROTOCOL, PLACES_PROTOCOL, SHADE_PROTOCOL, TRAILS_PROTOCOL].map(
+    (name) => `${name}:`,
+);
 
 export interface FixtureTiles {
     transformRequest: RequestTransformFunction;

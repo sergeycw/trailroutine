@@ -4,7 +4,7 @@ import { EDIT_LAYERS, editSources } from '@/routing/edit-style';
 import type { RouteEditState } from '@/state/store';
 import type { Track } from '@/tracks/model';
 import { TRACK_LAYERS, trackSources } from '@/tracks/style';
-import type { LayerDef } from './catalog';
+import { type LayerDef, SHADE_CODE } from './catalog';
 import { CONTOUR_ELEVATION, CONTOUR_LAYER, CONTOUR_LEVEL } from './contours';
 import { farPlacesLayers, farPlacesSources } from './far-places';
 import { farTrailsLayers, farTrailsSources } from './far-trails';
@@ -55,33 +55,30 @@ export function buildStyle(
     };
 }
 
-// The relief shading right above the vector basemap goes inside its style, under the water, the roads and the labels
-// (change outdoor-relief-in-style): the shadows do not darken the lines and the labels of the basemap. An overlay
-// between them (an opaque map of the catalog or a custom layer) keeps the relief at its catalog place, above that
-// overlay, as on the other basemaps. The basemap is always first: sorted puts the overlays after it.
+// The quiet relief and contour lines of the vector basemap go inside its style, under the water, the roads and the
+// labels (change outdoor-relief-in-style). The basemap is always first: sorted puts the overlays after it.
 function catalogLayers(sorted: readonly LayerDef[]): LayerSpecification[] {
     const [base, ...overlays] = sorted;
     if (!base || !isVectorBasemap(base)) {
         return sorted.flatMap(layerSpecs);
     }
-    const inside = overlays[0]?.source.type === 'raster-dem' ? overlays.slice(0, 1) : [];
     return [
         ...outdoorLayers(
             base.code,
-            [...inside.flatMap(layerSpecs), ...terrainLayers(base.code, quietTerrain(sorted))],
+            terrainLayers(base.code, quietTerrain(sorted)),
             farTrailsLayers(base.code),
             farPlacesLayers(base.code),
         ),
-        ...overlays.slice(inside.length).flatMap(layerSpecs),
+        ...overlays.flatMap(layerSpecs),
     ];
 }
 
-// The quiet relief and contour lines of the vector basemap (terrain.ts): the overlays Hs and Ct draw the same data
-// stronger, so each one replaces its part
+// The quiet relief and contour lines of the vector basemap (terrain.ts): the overlay Ct draws the same contour lines
+// stronger, so it replaces them
 function quietTerrain(sorted: readonly LayerDef[]): TerrainParts {
     const vector = sorted.some(isVectorBasemap);
     return {
-        relief: vector && !sorted.some((layer) => layer.source.type === 'raster-dem'),
+        relief: vector,
         contours: vector && !sorted.some((layer) => layer.isOverlay && layer.source.type === 'vector'),
     };
 }
@@ -89,17 +86,6 @@ function quietTerrain(sorted: readonly LayerDef[]): TerrainParts {
 function isVectorBasemap(layer: LayerDef): boolean {
     return layer.source.type === 'vector' && !layer.isOverlay;
 }
-
-// multidirectional is the recommendation of the research new-ui.md («Подложка по умолчанию»): shadows from several
-// directions are readable on any basemap. The slope highlight is transparent: the default white highlight makes a
-// raster basemap so light that the OSM labels and roads are almost not visible (owner remark 2026-10-08); only the
-// shadows stay.
-export const HILLSHADE_PAINT = {
-    'hillshade-method': 'multidirectional',
-    'hillshade-highlight-color': 'rgba(255, 255, 255, 0)',
-    'hillshade-shadow-color': 'rgba(0, 0, 0, 0.4)',
-    'hillshade-accent-color': 'rgba(0, 0, 0, 0.2)',
-} as const;
 
 // #ddd is the background of .leaflet-container in leaflet.css 1.0.3 of the old client (src/ does not override it). The
 // id does not overlap with the codes of the catalog layers and of custom layers (-cs…).
@@ -176,23 +162,17 @@ function layerSpecs(layer: LayerDef): LayerSpecification[] {
     if (layer.source.type === 'vector') {
         return contourLayers(layer.code, zoom);
     }
-    if (layer.source.type === 'raster-dem') {
-        return [
-            {
-                id: layer.code,
-                type: 'hillshade',
-                source: layer.code,
-                ...zoom,
-                paint: HILLSHADE_PAINT,
-            },
-        ];
-    }
+    const paint = {
+        ...(layer.opacity !== undefined && { 'raster-opacity': layer.opacity }),
+        // a new time draws all tiles of the shade again: a fade of each tile looks as a blink while the slider moves
+        ...(layer.code === SHADE_CODE && { 'raster-fade-duration': 0 }),
+    };
     const ids = layer.dated ? datedIds(layer) : [layer.code];
     return ids.map((id) => ({
         id,
         type: 'raster',
         source: id,
         ...zoom,
-        ...(layer.opacity === undefined ? {} : { paint: { 'raster-opacity': layer.opacity } }),
+        ...(Object.keys(paint).length > 0 && { paint }),
     }));
 }

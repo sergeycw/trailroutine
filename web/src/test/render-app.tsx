@@ -145,8 +145,7 @@ const STYLE_LAYER_OF_CODE = /^([A-Z][A-Za-z0-9]*)-[a-z]/;
 
 // the codes of the map layers from bottom to top, without the gray background and the layers of the elevation
 // profile, the tracks and the editor (they are always there, layers/style.ts); the style layers of one code give one
-// code at the place of its first layer: the relief Hs is inside the style of Of (change outdoor-relief-in-style), and
-// the order is Of, Hs
+// code at the place of its first layer
 export function mapLayerIds(map: { getStyle(): { layers: { id: string }[] } }) {
     const codes = map
         .getStyle()

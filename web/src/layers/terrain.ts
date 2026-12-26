@@ -5,7 +5,7 @@ import { CONTOUR_LAYER, CONTOUR_LEVEL } from './contours.ts';
 import { OUTDOOR_TERRAIN_ATTRIBUTION, outdoorTiles } from './outdoor-tiles.ts';
 
 // The quiet relief and contour lines of the basemap OpenFreeMap Outdoor (design quiet-outdoor-style): a part of its
-// look, not overlays. The overlays Hs and Ct are the strong versions, and each one replaces its quiet part.
+// look, not overlays. The overlay Ct is the strong version of the contour lines and replaces the quiet ones.
 
 // The sources have their own code, not the code of the basemap: an error of the basemap source starts the fallback to
 // Tracestrack (App), and the map without the relief is still good. «@» as in the dated imagery (layerCodeOfSource)

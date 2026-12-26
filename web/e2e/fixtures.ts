@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type BrowserContext, test as base, expect, type Page, type Route } from '@playwright/test';
 import { makeConfig } from '../src/config.ts';
-import { buildCatalog, OPENFREEMAP_TILEJSON } from '../src/layers/catalog.ts';
+import { buildCatalog, OPENFREEMAP_TILEJSON, TERRARIUM_TILES } from '../src/layers/catalog.ts';
 import { PLACES_URL } from '../src/layers/far-places.ts';
 import { TRAILS_URL } from '../src/layers/far-trails.ts';
 import { OUTDOOR_TERRAIN } from '../src/layers/outdoor-tiles.ts';
@@ -183,6 +183,9 @@ const LAYER_TILES: [code: string, pattern: RegExp][] = [1, 2].flatMap((pixelRati
 );
 // the relief and the contour lines inside Of
 LAYER_TILES.push([TERRAIN_CODE, templateToRegExp(OUTDOOR_TERRAIN.url)]);
+// the relief of the contour lines (Ct) and of the mountain shade (Sh): their own protocols load it in a worker
+export const RELIEF = 'relief';
+LAYER_TILES.push([RELIEF, templateToRegExp(TERRARIUM_TILES)]);
 LAYER_TILES.push([COVERAGE_CODE, templateToRegExp(COVERAGE_TILES)]);
 const CUSTOM_TILE = new RegExp(`^https://${escapeRegExp(CUSTOM_TILE_HOST)}/`);
 const PROXIED_CUSTOM_TILE = new RegExp(`^${escapeRegExp(CORS_PROXY_URL)}https/${escapeRegExp(CUSTOM_TILE_HOST)}/`);

@@ -7,6 +7,7 @@ import { type LayerDef, OUTDOOR_CODE } from '@/layers/catalog';
 import { withDate } from '@/layers/dated';
 import { mapTileDrawn, withOutdoorTiles } from '@/layers/outdoor-tiles';
 import { providePoiIcon } from '@/layers/poi-icons';
+import { ShadeOnMap } from '@/layers/shade/ShadeOnMap';
 import { withSparseTiles } from '@/layers/sparse-tiles';
 import { buildStyle, layerCodeOfSource } from '@/layers/style';
 import { withYandexTiles } from '@/layers/yandex-tiles';
@@ -219,6 +220,7 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 <ProfileOnMap />
                 <PlacemarkOnMap />
                 <StreetViewOnMap />
+                <ShadeOnMap />
                 <PointNameOnMap />
             </MapLibreMap>
         </div>
