@@ -1,4 +1,13 @@
-import { FlameIcon, SatelliteIcon } from 'lucide-react';
+import {
+    BikeIcon,
+    EclipseIcon,
+    FlameIcon,
+    FootprintsIcon,
+    SatelliteIcon,
+    TypeIcon,
+    WavesHorizontalIcon,
+    WaypointsIcon,
+} from 'lucide-react';
 import { type ComponentType, useEffect, useRef } from 'react';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
@@ -12,13 +21,21 @@ import { DEFAULT_SELECTION } from './selection';
 import { isListed, type LayerSettings } from './settings';
 
 // Quick layers on the right (design layer-thumbnails, design pinned-basemaps): the circles of the pinned basemaps, the
-// Strava heatmap button and the dated imagery button. They are the choice of one click; all layers are in the list of
+// Strava heatmap button, the buttons of the pinned overlays (design pinned-overlays) and the dated imagery button. They are the choice of one click; all layers are in the list of
 // the All layers button in LayerSwitcher (design layers-one-list: before, each button had a menu under a badge, design
 // quick-layer-menus).
 
-// Overlay button icons by the first code of a group in QUICK_OVERLAY_GROUPS. Icons instead of previews: overlay tiles
-// are transparent
-const OVERLAY_ICONS: Record<string, ComponentType> = { Sa: FlameIcon };
+// Overlay button icons by the first code of a group in QUICK_OVERLAY_GROUPS or by a code of PINNABLE_OVERLAYS. Icons
+// instead of previews: overlay tiles are transparent
+const OVERLAY_ICONS: Record<string, ComponentType> = {
+    Sa: FlameIcon,
+    Sh: EclipseIcon,
+    Ct: WavesHorizontalIcon,
+    Gh: TypeIcon,
+    Wh: FootprintsIcon,
+    Wc: BikeIcon,
+    Ot: WaypointsIcon,
+};
 
 // Images from the build (scripts/layer-thumbnails.mjs): the app does not request tiles for the previews. Vite puts
 // files smaller than 4 KB into the bundle (assetsInlineLimit)
@@ -141,6 +158,37 @@ function QuickOverlay({ group }: { group: QuickLayerGroup }) {
             </Button>
         </LabelTooltip>
     );
+}
+
+// The button of a pinned overlay is its check box of All layers (design pinned-overlays): only the pin adds or removes
+// the button, and the pin does not turn the overlay on or off
+export function QuickPinnedOverlays() {
+    const layers = useAppStore((state) => state.layers);
+    const pinned = useAppStore((state) => state.settings.pinnedOverlays);
+    const enabled = useAppStore((state) => state.selection.overlays);
+    const toggleOverlay = useAppStore((state) => state.toggleOverlay);
+    return pinned.flatMap((code) => {
+        const layer = layers.get(code);
+        const Icon = OVERLAY_ICONS[code];
+        if (!layer || !Icon) {
+            return [];
+        }
+        const current = enabled.includes(code);
+        return (
+            <LabelTooltip key={code} label={layer.title}>
+                <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    className={cn(CAPSULE_BUTTON, current && PRESSED)}
+                    aria-label={layer.title}
+                    aria-pressed={current}
+                    onClick={() => toggleOverlay(code)}
+                >
+                    <Icon />
+                </Button>
+            </LabelTooltip>
+        );
+    });
 }
 
 // Dated imagery has its own button under the previews (owner 2026-10-12, design quick-dated-imagery): a click selects

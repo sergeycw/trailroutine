@@ -13,10 +13,20 @@ import { CustomLayerDialog } from './CustomLayerDialog';
 import type { LayerDef } from './catalog';
 import { isCustomLayerCode } from './custom';
 import { LayerSearch, matches } from './LayerSearch';
-import { CAPSULE_BUTTON, choices, QuickBases, QuickDated, QuickOverlays, thumbnailOf } from './QuickLayers';
+import {
+    CAPSULE_BUTTON,
+    choices,
+    QuickBases,
+    QuickDated,
+    QuickOverlays,
+    QuickPinnedOverlays,
+    thumbnailOf,
+} from './QuickLayers';
 import {
     isColumnButton,
     isPinnable,
+    isPinnableOverlay,
+    OVERLAY_PINS_MAX,
     PINS_MAX,
     PINS_MIN,
     QUICK_BASE_GROUPS,
@@ -87,28 +97,31 @@ const LIST_LABEL = 'px-1 py-1 font-medium text-muted-foreground text-xs';
 // one block
 const SECTION_LABEL = 'px-1 pt-1.5 pb-0.5 text-muted-foreground text-xs';
 
-// The pin of a basemap row (design pinned-basemaps): a circle of the column. A pinned row has a filled pin; the pin of
+// The pin of a row: a basemap gets a circle of the column (design pinned-basemaps), an overlay gets a button under the
+// heatmap (design pinned-overlays); each kind has its own limit. A pinned row has a filled pin; the pin of
 // another row shows under the pointer, under the keyboard focus and always for a finger (no hover there). At a limit
 // the pin is aria-disabled, not disabled, so that the focus and the label with the reason work; a press tells the
 // reason in a toast, because a finger has no label
 function PinButton({
     layer,
-    pinned,
-    count,
+    pins,
     onToggle,
     notify,
 }: {
     layer: LayerDef;
-    pinned: boolean;
-    count: number;
+    // the pins of the kind of the layer
+    pins: readonly string[];
     onToggle: () => void;
     notify?: (title: string) => void;
 }) {
+    const pinned = pins.includes(layer.code);
+    const min = layer.isOverlay ? 0 : PINS_MIN;
+    const max = layer.isOverlay ? OVERLAY_PINS_MAX : PINS_MAX;
     let blocked: string | undefined;
-    if (pinned && count <= PINS_MIN) {
-        blocked = '1 pin at least';
-    } else if (!pinned && count >= PINS_MAX) {
-        blocked = '4 pins at most';
+    if (pinned && pins.length <= min) {
+        blocked = `${min} pin at least`;
+    } else if (!pinned && pins.length >= max) {
+        blocked = `${max} pins at most`;
     }
     let visibility = '';
     if (!pinned) {
@@ -180,11 +193,12 @@ export function LayerSwitcher({ notify }: { notify?: (title: string) => void } =
                 if (search) {
                     return matches(layer, search);
                 }
-                // the column buttons and the pinned basemaps have no check box in Configure layers: they are always
+                // the column buttons and the pinned layers have no check box in Configure layers: they are always
                 // in the column and here
                 return (
                     isColumnButton(layer.code) ||
                     settings.pinned.includes(layer.code) ||
+                    settings.pinnedOverlays.includes(layer.code) ||
                     layer.dated ||
                     isListed(layer, settings) ||
                     selection.base === layer.code ||
@@ -274,11 +288,10 @@ export function LayerSwitcher({ notify }: { notify?: (title: string) => void } =
                         {text}
                     </label>
                 )}
-                {isPinnable(layer.code) && (
+                {(isPinnable(layer.code) || isPinnableOverlay(layer.code)) && (
                     <PinButton
                         layer={layer}
-                        pinned={settings.pinned.includes(layer.code)}
-                        count={settings.pinned.length}
+                        pins={layer.isOverlay ? settings.pinnedOverlays : settings.pinned}
                         onToggle={() => togglePin(layer.code)}
                         notify={notify}
                     />
@@ -310,7 +323,7 @@ export function LayerSwitcher({ notify }: { notify?: (title: string) => void } =
                 is the height of all the other buttons with gaps. Negative margins cancel the paddings, and the column keeps the width of a
                 circle: p-1 is for the outline of the marked circle. gap-x-4 moves the wrapped part fully out of the
                 cut: with gap-2, its outlines stuck out into the right padding and received clicks. In the capsule, the
-                heatmap and the dated imagery get what is left after the circles with their gaps */}
+                heatmap, the pinned overlays and the dated imagery get what is left after the circles with their gaps */}
             {/* --quick-circles: the number of circles, for the height that the capsule gets */}
             <fieldset
                 className="flex flex-col items-center gap-2"
@@ -326,6 +339,7 @@ export function LayerSwitcher({ notify }: { notify?: (title: string) => void } =
                 <div className="glass pointer-events-auto flex flex-col items-center rounded-full">
                     <div className="flex max-h-[round(down,calc(100dvh-var(--bottom-inset)-var(--quick-layers-reserve)-var(--quick-circles)*(var(--map-button)+8px)),var(--capsule-button))] w-(--capsule-button) flex-col flex-wrap gap-x-4 overflow-hidden">
                         <QuickOverlays />
+                        <QuickPinnedOverlays />
                         <QuickDated />
                     </div>
                     <Popover open={open} onOpenChange={setListOpen}>

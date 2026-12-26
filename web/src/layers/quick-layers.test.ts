@@ -4,12 +4,17 @@ import { buildCatalog } from './catalog';
 import {
     DEFAULT_PINS,
     derivePins,
+    isPinnableOverlay,
+    normalizeOverlayPins,
     normalizePins,
+    OVERLAY_PINS_MAX,
+    PINNABLE_OVERLAYS,
     QUICK_BASE_GROUPS,
     QUICK_OVERLAY_GROUPS,
     quickGroupOf,
     quickTarget,
     rememberQuickLayer,
+    toggleOverlayPin,
     togglePin,
 } from './quick-layers';
 
@@ -69,6 +74,38 @@ describe('Pinned basemaps', () => {
         expect(derivePins('O', { G: 'Y', L: 'E' })).toEqual(['Of', 'O', 'E']);
         expect(derivePins('Hls', { Of: 'Otm', L: 'Sa' })).toEqual(['Otm', 'G', 'L']);
         expect(derivePins(undefined, {})).toEqual(['Of', 'G', 'L']);
+    });
+});
+
+describe('Pinned overlays', () => {
+    test('the codes with a pin are catalog overlays in the order of All layers, without the heatmap', () => {
+        const overlays = catalog
+            .filter((layer) => layer.isOverlay)
+            .sort((a, b) => a.order - b.order || a.code.localeCompare(b.code))
+            .map((layer) => layer.code);
+        expect(overlays.filter(isPinnableOverlay)).toEqual([...PINNABLE_OVERLAYS]);
+        const heatmaps = QUICK_OVERLAY_GROUPS.flatMap((group) => group.codes);
+        expect(heatmaps.filter(isPinnableOverlay)).toEqual([]);
+    });
+
+    test('Overlay pin limit', () => {
+        const one = toggleOverlayPin([], 'Wh');
+        expect(one).toEqual(['Wh']);
+        // the order of the list, not the order of the presses
+        const two = toggleOverlayPin(one, 'Sh');
+        expect(two).toEqual(['Sh', 'Wh']);
+        expect(two).toHaveLength(OVERLAY_PINS_MAX);
+        // the same array: the settings are not written again
+        expect(toggleOverlayPin(two, 'Ct')).toBe(two);
+        // no minimum, unlike the basemaps
+        expect(toggleOverlayPin(toggleOverlayPin(two, 'Sh'), 'Wh')).toEqual([]);
+        const none: readonly string[] = [];
+        for (const code of ['Sa', 'Np', 'Of', 'nothing']) expect(toggleOverlayPin(none, code)).toBe(none);
+    });
+
+    test('stored pins: only overlays with a pin, in the order of the list, 2 at most', () => {
+        expect(normalizeOverlayPins([])).toEqual([]);
+        expect(normalizeOverlayPins(['Ot', 'Sr', 'Of', 'Wh', 'Sh', 'Sh'])).toEqual(['Sh', 'Wh']);
     });
 });
 

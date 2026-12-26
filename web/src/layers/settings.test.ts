@@ -89,6 +89,7 @@ describe('Выбор переживает перезагрузку', () => {
             selection: { base: 'L', overlays: ['Sh'] },
             quickLayers: { L: 'S2', Sa: 'Sr' },
             pinned: ['Of', 'Otm', 'L'],
+            pinnedOverlays: ['Sh'],
         };
         saveSettings(storage, settings);
         expect(JSON.parse(storage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ version: 1, groupDefaults: true });
@@ -151,6 +152,21 @@ describe('Pins of old settings', () => {
         expect(loadSettings(stored({ pinned: ['S2', 'Hls', 5, 'Of'] }), catalog).pinned).toEqual(['Of', 'S2']);
         expect(loadSettings(stored({ pinned: [] }), catalog).pinned).toEqual(['Of', 'G', 'L']);
         expect(loadSettings(memoryStorage(), catalog).pinned).toEqual(['Of', 'G', 'L']);
+    });
+});
+
+describe('Pinned overlays', () => {
+    test('settings without the field have no pinned overlays; unknown codes are dropped', () => {
+        const stored = (pinnedOverlays?: unknown) => {
+            const storage = memoryStorage();
+            const own = { version: 1, listed: {}, custom: [], selection: null, pinnedOverlays };
+            storage.setItem(STORAGE_KEY, JSON.stringify(own));
+            return loadSettings(storage, catalog).pinnedOverlays;
+        };
+        expect(stored()).toEqual([]);
+        expect(stored('Sh')).toEqual([]);
+        expect(stored(['Ot', 'Sr', 5, 'Wh', 'Sh'])).toEqual(['Sh', 'Wh']);
+        expect(loadSettings(memoryStorage(), catalog).pinnedOverlays).toEqual([]);
     });
 });
 
