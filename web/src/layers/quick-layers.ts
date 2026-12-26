@@ -77,6 +77,32 @@ export function togglePin(pins: readonly string[], code: string): readonly strin
     return pins.length < PINS_MAX ? normalizePins([...pins, code]) : pins;
 }
 
+// The overlays with a pin (owner 2026-12-26, design pinned-overlays), in the order of All layers: a pinned overlay has
+// a button in the column under the heatmap. Not here: the heatmap, which has its button always; the maps of one
+// country, which are empty elsewhere; the custom overlays, which have no icon. A new code needs an icon in QuickLayers
+export const PINNABLE_OVERLAYS: readonly string[] = ['Sh', 'Ct', 'Gh', 'Wh', 'Wc', 'Ot'];
+// no lower limit and no default: without a pin the column stays as it is
+export const OVERLAY_PINS_MAX = 2;
+
+export function isPinnableOverlay(code: string): boolean {
+    return PINNABLE_OVERLAYS.includes(code);
+}
+
+export function normalizeOverlayPins(codes: readonly string[]): string[] {
+    return PINNABLE_OVERLAYS.filter((code) => codes.includes(code)).slice(0, OVERLAY_PINS_MAX);
+}
+
+// as togglePin: the same array when nothing changes
+export function toggleOverlayPin(pins: readonly string[], code: string): readonly string[] {
+    if (!isPinnableOverlay(code)) {
+        return pins;
+    }
+    if (pins.includes(code)) {
+        return pins.filter((item) => item !== code);
+    }
+    return pins.length < OVERLAY_PINS_MAX ? normalizeOverlayPins([...pins, code]) : pins;
+}
+
 // The heatmap button is always in the list and in the column: the Configure layers check box has no effect on it
 export function isColumnButton(code: string): boolean {
     return QUICK_OVERLAY_GROUPS.some((group) => group.codes[0] === code);

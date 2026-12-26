@@ -2,7 +2,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Elevation, ProfileSamples } from '@/elevation/profile';
 import type { LayerDef } from '@/layers/catalog';
 import { type CustomLayerFields, customLayerDef, parseCustomLayerCode, serializeCustomLayer } from '@/layers/custom';
-import { type QuickLayerGroup, rememberQuickLayer, togglePin } from '@/layers/quick-layers';
+import { type QuickLayerGroup, rememberQuickLayer, toggleOverlayPin, togglePin } from '@/layers/quick-layers';
 import { BASEMAP_FALLBACKS, type ParsedLayers, validSelection } from '@/layers/selection';
 import type { LayerSettings, Selection } from '@/layers/settings';
 import type { ShadeTime } from '@/layers/shade/zone';
@@ -93,6 +93,7 @@ export interface AppState {
     requestView(view: View): void;
     selectBase(code: string): void;
     // the pin of a basemap in All layers: a circle of the column (design pinned-basemaps); nothing at a limit
+    // or of an overlay: a button of the column (design pinned-overlays)
     togglePin(code: string): void;
     setImageryDate(date: string | null): void;
     setShade(shade: ShadeTime): void;
@@ -349,6 +350,10 @@ export function createAppStore(init: AppStoreInit): AppStore {
                 const pinned = togglePin(settings.pinned, code);
                 if (pinned !== settings.pinned) {
                     set({ settings: { ...settings, pinned: [...pinned] } });
+                }
+                const pinnedOverlays = toggleOverlayPin(settings.pinnedOverlays, code);
+                if (pinnedOverlays !== settings.pinnedOverlays) {
+                    set({ settings: { ...settings, pinnedOverlays: [...pinnedOverlays] } });
                 }
             },
 

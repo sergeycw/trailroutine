@@ -38,11 +38,12 @@ export function ConfigureLayersDialog({ open, onOpenChange }: ConfigureLayersDia
         onOpenChange(false);
     }
 
-    // the column buttons and the pinned basemaps are always in the list: no check box (design pinned-basemaps)
+    // the column buttons and the pinned layers are always in the list: no check box (design pinned-basemaps)
     const shown = all.filter(
         (layer) =>
             !isColumnButton(layer.code) &&
             !settings.pinned.includes(layer.code) &&
+            !settings.pinnedOverlays.includes(layer.code) &&
             !layer.dated &&
             matches(layer, query),
     );

@@ -1,6 +1,6 @@
 import type { LayerDef } from './catalog';
 import { isCustomLayerCode, parseCustomLayerCode, serializeCustomLayer } from './custom';
-import { DEFAULT_PINS, derivePins, normalizePins, quickGroupOf } from './quick-layers';
+import { DEFAULT_PINS, derivePins, normalizeOverlayPins, normalizePins, quickGroupOf } from './quick-layers';
 
 // Layer settings of the new app in localStorage, under an own key. leafletLayersSettings of the old client is legacy
 // data: browsers that opened the old client keep it, and the move copies it to trailroutine.com (MOVED_SETTINGS in
@@ -31,6 +31,8 @@ export interface LayerSettings {
     quickLayers: Record<string, string>;
     // the pinned basemaps, that is the circles of the column, in the order of All layers (design pinned-basemaps)
     pinned: string[];
+    // the overlays with a button in the column, in the same order (design pinned-overlays)
+    pinnedOverlays: string[];
 }
 
 // The format stays version 1: the code before custom-bases-in-list does not read settings of another version, and a
@@ -50,6 +52,7 @@ export const EMPTY_SETTINGS: LayerSettings = {
     selection: null,
     quickLayers: {},
     pinned: [...DEFAULT_PINS],
+    pinnedOverlays: [],
 };
 
 // A custom layer in the settings and in links is stored as a canonical code: the old client re-encoded the code at
@@ -106,6 +109,10 @@ function parseOwn(
         pinned: Array.isArray(raw.pinned)
             ? normalizePins(raw.pinned.filter((code) => typeof code === 'string'))
             : derivePins(selection?.base as string | undefined, quickLayers),
+        // settings from before the overlay pins have none
+        pinnedOverlays: Array.isArray(raw.pinnedOverlays)
+            ? normalizeOverlayPins(raw.pinnedOverlays.filter((code) => typeof code === 'string'))
+            : [],
     };
 }
 
@@ -133,7 +140,13 @@ function parseLegacy(raw: unknown, isKnown: (code: string) => boolean): LayerSet
     if (!isRecord(raw) || !Array.isArray(raw.layers)) {
         return null;
     }
-    const settings: LayerSettings = { ...EMPTY_SETTINGS, listed: {}, custom: [], pinned: [...DEFAULT_PINS] };
+    const settings: LayerSettings = {
+        ...EMPTY_SETTINGS,
+        listed: {},
+        custom: [],
+        pinned: [...DEFAULT_PINS],
+        pinnedOverlays: [],
+    };
     for (const item of raw.layers) {
         if (!isRecord(item) || typeof item.code !== 'string') {
             continue;
