@@ -1,4 +1,4 @@
-import type { RasterDEMSourceSpecification, RasterSourceSpecification, VectorSourceSpecification } from 'maplibre-gl';
+import type { RasterSourceSpecification, VectorSourceSpecification } from 'maplibre-gl';
 
 // The catalog of raster and vector layers of the new app: the data of the old src/layers.js, converted to MapLibre
 // sources (design add-web-map-layers, «Каталог»), and the new layers (for example Of and Ct). No Wikimapia (W) and
@@ -9,11 +9,11 @@ import type { RasterDEMSourceSpecification, RasterSourceSpecification, VectorSou
 // same. So maxNativeZoom goes to the source maxzoom as is (without it, 18: the old map did not go above maxZoom 18),
 // and the layer minZoom goes to minZoom - 1. cutline is dropped, the bounds rectangle stays.
 
-export type LayerSource = RasterSourceSpecification | RasterDEMSourceSpecification | VectorSourceSpecification;
+export type LayerSource = RasterSourceSpecification | VectorSourceSpecification;
 
 // AWS Terrain Tiles (Terrarium): the replica elevation-tiles-prod-eu answers 403 to the public, the tiles go up to z15.
-// One address for the hillshade (MapLibre) and for the contour lines (maplibre-contour loads the tiles itself,
-// src/layers/contours.ts)
+// One address for the shade of mountains (src/layers/shade/) and for the contour lines (maplibre-contour loads the tiles
+// itself, src/layers/contours.ts)
 export const TERRARIUM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 export const TERRARIUM_MAX_ZOOM = 15;
 
@@ -22,6 +22,14 @@ export const TERRARIUM_MAX_ZOOM = 15;
 // add-contour-lines)
 export const CONTOUR_PROTOCOL = 'trailroutine-contours';
 export const CONTOUR_MIN_ZOOM = 10;
+
+// The shade of mountains for one date and time: the same, an own protocol (src/layers/shade/protocol.ts). A tile is
+// calculated from the relief of its own zoom, so below z7 a cell is wider than a mountain, and above z12 the relief
+// gives nothing new (design add-mountain-shade-layer)
+export const SHADE_CODE = 'Sh';
+export const SHADE_PROTOCOL = 'trailroutine-shade';
+export const SHADE_MIN_ZOOM = 7;
+const SHADE_MAX_ZOOM = 12;
 
 // Dated imagery (design add-dated-imagery): the token in the tile templates and in the attribution of a layer with
 // dated; withDate (src/layers/dated.ts) substitutes it. MapLibre does not know such tokens: a layer without the
@@ -77,8 +85,8 @@ export const GROUPS = [
     'Norway',
 ] as const;
 
-// titlesByOrder of the old client; the places of custom layers are CUSTOM_BOTTOM and CUSTOM_TOP. The hillshade is above
-// the opaque map overlays and under the line overlays, so the shadows fall on any basemap and do not cover the trails.
+// titlesByOrder of the old client; the places of custom layers are CUSTOM_BOTTOM and CUSTOM_TOP. The shade is above
+// the opaque map overlays and under the line overlays, so it falls on any basemap and does not cover the trails.
 // Only Configure layers shows the basemap order: the full list does not have them, the circles and the menus follow
 // the groups of quick-layers.ts (design custom-bases-in-list). Tt, Of, O are first since the owner decision of
 // 2026-10-12 (design add-vector-outdoor-style)
@@ -111,7 +119,7 @@ const ORDER = [
     'Gbt',
     'Si',
     '#custom-top',
-    'Hs',
+    SHADE_CODE,
     'Ct',
     'Gh',
     'Wh',
@@ -681,17 +689,18 @@ function definitions(env: CatalogEnv): Def[] {
             ),
         },
         {
-            code: 'Hs',
-            title: 'Relief shading',
+            code: SHADE_CODE,
+            title: 'Mountain shade',
             group: 'Miscellaneous',
             isOverlay: true,
             isDefault: true,
+            minZoom: SHADE_MIN_ZOOM,
             source: {
-                type: 'raster-dem',
-                encoding: 'terrarium',
-                tiles: [TERRARIUM_TILES],
-                tileSize: 256,
-                maxzoom: TERRARIUM_MAX_ZOOM,
+                type: 'raster',
+                tiles: [`${SHADE_PROTOCOL}://{z}/{x}/{y}`],
+                tileSize: 512,
+                minzoom: SHADE_MIN_ZOOM,
+                maxzoom: SHADE_MAX_ZOOM,
                 attribution: TERRAIN_ATTRIBUTION,
             },
         },

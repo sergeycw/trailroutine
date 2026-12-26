@@ -1,4 +1,4 @@
-import { CORS_PROXY_URL, CUSTOM_TILE_HOST, expect, test } from './fixtures.ts';
+import { CORS_PROXY_URL, CUSTOM_TILE_HOST, expect, RELIEF, test } from './fixtures.ts';
 
 // The test titles are the scenarios of the spec map-layers (openspec/specs/map-layers/spec.md). The tiles of all layers
 // are a fixture (e2e/fixtures.ts).
@@ -59,23 +59,23 @@ test('Слой Tracestrack', async ({ page, network }) => {
 
 test('Нет ключа или квоты', async ({ page, network }) => {
     network.failTiles('Tt');
-    await page.goto('./#m=8/49.73868/33.45886&l=Tt/Hs');
+    await page.goto('./#m=8/49.73868/33.45886&l=Tt/Ct');
     await expect(page.getByText('Tracestrack Topo is unavailable')).toBeVisible();
     await expect(page.getByText('Switched to OpenStreetMap')).toBeVisible();
     await expect.poll(() => network.tilesOf('O').length).toBeGreaterThan(0);
     // the address has the user selection, OSM only shows until a reload
-    expect(hashOf(page)).toBe('#m=8/49.73868/33.45886&l=Tt/Hs');
+    expect(hashOf(page)).toBe('#m=8/49.73868/33.45886&l=Tt/Ct');
     await expect(page.getByText('Map tiles failed to load')).toHaveCount(0);
 });
 
 test('OpenFreeMap недоступен', async ({ page, network }) => {
     network.failTiles('Of');
-    await page.goto('./#m=8/49.73868/33.45886&l=Of/Hs');
+    await page.goto('./#m=8/49.73868/33.45886&l=Of/Ct');
     await expect(page.getByText('OpenFreeMap Outdoor is unavailable')).toBeVisible();
     await expect(page.getByText('Switched to Tracestrack Topo')).toBeVisible();
     await expect.poll(() => network.tilesOf('Tt').length).toBeGreaterThan(0);
     // the address has the basemap from which the fallback started
-    expect(hashOf(page)).toBe('#m=8/49.73868/33.45886&l=Of/Hs');
+    expect(hashOf(page)).toBe('#m=8/49.73868/33.45886&l=Of/Ct');
     await expect(page.getByText('Map tiles failed to load')).toHaveCount(0);
 });
 
@@ -105,7 +105,7 @@ test('Список слоёв', async ({ page }) => {
     for (const title of ['Wikimapia', 'Soviet topo maps grid']) {
         await expect(dialog.getByText(title, { exact: true })).toHaveCount(0);
     }
-    await expect(dialog.getByText('Relief shading')).toBeVisible();
+    await expect(dialog.getByText('Mountain shade')).toBeVisible();
 });
 
 test('Ссылка со слоями', async ({ page, network }) => {
@@ -136,7 +136,7 @@ test('Link with ESRI or Bing Satellite', async ({ page, network }) => {
 test('Link with a Yandex layer', async ({ page, network }) => {
     for (const [layers, code] of [
         ['Y', 'Y'],
-        ['S/Hs', 'S'],
+        ['S/Ct', 'S'],
     ]) {
         await page.goto(`./#m=11/41.70000/44.75000&l=${layers}`);
         await expect.poll(() => network.tilesOf(code).length).toBeGreaterThan(0);
@@ -175,12 +175,12 @@ test('Перезагрузка без l=', async ({ page, network }) => {
     // the catalog basemaps are in the circles of the column (design custom-bases-in-list)
     await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
     const switcher = await openSwitcher(page);
-    await switcher.getByText('Relief shading').click();
-    await expect.poll(() => hashOf(page)).toContain('l=L/Hs');
+    await switcher.getByText('Contour lines').click();
+    await expect.poll(() => hashOf(page)).toContain('l=L/Ct');
     await page.goto('about:blank');
     await page.goto('./');
-    await expect.poll(() => hashOf(page)).toBe('#m=13/58.38901/33.90683&l=L/Hs');
-    await expect.poll(() => network.tilesOf('Hs').length).toBeGreaterThan(0);
+    await expect.poll(() => hashOf(page)).toBe('#m=13/58.38901/33.90683&l=L/Ct');
+    await expect.poll(() => network.tilesOf(RELIEF).length).toBeGreaterThan(0);
 });
 
 test('Сохранённые настройки со старыми кодами', async ({ page }) => {
@@ -218,14 +218,26 @@ test('Слой Strava', async ({ page, network }) => {
 
 test('Горизонтали из рельефа', async ({ page, network }) => {
     // the production path: the maplibre-contour Blob worker loads the terrain, the same fixture intercepts its
-    // requests. The Terrarium template is shared with the relief shading, so the tiles are recorded under Hs; m=14
-    // gives contour and terrain tiles of z13
+    // requests; m=14 gives contour and terrain tiles of z13
     await page.goto('./#m=14/42.66000/44.64000&l=O/Ct');
-    await expect.poll(() => network.tilesOf('Hs').length).toBeGreaterThan(0);
-    expect(network.tilesOf('Hs').every((url) => url.includes('/terrarium/13/'))).toBe(true);
+    await expect.poll(() => network.tilesOf(RELIEF).length).toBeGreaterThan(0);
+    expect(network.tilesOf(RELIEF).every((url) => url.includes('/terrarium/13/'))).toBe(true);
     expect(hashOf(page)).toContain('l=O/Ct');
     await page.getByTitle('Toggle attribution').click();
     await expect(page.getByRole('link', { name: 'Terrain: Mapzen, sources' })).toBeVisible();
+});
+
+test('Other time', async ({ page, network }) => {
+    // the production path: the worker of the shade loads the relief, the fixture intercepts its requests
+    await page.goto('./#m=14/42.66000/44.64000&l=O/Sh');
+    const time = page.getByTestId('shade-time');
+    await expect(time).toBeVisible();
+    await expect.poll(() => network.tilesOf(RELIEF).length).toBeGreaterThan(0);
+    await page.getByRole('slider', { name: 'Time of the shade' }).fill('600');
+    await expect(time).toHaveText('10:00');
+    await page.getByRole('slider', { name: 'Time of the shade' }).press('ArrowRight');
+    await expect(time).toHaveText('10:05');
+    expect(hashOf(page)).toContain('l=O/Sh');
 });
 
 test('Региональный слой вне покрытия', async ({ page, network }) => {

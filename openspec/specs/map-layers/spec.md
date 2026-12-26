@@ -7,7 +7,7 @@
 
 ### Requirement: Каталог слоёв
 
-Приложение SHALL предлагать слои старого клиента с теми же кодами, группами и названиями (без учёта регистра), кроме удалённых (`W`, `Ng`, `Q`, `Z`), и SHALL добавлять оверлеи «Relief shading» (`Hs`) и «Contour lines» (`Ct`), подложку «Tracestrack Topo» (`Tt`, первой в группе `Default layers`), подложки «Sentinel-2 cloudless» (`S2`) и «Satellite by date» (`Hls`) сразу после «ESRI Satellite». Каждый показанный слой SHALL иметь свою атрибуцию в подписи карты.
+Приложение SHALL предлагать слои старого клиента с теми же кодами, группами и названиями (без учёта регистра), кроме удалённых (`W`, `Ng`, `Q`, `Z`), и SHALL добавлять оверлеи «Mountain shade» (`Sh`) и «Contour lines» (`Ct`), подложку «Tracestrack Topo» (`Tt`, первой в группе `Default layers`), подложки «Sentinel-2 cloudless» (`S2`) и «Satellite by date» (`Hls`) сразу после «ESRI Satellite». Каждый показанный слой SHALL иметь свою атрибуцию в подписи карты.
 
 #### Scenario: Список слоёв
 
@@ -92,8 +92,8 @@
 
 #### Scenario: Перезагрузка без l=
 
-- **WHEN** пользователь включил подложку «Google Satellite» и оверлей «Relief shading», затем открыл `/` без параметров
-- **THEN** включены Google Satellite и Relief shading
+- **WHEN** пользователь включил подложку «Google Satellite» и оверлей «Contour lines», затем открыл `/` без параметров
+- **THEN** включены Google Satellite и Contour lines
 
 ### Requirement: Настройки старого клиента
 
@@ -189,15 +189,6 @@
 - **WHEN** включён «Great Britain topo» на зуме старого клиента 10
 - **THEN** его тайлы не запрашиваются, в переключателе у слоя подпись «zoom ≥ 12»
 
-### Requirement: Отмывка рельефа
-
-Оверлей «Relief shading» SHALL рисовать тени рельефа поверх любой подложки по данным AWS Terrain Tiles и SHALL показывать атрибуцию источников этих данных со ссылкой на их полный список.
-
-#### Scenario: Включить отмывку
-
-- **WHEN** пользователь включает «Relief shading» поверх OpenStreetMap
-- **THEN** на карте появляются тени рельефа, в подписи карты — ссылка на атрибуцию Terrain Tiles
-
 ### Requirement: Откат подложки при ошибке тайлов
 
 При сбое подложки OpenFreeMap Outdoor или Tracestrack Topo приложение SHALL показать следующую подложку цепочки OpenFreeMap Outdoor → Tracestrack Topo → OpenStreetMap с прежними оверлеями и один тост `<подложка> is unavailable` с пояснением `Switched to <следующая>`. Сбой — не загрузилось описание её тайлов, отказ в доступе (`401`, `403`, `429`, `503`) или не загрузился её первый тайл (ответ, кроме `404`, или без ответа). Откат SHALL NOT менять выбор в `l=` и в сохранённом выборе.
@@ -257,7 +248,7 @@
 
 ### Requirement: Переключатели оверлеев справа
 
-Под кругами подложек приложение SHALL показывать круглую кнопку тепловой карты Strava, даже если «Strava heatmap (all)» снят в сохранённых настройках; кнопки отмывки в столбце нет. Нажатие SHALL включать хитмэп Strava вида, отмеченного в `All layers`, или выключать включённый; кнопка с включённым хитмэпом SHALL быть отмечена. Название хитмэпа, который включит или выключит нажатие, — подсказкой и в `aria-label`.
+Под кругами подложек приложение SHALL показывать круглую кнопку тепловой карты Strava, даже если «Strava heatmap (all)» снят в сохранённых настройках; кнопки тени гор в столбце нет. Нажатие SHALL включать хитмэп Strava вида, отмеченного в `All layers`, или выключать включённый; кнопка с включённым хитмэпом SHALL быть отмечена. Название хитмэпа, который включит или выключит нажатие, — подсказкой и в `aria-label`.
 
 #### Scenario: Оверлей кнопкой
 
@@ -267,7 +258,7 @@
 #### Scenario: Отмывки в столбце нет
 
 - **WHEN** приложение открыто без настроек слоёв
-- **THEN** кнопки «Relief shading» в столбце нет, отмывка включается в `All layers`
+- **THEN** кнопки «Mountain shade» в столбце нет, тень включается в `All layers`
 
 #### Scenario: Кнопка хитмэпа при снятом в настройках
 
@@ -299,7 +290,7 @@
 
 ### Requirement: Горизонтали
 
-Оверлей «Contour lines» (`Ct` в `l=`) SHALL рисовать горизонтали, построенные в браузере по тем же данным AWS Terrain Tiles, что и «Relief shading», с шагом, который мельчает с зумом; основные горизонтали SHALL быть толще и подписаны высотой в метрах. Слой SHALL лежать над отмывкой рельефа и показывать атрибуцию Terrain Tiles. На зуме ниже 11 (`m=` адреса) горизонтали SHALL не строиться, а данные рельефа ради них SHALL не запрашиваться.
+Оверлей «Contour lines» (`Ct` в `l=`) SHALL рисовать горизонтали, построенные в браузере по данным AWS Terrain Tiles, с шагом, который мельчает с зумом; основные горизонтали SHALL быть толще и подписаны высотой в метрах. Слой SHALL лежать над «Mountain shade» и показывать атрибуцию Terrain Tiles. На зуме ниже 11 (`m=` адреса) горизонтали SHALL не строиться, а данные рельефа ради них SHALL не запрашиваться.
 
 #### Scenario: Горизонтали из рельефа
 
@@ -308,8 +299,8 @@
 
 #### Scenario: Горизонтали над отмывкой
 
-- **WHEN** включены «Contour lines» и «Relief shading»
-- **THEN** горизонтали лежат над отмывкой и под тепловой картой Strava
+- **WHEN** включены «Contour lines» и «Mountain shade»
+- **THEN** горизонтали лежат над тенью и под тепловой картой Strava
 
 #### Scenario: Горизонтали на мелком зуме
 
@@ -430,20 +421,6 @@
 - **WHEN** на подложке `Of` с зума 14 видны горная хижина, приют, кемпинг, питьевая вода и смотровая площадка из тайлов OpenFreeMap
 - **THEN** у каждой свой значок, нарисованный приложением (без спрайта и запросов значков), а гостиницы, гостевые дома и магазины значков не получают
 
-### Requirement: Relief inside OpenFreeMap Outdoor
-
-When «Relief shading» is on and no other overlay is between it and the basemap OpenFreeMap Outdoor, the shadows SHALL be drawn inside the basemap style: above the land cover, under the water, the roads, the trails, the icons and the labels. «Relief shading» SHALL still turn these strong shadows on and off. With another overlay between them, the shadows SHALL stay above that overlay.
-
-#### Scenario: Relief under the roads of the basemap
-
-- **WHEN** the map has the basemap OpenFreeMap Outdoor and «Relief shading»
-- **THEN** the shadows are above the forest and under the water, the trails and the place labels of the basemap; without «Relief shading» only the quiet relief of the basemap stays
-
-#### Scenario: Relief above an overlay
-
-- **WHEN** the map has the basemap OpenFreeMap Outdoor, an opaque map overlay and «Relief shading»
-- **THEN** the shadows are above the overlay
-
 ### Requirement: Контраст кнопок столбца
 
 Круги подложек SHALL иметь тонкое тёмное кольцо и тень, чтобы отделяться и от светлой, и от тёмной карты.
@@ -492,7 +469,7 @@ Under the column buttons there SHALL be the button `All layers`. It opens one fl
 #### Scenario: Полный список
 
 - **WHEN** пользователь без своих слоёв нажимает `All layers`
-- **THEN** в списке под `Basemaps` — OpenFreeMap Outdoor (отмечена), Tracestrack Topo, Google Map, Google Satellite, «Satellite by date» и остальные подложки групп, под `Overlays` — сначала Strava heatmap, потом Relief shading, внизу — `Configure layers` и `Add custom layer`
+- **THEN** в списке под `Basemaps` — OpenFreeMap Outdoor (отмечена), Tracestrack Topo, Google Map, Google Satellite, «Satellite by date» и остальные подложки групп, под `Overlays` — сначала Strava heatmap, потом Mountain shade, внизу — `Configure layers` и `Add custom layer`
 
 #### Scenario: Basemap from the list
 
@@ -544,7 +521,7 @@ The labels of the basemap OpenFreeMap Outdoor SHALL be in Latin script at any zo
 
 ### Requirement: Quiet terrain of OpenFreeMap Outdoor
 
-The basemap OpenFreeMap Outdoor SHALL have its own pale relief at any zoom and thin contour lines without numbers from zoom 11 (`m=` of the address), both under the water, the roads and the labels. «Relief shading» SHALL replace the pale relief, and «Contour lines» SHALL replace the thin lines. A failure of the terrain data SHALL leave the basemap on the map without a message.
+The basemap OpenFreeMap Outdoor SHALL have its own pale relief at any zoom and thin contour lines without numbers from zoom 11 (`m=` of the address), both under the water, the roads and the labels. «Contour lines» SHALL replace the thin lines. A failure of the terrain data SHALL leave the basemap on the map without a message.
 
 #### Scenario: Terrain of the default map
 
@@ -553,8 +530,8 @@ The basemap OpenFreeMap Outdoor SHALL have its own pale relief at any zoom and t
 
 #### Scenario: Strong versions replace the quiet ones
 
-- **WHEN** the user turns on «Relief shading» and «Contour lines» on OpenFreeMap Outdoor
-- **THEN** the map has only the strong shadows and the lines with numbers, without the quiet ones under them
+- **WHEN** the user turns on «Contour lines» on OpenFreeMap Outdoor
+- **THEN** the map has only the lines with numbers, without the quiet lines under them, and the pale relief stays
 
 #### Scenario: Terrain only on this basemap
 
@@ -629,8 +606,8 @@ The app SHALL have the basemaps ESRI Satellite (`E`) and Bing Satellite (`I`) in
 
 #### Scenario: Link with ESRI or Bing Satellite
 
-- **WHEN** the user opens a link with `l=E/Hs` or `l=I/Hs`
-- **THEN** the basemap is ESRI Satellite or Bing Satellite, «Relief shading» is on, and the address keeps the code
+- **WHEN** the user opens a link with `l=E/Ct` or `l=I/Ct`
+- **THEN** the basemap is ESRI Satellite or Bing Satellite, «Contour lines» is on, and the address keeps the code
 
 #### Scenario: Place without detailed imagery
 
@@ -667,7 +644,7 @@ The app SHALL have the basemap Yandex map (`Y`) in the group of the map circle a
 
 #### Scenario: Link with a Yandex layer
 
-- **WHEN** the user opens a link with `l=Y` or `l=S/Hs`
+- **WHEN** the user opens a link with `l=Y` or `l=S/Ct`
 - **THEN** the basemap is Yandex map or Yandex Satellite, the address keeps the code, and the map has the attribution «Yandex»
 
 #### Scenario: Yandex Satellite in the right place
@@ -778,3 +755,75 @@ Under `Basemaps` in `All layers`, the basemaps SHALL be in the sections «Topo m
 
 - **WHEN** the user opens `All layers`
 - **THEN** under `Basemaps` there are the sections «Topo maps», «Maps», «Satellite» and «Other»; «Maps» has Google Map, Yandex map, OpenStreetMap and Google Terrain; «Other» has «Satellite by date»
+
+### Requirement: Mountain shade
+
+The overlay «Mountain shade» (`Sh` in `l=`) SHALL darken the places where the relief hides the sun at the chosen date and time, at any place in the world. Between sunset and sunrise the whole land SHALL be dark. The shade SHALL be above the basemap and under the contour lines, the Strava heatmap and the tracks, and SHALL show the attribution of Terrain Tiles. Trees and buildings SHALL NOT make a shade. While the overlay is off, the app SHALL NOT request relief for it.
+
+#### Scenario: Shade of a mountain
+
+- **WHEN** «Mountain shade» is on and the sun is low in the east
+- **THEN** the land to the west of a mountain is dark, and the slope that looks at the sun is not
+
+#### Scenario: High sun
+
+- **WHEN** the sun is higher than every slope
+- **THEN** the map has no shade
+
+#### Scenario: Night
+
+- **WHEN** the chosen time is before sunrise or after sunset
+- **THEN** the whole map is dark
+
+#### Scenario: Shade across the edge of a tile
+
+- **WHEN** a mountain is in one map tile and its shade goes into the next tile
+- **THEN** the shade continues in the next tile without a gap
+
+#### Scenario: Shade at a far zoom
+
+- **WHEN** «Mountain shade» is on and the zoom is less than 8 (`m=` of the address)
+- **THEN** the map has no shade, relief is not requested, and the control shows «Zoom in to see the shade»
+
+#### Scenario: Old link with Relief shading
+
+- **WHEN** the user opens a link with `l=O/Hs/Ct`
+- **THEN** the map has OpenStreetMap and «Contour lines», without a message
+
+### Requirement: Control of the shade
+
+While «Mountain shade» is on, the bottom of the map SHALL have a control with the date and a time slider. The slider SHALL go from one hour before sunrise to one hour after sunset, and its color SHALL show the day and the night. A change SHALL redraw the shade, and the old shade SHALL stay on the map until the new one is ready.
+
+#### Scenario: Shade control shows
+
+- **WHEN** the user turns on «Mountain shade» in `All layers`
+- **THEN** the control with today and the local time of the map center shows at the bottom of the map; without the overlay there is no control
+
+#### Scenario: Other time
+
+- **WHEN** the user moves the slider
+- **THEN** the control shows the new time and the map shows the shade of that time
+
+#### Scenario: Other date
+
+- **WHEN** the user selects another date in the control
+- **THEN** the control and the shade are of that date, and the time stays
+
+#### Scenario: Polar day and polar night
+
+- **WHEN** the sun does not rise or does not set on that date at the map center
+- **THEN** the slider covers the whole day
+
+### Requirement: Local time of the shade
+
+The date and the time of the shade SHALL be the local time of the map center, with the summer time of that place. The first value SHALL be today and the current time there. At night, the first time SHALL move into the daylight. The date and the time SHALL NOT go into the address.
+
+#### Scenario: Turned on at night
+
+- **WHEN** the user turns on «Mountain shade» after sunset
+- **THEN** the time is one hour before sunset
+
+#### Scenario: Place in another time zone
+
+- **WHEN** the map moves to a place in another time zone
+- **THEN** the date and the time stay the same and are the local time of the new place

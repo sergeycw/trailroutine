@@ -10,7 +10,7 @@
 // Run from the root: PATH=/usr/local/bin:$PATH node --experimental-strip-types scripts/layer-tiles-check.mjs [code…]
 // Without codes, all layers that the check covers. Node 24 of the workflow layer-tiles-check.yml strips the types
 // without the flag. The exit code is 1 when a layer fails after a retry.
-import {buildCatalog} from '../web/src/layers/catalog.ts';
+import {buildCatalog, TERRARIUM_MAX_ZOOM, TERRARIUM_TILES} from '../web/src/layers/catalog.ts';
 import {OUTDOOR_TERRAIN} from '../web/src/layers/outdoor-tiles.ts';
 
 // the same addresses as CORS_PROXY_URL in web/src/config.ts and the site of the move (siteOrigin)
@@ -22,8 +22,8 @@ const ORIGIN = 'https://trailroutine.com';
 // - Tt: the daily workflow tracestrack check (each tile is a credit of the free quota);
 // - Sa, Sr, Sb, Sw: Strava heatmap, the daily workflow strava heatmap check (the session of the proxy);
 // - Hls: dated imagery, the tile address needs a date of the HLS granule list;
-// - Ct: the contour lines are built in the browser from the tiles of Hs, which the check covers.
-const SKIP = new Set(['Of', 'Tt', 'Sa', 'Sr', 'Sb', 'Sw', 'Hls', 'Ct']);
+// - Ct, Sh: the browser builds the contour lines and the shade from the relief tiles, which RELIEF below covers.
+const SKIP = new Set(['Of', 'Tt', 'Sa', 'Sr', 'Sb', 'Sw', 'Hls', 'Ct', 'Sh']);
 
 // The tile place: the center of the layer bounds, else Kazbegi (the Caucasus, where the global layers have data).
 // Regional layers without bounds in the catalog have their place here.
@@ -104,9 +104,16 @@ const TERRAIN = {
     source: {tiles: [OUTDOOR_TERRAIN.url], maxzoom: OUTDOOR_TERRAIN.maxZoom},
 };
 
+// the relief of the overlays Ct and Sh
+const RELIEF = {
+    code: 'relief',
+    title: 'Relief of the contour lines and the shade',
+    source: {tiles: [TERRARIUM_TILES], maxzoom: TERRARIUM_MAX_ZOOM},
+};
+
 const only = new Set(process.argv.slice(2));
 const catalog = buildCatalog({pixelRatio: 1, language: 'en', corsProxyUrl: CORS_PROXY_URL});
-const layers = [...catalog, TERRAIN].filter(
+const layers = [...catalog, TERRAIN, RELIEF].filter(
     (layer) =>
         layer.source.tiles && (only.size ? only.has(layer.code) : !SKIP.has(layer.code) && !layer.dated),
 );

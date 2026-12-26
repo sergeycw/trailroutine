@@ -1,7 +1,9 @@
 import { ChevronUpIcon, MountainIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useElevationProfile } from '@/elevation/context';
+import { SHADE_CODE } from '@/layers/catalog';
 import { ImageryDateButton } from '@/layers/ImageryDate';
+import { ShadeControl } from '@/layers/shade/ShadeControl';
 import { useAppStore } from '@/state/context';
 import type { AppState } from '@/state/store';
 
@@ -41,30 +43,45 @@ function ProfileButton() {
     );
 }
 
-// fetch is the network for imagery dates (the HLS granule list of NASA CMR): browser tests give their own, as for TopBar
-export function MapActions({ fetch }: { fetch: typeof window.fetch }) {
+const today = () => new Date();
+
+// fetch is the network for imagery dates (the HLS granule list of NASA CMR): browser tests give their own, as for TopBar.
+// now is the time of the mountain shade when it is turned on
+export function MapActions({ fetch, now = today }: { fetch: typeof window.fetch; now?: () => Date }) {
+    const shade = useAppStore((state) => state.selection.overlays.includes(SHADE_CODE));
     const shown = useAppStore(
-        (state) => profileTrackId(state) !== null || state.layers.get(state.selection.base)?.dated === true,
+        (state) => shade || profileTrackId(state) !== null || state.layers.get(state.selection.base)?.dated === true,
     );
+    const actions = useRef<HTMLDivElement>(null);
     // the expanded attribution with the scale bar at the bottom left goes above the buttons while they are present
-    // (index.css): a long attribution of several layers reaches the window center
+    // (index.css): a long attribution of several layers reaches the window center. The height is measured: the shade
+    // control adds a row in a narrow window
     useEffect(() => {
-        if (!shown) {
+        const element = actions.current;
+        if (!shown || !element) {
             return;
         }
         const root = document.documentElement;
-        root.style.setProperty('--profile-button-inset', '3.25rem');
+        const observer = new ResizeObserver(() => {
+            root.style.setProperty('--profile-button-inset', `${element.offsetHeight + 16}px`);
+        });
+        observer.observe(element);
         return () => {
+            observer.disconnect();
             root.style.removeProperty('--profile-button-inset');
         };
     }, [shown]);
     return (
         <div
-            className="pointer-events-none absolute right-3 bottom-[calc(var(--bottom-inset)+0.75rem)] left-3 z-10 flex justify-center gap-2"
+            ref={actions}
+            className="map-actions pointer-events-none absolute right-3 bottom-[calc(var(--bottom-inset)+0.75rem)] left-3 z-10"
             data-testid="map-actions"
         >
-            <ImageryDateButton fetch={fetch} />
-            <ProfileButton />
+            {shade && <ShadeControl now={now} />}
+            <div className="flex justify-center gap-2 empty:hidden">
+                <ImageryDateButton fetch={fetch} />
+                <ProfileButton />
+            </div>
         </div>
     );
 }

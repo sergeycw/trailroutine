@@ -5,6 +5,7 @@ import { type CustomLayerFields, customLayerDef, parseCustomLayerCode, serialize
 import { type QuickLayerGroup, rememberQuickLayer, togglePin } from '@/layers/quick-layers';
 import { BASEMAP_FALLBACKS, type ParsedLayers, validSelection } from '@/layers/selection';
 import type { LayerSettings, Selection } from '@/layers/settings';
+import type { ShadeTime } from '@/layers/shade/zone';
 import type { End } from '@/routing/editor';
 import type { RouteLine } from '@/routing/line';
 import type { LinePlace } from '@/routing/line-tools';
@@ -33,6 +34,9 @@ export interface AppState {
     // the date of the dated imagery YYYY-MM-DD (design add-dated-imagery): in the address d= while the basemap is a
     // layer with dated; it does not go to localStorage. null: no date, the layer is not drawn
     imageryDate: string | null;
+    // the date and the clock time of the shade, in the time zone of the map center (design add-mountain-shade-layer).
+    // They go neither to the address nor to localStorage. null: the control does not know the time zone yet
+    shade: ShadeTime | null;
     // the last map view (the map writes it on moveend)
     view: View;
     // the view to move the map to (it came from the address); seq tells identical requests apart
@@ -91,6 +95,7 @@ export interface AppState {
     // the pin of a basemap in All layers: a circle of the column (design pinned-basemaps); nothing at a limit
     togglePin(code: string): void;
     setImageryDate(date: string | null): void;
+    setShade(shade: ShadeTime): void;
     // move the basemap code to the next one in BASEMAP_FALLBACKS; false: code is not the basemap any more (tile errors
     // come also after a layer change) or it has no fallback
     fallBackBase(code: string): boolean;
@@ -281,6 +286,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
             ...initial,
             basemapFallback: null,
             imageryDate: init.imageryDate ?? null,
+            shade: null,
             view: init.view,
             viewRequest: null,
             boundsRequest: null,
@@ -316,6 +322,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
             requestView: (view) => set({ view, viewRequest: { view, seq: (get().viewRequest?.seq ?? 0) + 1 } }),
 
             setImageryDate: (imageryDate) => set({ imageryDate }),
+            setShade: (shade) => set({ shade }),
 
             selectBase: (code) => {
                 const { selection, layers, basemapFallback } = get();

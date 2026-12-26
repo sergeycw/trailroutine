@@ -115,7 +115,7 @@ const SAMPLES: [code: string, tile: [number, number, number], url: string][] = [
         'https://minkarta.lantmateriet.se/map/topowebbcache?layer=topowebb&style=default&tilematrixset=3857' +
             '&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image%2Fpng&TileMatrix=8&TileCol=140&TileRow=73',
     ],
-    ['Hs', [8, 151, 87], 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/8/151/87.png'],
+    ['Sh', [8, 151, 87], 'trailroutine-shade://8/151/87'],
     ['Ct', [12, 2552, 1505], 'trailroutine-contours://12/2552/1505'],
 ];
 
@@ -130,10 +130,11 @@ describe('Каталог слоёв', () => {
             'ESRI Satellite',
         ]);
         // Q and Z (Slazav) are removed on 2026-11-08: tiles.slazav.xyz answers 404 for all tiles
-        for (const code of ['W', 'Ng', 'Q', 'Z']) {
+        // Hs (Relief shading): the owner removed it when Mountain shade came
+        for (const code of ['W', 'Ng', 'Q', 'Z', 'Hs']) {
             expect(byCode.has(code)).toBe(false);
         }
-        expect(byCode.get('Hs')?.title).toBe('Relief shading');
+        expect(byCode.get('Sh')?.title).toBe('Mountain shade');
     });
 
     test('нет слоёв на данных автора и адресов nakarte.me', () => {
@@ -174,12 +175,12 @@ describe('Каталог слоёв', () => {
         ]);
     });
 
-    test('порядок наложения: топокарты под отмывкой, отмывка под линейными слоями', () => {
+    test('порядок наложения: топокарты под тенью гор, тень под линейными слоями', () => {
         const order = (code: string) => byCode.get(code)?.order ?? 0;
-        expect(order('Nm')).toBeLessThan(order('Hs'));
-        expect(order('Z')).toBeLessThan(order('Hs'));
-        expect(order('Hs')).toBeLessThan(order('Gh'));
-        expect(order('Hs')).toBeLessThan(order('Sa'));
+        expect(order('Nm')).toBeLessThan(order('Sh'));
+        expect(order('Z')).toBeLessThan(order('Sh'));
+        expect(order('Sh')).toBeLessThan(order('Gh'));
+        expect(order('Sh')).toBeLessThan(order('Sa'));
         expect(order('O')).toBeLessThan(order('Nr'));
     });
 
@@ -269,22 +270,22 @@ describe('Каталог слоёв', () => {
         expect(byCode.get('Si')?.source).toMatchObject({ tileSize: 128 });
     });
 
-    test('отмывка — raster-dem Terrarium до z15', () => {
-        expect(byCode.get('Hs')?.source).toMatchObject({ type: 'raster-dem', encoding: 'terrarium', maxzoom: 15 });
-        expect(byCode.get('Hs')?.isOverlay).toBe(true);
+    test('Mountain shade: raster tiles of the own protocol from zoom 7', () => {
+        expect(byCode.get('Sh')?.source).toMatchObject({ type: 'raster', tileSize: 512, minzoom: 7 });
+        expect(byCode.get('Sh')?.isOverlay).toBe(true);
     });
 
-    test('горизонтали — свой протокол от z10, рельеф и подпись — как у отмывки, над отмывкой и под Strava', () => {
+    test('горизонтали — свой протокол от z10, подпись — как у тени гор, над тенью и под Strava', () => {
         const ct = byCode.get('Ct') as LayerDef;
-        const hs = byCode.get('Hs') as LayerDef;
+        const shade = byCode.get('Sh') as LayerDef;
         expect(ct.title).toBe('Contour lines');
         expect(ct.group).toBe('Miscellaneous');
         expect(ct.isOverlay).toBe(true);
         expect(ct.minZoom).toBe(10);
         expect(ct.source).toMatchObject({ type: 'vector', minzoom: 10, maxzoom: 15 });
-        expect(ct.source.attribution).toBe(hs.source.attribution);
-        expect(TERRARIUM_TILES).toBe(hs.source.tiles?.[0]);
-        expect(ct.order).toBe(hs.order + 1);
+        expect(ct.source.attribution).toBe(shade.source.attribution);
+        expect(TERRARIUM_TILES).toContain('/terrarium/{z}/{x}/{y}.png');
+        expect(ct.order).toBe(shade.order + 1);
         expect(ct.order).toBeLessThan(byCode.get('Sa')?.order ?? 0);
     });
 

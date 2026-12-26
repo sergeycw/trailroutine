@@ -41,22 +41,27 @@ describe('Слои в адресе', () => {
     );
 
     test.each(['E', 'I'])('Link with ESRI or Bing Satellite: %s', (base) => {
-        const parsed = layers(`l=${base}/Hs`);
-        expect(parsed).toEqual({ selection: { base, overlays: ['Hs'] }, custom: [] });
-        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual([base, 'Hs']);
+        const parsed = layers(`l=${base}/Sh`);
+        expect(parsed).toEqual({ selection: { base, overlays: ['Sh'] }, custom: [] });
+        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual([base, 'Sh']);
     });
 
     test('Ссылка с Sentinel-2', () => {
-        const parsed = layers('l=S2/Hs');
-        expect(parsed).toEqual({ selection: { base: 'S2', overlays: ['Hs'] }, custom: [] });
-        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual(['S2', 'Hs']);
+        const parsed = layers('l=S2/Sh');
+        expect(parsed).toEqual({ selection: { base: 'S2', overlays: ['Sh'] }, custom: [] });
+        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual(['S2', 'Sh']);
     });
 
     test('Горизонтали из рельефа: ссылка с l=O/Ct', () => {
-        const parsed = layers('l=O/Ct/Hs');
-        expect(parsed).toEqual({ selection: { base: 'O', overlays: ['Ct', 'Hs'] }, custom: [] });
-        // the address has the catalog stacking order: the hillshade is under the contour lines
-        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual(['O', 'Hs', 'Ct']);
+        const parsed = layers('l=O/Ct/Sh');
+        expect(parsed).toEqual({ selection: { base: 'O', overlays: ['Ct', 'Sh'] }, custom: [] });
+        // the address has the catalog stacking order: the shade is under the contour lines
+        expect(formatLayersParam(parsed?.selection ?? DEFAULT_SELECTION, byCode)).toEqual(['O', 'Sh', 'Ct']);
+    });
+
+    test('Old link with Relief shading', () => {
+        const parsed = layers('l=O/Hs/Ct');
+        expect(parsed).toEqual({ selection: { base: 'O', overlays: ['Ct'] }, custom: [] });
     });
 
     test('Ссылка со своим слоем', () => {
@@ -100,12 +105,12 @@ describe('Слои в адресе', () => {
             CUSTOM_OVERLAY,
             customLayerDef(CUSTOM_OVERLAY, parseCustomLayerCode(CUSTOM_OVERLAY) as CustomLayerFields, ''),
         );
-        expect(formatLayersParam({ base: 'L', overlays: ['Sa', CUSTOM_OVERLAY, 'Hs', 'Nm'] }, all)).toEqual([
+        expect(formatLayersParam({ base: 'L', overlays: ['Sa', CUSTOM_OVERLAY, 'Sh', 'Nm'] }, all)).toEqual([
             'L',
             // isTop: false — the place #custom-bottom, under the built-in overlays
             CUSTOM_OVERLAY,
             'Nm',
-            'Hs',
+            'Sh',
             'Sa',
         ]);
     });
@@ -127,9 +132,9 @@ describe('сохранённый выбор', () => {
         // the default basemap is OpenFreeMap Outdoor (spec map-layers, «Подложка по умолчанию»)
         expect(DEFAULT_SELECTION).toEqual({ base: 'Of', overlays: [] });
         expect(validSelection(null, byCode)).toEqual(DEFAULT_SELECTION);
-        expect(validSelection({ base: 'Q', overlays: ['W', 'Hs', 'Hs', 'O'] }, byCode)).toEqual({
+        expect(validSelection({ base: 'Q', overlays: ['W', 'Sh', 'Sh', 'O'] }, byCode)).toEqual({
             base: 'Of',
-            overlays: ['Hs'],
+            overlays: ['Sh'],
         });
         expect(validSelection({ base: 'S2', overlays: [] }, byCode)).toEqual({ base: 'S2', overlays: [] });
     });

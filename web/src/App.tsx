@@ -429,7 +429,7 @@ export function App({
                                             <NewYearSnow now={now} />
                                         </BaseMap>
                                         <TopBar fetch={fetch} firstVisit={firstVisit} />
-                                        <MapActions fetch={fetch} />
+                                        <MapActions fetch={fetch} now={now} />
                                         <FeedbackButton fetch={fetch} notify={notify} />
                                         <ElevationProfile />
                                         <StreetViewPanel />

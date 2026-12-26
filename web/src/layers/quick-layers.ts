@@ -23,7 +23,7 @@ export const QUICK_BASE_GROUPS: readonly QuickLayerGroup[] = [
 ];
 
 // Overlays with a button in the column: the map has one layer of the group (a choice in the list turns off the
-// others), the button turns it on and off. The column has no hillshade (owner 2026-10-29): it is in All layers
+// others), the button turns it on and off.
 export const QUICK_OVERLAY_GROUPS: readonly QuickLayerGroup[] = [{ codes: ['Sa', 'Sr', 'Sb', 'Sw'] }];
 
 // the satellite group: the glass of the interface is more opaque over these basemaps (App.tsx)

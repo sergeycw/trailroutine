@@ -108,4 +108,11 @@ test.describe('narrow window', () => {
         }
         await expect(button(page, 'Zoom in')).toBeVisible();
     });
+
+    test('Shade control leaves the attribution button free', async ({ page }) => {
+        await page.goto('./#m=14/42.66000/44.64000&l=O/Sh');
+        await expect(page.getByTestId('shade-control')).toBeVisible();
+        await page.getByTitle('Toggle attribution').click();
+        await expect(page.getByRole('link', { name: 'OpenStreetMap' }).first()).toBeVisible();
+    });
 });

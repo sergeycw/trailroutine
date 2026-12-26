@@ -86,7 +86,7 @@ describe('Выбор переживает перезагрузку', () => {
         const settings = {
             listed: { Co: false },
             custom: [OLD_CUSTOM],
-            selection: { base: 'L', overlays: ['Hs'] },
+            selection: { base: 'L', overlays: ['Sh'] },
             quickLayers: { L: 'S2', Sa: 'Sr' },
             pinned: ['Of', 'Otm', 'L'],
         };
@@ -100,7 +100,7 @@ describe('умолчания каталога', () => {
     test('в списке — isDefault каталога, пока пользователь не решил иначе', () => {
         expect(isListed(layer('O'), EMPTY_SETTINGS)).toBe(true);
         expect(isListed(layer('Gbt'), EMPTY_SETTINGS)).toBe(false);
-        expect(isListed(layer('Hs'), EMPTY_SETTINGS)).toBe(true);
+        expect(isListed(layer('Sh'), EMPTY_SETTINGS)).toBe(true);
         expect(isListed(layer('Gbt'), { ...EMPTY_SETTINGS, listed: { Gbt: true } })).toBe(true);
     });
 
