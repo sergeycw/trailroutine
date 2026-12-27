@@ -35,6 +35,10 @@ updates:
     directory: "/web"
     schedule:
       interval: weekly
+    ignore:
+      # the types must match the Node version of the CI (24): raise the major version together with node-version
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       web-npm:
         update-types: ["minor", "patch"]
