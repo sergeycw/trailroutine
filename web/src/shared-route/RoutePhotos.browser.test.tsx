@@ -93,7 +93,20 @@ function backend(answer: unknown) {
     return { fetch: fetchStub, stored, searches };
 }
 
-const found = (photos: RoutePhoto[]) => backend({ query: { pages: commonsPages(photos) } });
+// The search takes `geosearch`, the request for the images takes `pages`
+const found = (photos: RoutePhoto[]) =>
+    backend({
+        query: {
+            pages: commonsPages(photos),
+            geosearch: photos.map(({ file, lat, lng }, pageid) => ({
+                pageid,
+                title: `File:${file.slice(5)}`,
+                lat,
+                lon: lng,
+                dist: 0,
+            })),
+        },
+    });
 const dialog = () => page.getByRole('dialog');
 const names = (photos: readonly RoutePhoto[] | undefined) => photos?.map(({ file }) => file.slice(5, -4));
 
