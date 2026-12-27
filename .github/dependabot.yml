@@ -43,7 +43,7 @@ updates:
       web-npm:
         update-types: ["minor", "patch"]
 
-  # worker-build is pinned in the workflows (0.8.7) for the crate worker 0.8: a bump of worker to 0.9 without
+  # worker-build is pinned in the workflows (0.9.0) for the crate worker 0.9: a bump of worker to 0.10 without
   # an update of worker-build makes npm test in check-elevation fail, and this is the check
   - package-ecosystem: cargo
     directory: "/workers/elevation"
