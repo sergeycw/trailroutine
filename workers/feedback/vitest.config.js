@@ -1,4 +1,4 @@
-import {cloudflareTest} from '@cloudflare/vitest-pool-workers';
+import {cloudflareTest} from '@cloudflare/vitest-plugin';
 import {defineConfig} from 'vitest/config';
 
 // The tests call the fetch handler with their own env (test/feedback.test.js): a fake EMAIL binding keeps the sent
