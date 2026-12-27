@@ -94,7 +94,8 @@ describe('Подложка и оверлеи', () => {
         const { map } = await renderApp(tiles);
         const switcher = await openSwitcher();
         const before = map.getCenter();
-        await userEvent.dblClick(switcher.element(), { position: { x: 5, y: 5 } });
+        // The side padding below the rounded corner: a point in the corner is outside the panel.
+        await userEvent.dblClick(switcher.element(), { position: { x: 5, y: 60 } });
         expect(map.getCenter()).toEqual(before);
     });
 });
