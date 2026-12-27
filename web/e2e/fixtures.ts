@@ -213,7 +213,7 @@ interface Network {
     // bodies of the requests to the elevation service (POST of «lat lng» lines); the answer is elevationAt by latitude
     elevationRequests: string[];
     // pages of the Wikimedia Commons answer (photos near a route); empty: Commons has no photos there
-    commonsPages: unknown[];
+    commonsPages: { coordinates: { lat: number; lon: number }[]; imageinfo: unknown[] }[];
     // answer of the clone proxy for a URL (import by link): a fixture file or a status
     proxyResponds(url: string, response: { path?: string; body?: string; status?: number }): void;
     // how many times the engine worker started with the CheerpJ stub (or the loader stub went to the main thread)
@@ -564,7 +564,15 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                         });
                     }
                     if (url.startsWith('https://commons.wikimedia.org/w/api.php')) {
-                        return route.fulfill({ json: { query: { pages: network.commonsPages } }, headers: cors });
+                        // one answer for both requests of the photo search: places of the files and their images
+                        const pages = network.commonsPages;
+                        const geosearch = pages.map(({ coordinates: [place] }, pageid) => ({
+                            pageid,
+                            title: `File:${pageid}.jpg`,
+                            ...place,
+                            dist: 0,
+                        }));
+                        return route.fulfill({ json: { query: { pages, geosearch } }, headers: cors });
                     }
                     if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(url)) {
                         return route.fulfill({ path: TILE_FIXTURE, contentType: 'image/png', headers: cors });

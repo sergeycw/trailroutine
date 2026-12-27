@@ -958,7 +958,7 @@ SHALL recognise `/r/<key>` as a link to a track.
 
 ### Requirement: Choice of photos for a shared route
 
-The "Share route" dialog SHALL look for photos of Wikimedia Commons 300 m or nearer to the line and SHALL show them when there are three or more, eight at most. Each photo SHALL have a button that removes it. The link SHALL keep the photos that are left. The search SHALL NOT delay "Copy link", and a failure of the search SHALL NOT show an error.
+The "Share route" dialog SHALL look for photos of Wikimedia Commons 300 m or nearer to the line and SHALL show them when there are three or more, eight at most. The photos SHALL come from different parts of the line; when fewer than eight parts have a photo, other photos near the line SHALL take the free places. Each photo SHALL have a button that removes it. The link SHALL keep the photos that are left. The search SHALL NOT delay "Copy link", and a failure of the search SHALL NOT show an error.
 
 #### Scenario: Author removes a photo
 
@@ -969,6 +969,11 @@ The "Share route" dialog SHALL look for photos of Wikimedia Commons 300 m or nea
 
 - **WHEN** the search finds two photos
 - **THEN** the dialog shows no photos and the link has none
+
+#### Scenario: Photos near one place
+
+- **WHEN** all good photos stand near one place of the line
+- **THEN** the dialog shows them, eight at most, and two photos of one author from one spot count as one
 
 #### Scenario: Commons does not answer
 

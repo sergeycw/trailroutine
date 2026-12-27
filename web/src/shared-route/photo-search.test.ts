@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { distance } from '@/tracks/geometry';
 import { photoTitle, photoUrl, type RoutePhoto } from '@/tracks/photos';
 import { findPhotos, PHOTOS_SHOWN, plainText } from './photo-search';
 
@@ -20,6 +21,7 @@ function page(name: string, place: { lat: number; lng: number }, options: Option
     const { width = 4000, height = 3000, mime = 'image/jpeg', author = 'Ann', assessed, file = name } = options;
     const path = `a/ab/${file}.jpg`;
     return {
+        title: `File:${file}.${mime === 'image/jpeg' ? 'jpg' : 'svg'}`,
         coordinates: [{ lat: place.lat, lon: place.lng }],
         imageinfo: [
             {
@@ -39,7 +41,38 @@ function page(name: string, place: { lat: number; lng: number }, options: Option
 }
 
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const found = (...pages: unknown[]) => answer({ query: { pages } });
+type Page = ReturnType<typeof page>;
+
+/** Commons with these files: a search gives names and places from the nearest one, a request by `pageids` the rest. */
+function commons(...pages: Page[]) {
+    const requests: URL[] = [];
+    const fetch = async (address: string) => {
+        const url = new URL(address);
+        requests.push(url);
+        const ids = url.searchParams.get('pageids')?.split('|').map(Number);
+        if (ids) {
+            return answer({ query: { pages: ids.map((id) => ({ pageid: id, ...pages[id] })) } });
+        }
+        const [lat, lng] = (url.searchParams.get('gscoord') ?? '').split('|').map(Number);
+        const geosearch = pages
+            .map(({ title, coordinates: [at] }, pageid) => {
+                const dist = distance({ lat, lng }, { lat: at.lat, lng: at.lon });
+                return { pageid, title, ...at, dist };
+            })
+            .filter(({ dist }) => dist <= Number(url.searchParams.get('gsradius')))
+            .sort((a, b) => a.dist - b.dist)
+            .slice(0, Number(url.searchParams.get('gslimit')));
+        return answer({ query: { geosearch } });
+    };
+    /** The centres of the searches, in km from the start. */
+    const centres = () =>
+        requests
+            .filter((url) => url.searchParams.has('gscoord'))
+            .map((url) => Number(url.searchParams.get('gscoord')?.split('|')[0]))
+            .map((lat) => Math.round((lat - START.lat) * 111.2));
+    const details = () => requests.flatMap((url) => url.searchParams.get('pageids')?.split('|').length ?? []);
+    return { fetch, centres, details };
+}
 
 /** Runs the search to its end on fake time and returns each list that it gave. */
 async function search(km: number, fetch: (url: string) => Promise<Response>, signal = new AbortController().signal) {
@@ -63,33 +96,43 @@ afterEach(() => {
 });
 
 describe('photos near a route', () => {
-    test('the requests cover the line, their number grows with its length', async () => {
-        const latitudes = async (km: number) => {
-            const centres: number[] = [];
-            await search(km, async (url) => {
-                centres.push(Number(new URL(url).searchParams.get('ggscoord')?.split('|')[0]));
-                return found();
-            });
-            return centres.sort((a, b) => a - b).map((lat) => Math.round((lat - START.lat) * 111.2));
+    test('the searches cover the line: one is enough for a short line', async () => {
+        const centres = async (km: number) => {
+            const server = commons();
+            await search(km, server.fetch);
+            return server.centres();
         };
-        expect(await latitudes(6)).toEqual([1, 3, 5]);
-        expect(await latitudes(10)).toEqual([1, 3, 5, 7, 9]);
-        expect(await latitudes(80)).toEqual([5, 15, 25, 35, 45, 55, 65, 75]);
+        expect(await centres(12)).toEqual([6]);
+        const long = await centres(60);
+        expect(long[0]).toBe(30);
+        for (let km = 0; km <= 60; km += 1) {
+            expect(Math.min(...long.map((centre) => Math.abs(centre - km))), `${km} km`).toBeLessThanOrEqual(10);
+        }
+        expect(await centres(1000)).toHaveLength(8);
+    });
+
+    test('a full answer covers only the line up to its last file', async () => {
+        // 600 files in the middle of the line, all of them too far from it to be shown
+        const crowd = Array.from({ length: 600 }, (_, index) => page(`Town_${index}`, north(6, 0.03)));
+        const server = commons(...crowd, page('Start', north(0)), page('End', north(12)));
+        const { names } = await search(12, server.fetch);
+        expect(server.centres().length).toBeGreaterThan(1);
+        expect(names).toEqual(['Start', 'End']);
     });
 
     test('the list goes along the line and grows with each answer', async () => {
-        let turn = 0;
-        const { lists, names } = await search(6, async () => {
-            turn += 1;
-            return found(page(`Photo_${turn}`, north([3, 1, 5][turn - 1])));
-        });
+        const { lists, names } = await search(
+            60,
+            commons(page('Middle', north(30)), page('Start', north(1)), page('End', north(59))).fetch,
+        );
         expect(lists.map((photos) => photos.length)).toEqual([1, 2, 3]);
-        expect(names).toEqual(['Photo 2', 'Photo 1', 'Photo 3']);
+        expect(names).toEqual(['Start', 'Middle', 'End']);
     });
 
     test('only wide photos that are large and near the line, no views from orbit', async () => {
-        const { names } = await search(6, async () =>
-            found(
+        const { names } = await search(
+            6,
+            commons(
                 page('Far', north(0.5, 0.005)),
                 page('Portrait', north(1, 0), { width: 3000, height: 4000 }),
                 page('Small', north(2), { width: 1000, height: 700 }),
@@ -97,36 +140,58 @@ describe('photos near a route', () => {
                 page('Nobody', north(4), { author: '' }),
                 page('ISS048-E-8017_-_View_of_Earth', north(4.5)),
                 page('Good', north(5)),
-                { title: 'File:Broken.jpg' },
-            ),
+            ).fetch,
         );
         expect(names).toEqual(['Good']);
     });
 
-    test('one photo for a part of the line: an assessed one, then the nearest one', async () => {
-        const { names } = await search(6, async () =>
-            found(
+    test('a part of the line takes an assessed photo first, then the nearest one', async () => {
+        const { lists } = await search(
+            6,
+            commons(
                 page('Near', north(1)),
                 page('Assessed', north(1, 0.001), { assessed: true }),
                 page('Second', north(5, 0.002)),
                 page('First', north(5)),
-            ),
+            ).fetch,
         );
-        expect(names).toEqual(['Assessed', 'First']);
-        const many = await search(80, async () =>
-            found(...Array.from({ length: 40 }, (_, index) => page(`P${index}`, north(index * 2 + 1)))),
+        expect(lists[0].map(photoTitle)).toEqual(['Assessed', 'First']);
+    });
+
+    test('Photos near one place', async () => {
+        const authors = ['Ann', 'Ben', 'Eve', 'Kim'];
+        const { names } = await search(
+            12,
+            commons(...authors.map((author, index) => page(author, north(6 + index * 0.05), { author }))).fetch,
         );
-        expect(many.names).toHaveLength(PHOTOS_SHOWN);
+        expect(names).toEqual(authors);
+    });
+
+    test('a series of one author from one spot gives one photo', async () => {
+        const { names } = await search(
+            12,
+            commons(page('One', north(6)), page('Two', north(6.02)), page('Other', north(6.03), { author: 'Ben' }))
+                .fetch,
+        );
+        expect(names).toEqual(['One', 'Other']);
+    });
+
+    test('many photos: the limit of the strip and of one request', async () => {
+        const server = commons(...Array.from({ length: 200 }, (_, index) => page(`P${index}`, north(index * 0.05))));
+        const { names } = await search(10, server.fetch);
+        expect(names).toHaveLength(PHOTOS_SHOWN);
+        expect(server.details()).toEqual([50]);
     });
 
     test('a busy server gets the same request again, then the search goes on', async () => {
         const urls: string[] = [];
+        const server = commons(page('Late', north(1)));
         const { names } = await search(6, async (url) => {
             urls.push(url);
-            return urls.length <= 3 ? answer({ error: { code: 'busy' } }) : found(page('Late', north(1)));
+            return urls.length <= 2 ? answer({ error: { code: 'busy' } }) : server.fetch(url);
         });
         expect(new Set(urls.slice(0, 3)).size).toBe(1);
-        expect(new Set(urls).size).toBe(3);
+        expect(new Set(urls).size).toBe(2);
         expect(names).toEqual(['Late']);
     });
 
@@ -141,9 +206,10 @@ describe('photos near a route', () => {
 
     test('a closed dialog stops the requests', async () => {
         const controller = new AbortController();
-        const fetch = vi.fn(async () => {
+        const server = commons(page('Late', north(3)));
+        const fetch = vi.fn(async (url: string) => {
             controller.abort();
-            return found(page('Late', north(3)));
+            return server.fetch(url);
         });
         expect((await search(6, fetch, controller.signal)).lists).toEqual([]);
         expect(fetch).toHaveBeenCalledTimes(1);
