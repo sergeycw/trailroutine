@@ -17,8 +17,7 @@ export interface Attribution {
 }
 
 export type SearchOutcome =
-    | { kind: 'results'; results: SearchItem[]; attribution: Attribution | null }
-    | { kind: 'error'; message: string };
+    { kind: 'results'; results: SearchItem[]; attribution: Attribution | null } | { kind: 'error'; message: string };
 
 export interface SearchContext extends Omit<PlaceQuery, 'query'> {
     signal?: AbortSignal;

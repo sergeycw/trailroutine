@@ -34,8 +34,7 @@ export interface RouteLine {
 // the geometry, and the line simplification does not touch waypoints (simplifyRouted below, design add-web-autosave).
 // stats: only at a routed leg, and only if the router gave the numbers
 export type LegMark =
-    | { state: 'straight' }
-    | { state: 'routed' | 'pending' | 'failed'; activity: string; stats?: LegStats };
+    { state: 'straight' } | { state: 'routed' | 'pending' | 'failed'; activity: string; stats?: LegStats };
 
 export interface SegmentRoute {
     waypoints: readonly number[];

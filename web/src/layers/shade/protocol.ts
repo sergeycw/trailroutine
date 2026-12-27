@@ -9,8 +9,7 @@ import { shadeTile, TILE_CELLS } from './shader';
 // load the same tiles again.
 
 export type ShadeOrder =
-    | { id: number; cancel?: false; z: number; x: number; y: number; moment: number }
-    | { id: number; cancel: true };
+    { id: number; cancel?: false; z: number; x: number; y: number; moment: number } | { id: number; cancel: true };
 export type ShadeAnswer = { id: number; image?: ImageBitmap; error?: string };
 
 export type DrawShade = (z: number, x: number, y: number, moment: number, signal: AbortSignal) => Promise<ImageBitmap>;

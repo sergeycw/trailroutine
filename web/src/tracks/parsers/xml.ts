@@ -4,9 +4,15 @@ export function parseXml(text: string): Document | null {
     // Tag name prefixes → `prefix_name`, as in the old client: service files can have prefixes without an xmlns
     // declaration (gpxx:, gx:), and strict XML parsing fails on them. After this, look for `gx_Track`, not `gx:Track`.
     const unprefixed = text.replace(/<([^ >]+):([^ >]+)/gu, '<$1_$2');
+    // A program or a mail client can break a line inside the address of a namespace. Safari and Chrome (161, but not
+    // 156) then refuse the whole file, and the address does not matter here: remove the white space.
+    const declared = unprefixed.replace(
+        /\sxmlns(?::[^\s=]+)?\s*=\s*(?:"[^"]*"|'[^']*')/gu,
+        (declaration) => ` ${declaration.replace(/\s+/gu, '')}`,
+    );
     let dom: Document;
     try {
-        dom = new DOMParser().parseFromString(unprefixed, 'text/xml');
+        dom = new DOMParser().parseFromString(declared, 'text/xml');
     } catch {
         return null;
     }

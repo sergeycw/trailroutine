@@ -27,9 +27,7 @@ const ASCENT_WAIT_MS = 2000;
 export type Purpose = { kind: 'save'; trackId: string; asNew: boolean } | { kind: 'list' } | { kind: 'close' };
 
 export type AccountDialog =
-    | { kind: 'sign-in'; purpose: Purpose; error: SignInError | null }
-    | { kind: 'close' }
-    | { kind: 'closed' };
+    { kind: 'sign-in'; purpose: Purpose; error: SignInError | null } | { kind: 'close' } | { kind: 'closed' };
 
 export type SignInError = AccountErrorCode | 'GOOGLE_FAILED';
 
