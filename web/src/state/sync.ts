@@ -179,10 +179,11 @@ export function bindAppStore(
                 state.setPano(null);
             }
         }
+        const fitView = parseView(params.get('m')) === null;
         // an address without m= or l= (or with invalid ones): put the current state back into it
         writeAddress();
         if (trackParams.length) {
-            onTrackParams(trackParams, false);
+            onTrackParams(trackParams, fitView);
         }
     }
 

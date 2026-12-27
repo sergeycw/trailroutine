@@ -40,10 +40,15 @@ export function trackKey(body: string): string {
 }
 
 // Link address: the current app address without the search (q, r: keysToExcludeOnCopyLink of the old client) and
-// without the track parameters (nktl takes their place)
-export function shareLink(location: { origin: string; pathname: string; hash: string }, key: string): string {
+// without the track parameters (nktl takes their place). A link to one route has no m=: the map of the reader fits the
+// route next to the route panel, and the view of the author can be far from it (design shared-route-page)
+export function shareLink(
+    location: { origin: string; pathname: string; hash: string },
+    key: string,
+    withView = true,
+): string {
     let params = parseHash(location.hash);
-    for (const name of ['q', 'r', ...TRACK_PARAMS]) {
+    for (const name of ['q', 'r', ...(withView ? [] : ['m']), ...TRACK_PARAMS]) {
         params = withParam(params, name, null);
     }
     params = withParam(params, 'nktl', [key]);

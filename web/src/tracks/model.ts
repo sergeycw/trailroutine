@@ -33,7 +33,13 @@ export interface TrackData {
     // the route of the account that this track is (design add-saved-routes-interface). Only the autosave keeps it: a
     // copy, a link and a file are other tracks
     saved?: SavedLink;
+    // the text of the author for the reader of a link, plain text (design shared-route-page). A link, the autosave and
+    // a saved route keep it; GPX/KML files do not
+    description?: string;
 }
+
+// The dialog «Share route» does not take more, and a longer text of a foreign link is cut
+export const DESCRIPTION_LIMIT = 2000;
 
 // nktk is the string of the last save (routeString in account/saved-route.ts): the track has unsaved changes when its
 // string is different

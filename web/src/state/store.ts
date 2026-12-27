@@ -48,6 +48,9 @@ export interface AppState {
     // the selected track (design selected-track-card): the card shows it and the map marks it. Only a visible track of
     // the list is selected: a removal or a hide clears the selection
     selected: SelectedTrack | null;
+    // the track that the route panel shows (design shared-route-page): a link to one track opens the panel. A removal,
+    // a hide and the selection of another track clear it; a press on the empty map does not
+    sharedRoute: string | null;
     // the autosave writes the tracks to the browser storage: the card and the list say «Only in this browser»
     tracksSaved: boolean;
     // the panel under the top bar: the tracks of the map or the routes of the account. In the store and not in
@@ -118,12 +121,13 @@ export interface AppState {
     updateTrack(
         id: string,
         patch: Partial<
-            Pick<Track, 'name' | 'color' | 'visible' | 'segments' | 'points' | 'routes' | 'measureTicksShown' | 'saved'>
+            Pick<Track, 'name' | 'color' | 'visible' | 'segments' | 'points' | 'routes' | 'measureTicksShown' | 'saved' | 'description'>
         >,
     ): void;
     removeTracks(ids: readonly string[]): void;
     // segment: the segment that the user clicked on the map, «Edit» starts with it; null clears the selection
     selectTrack(trackId: string | null, segment?: number | null): void;
+    setSharedRoute(trackId: string | null): void;
     setTracksSaved(saved: boolean): void;
     setTracksPanel(panel: TracksPanel | null): void;
     setFeedbackOpen(open: boolean): void;
@@ -293,6 +297,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
             boundsRequest: null,
             tracks: [],
             selected: null,
+            sharedRoute: null,
             tracksSaved: false,
             tracksPanel: null,
             feedbackOpen: false,
@@ -485,6 +490,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                         ...(item.routes ? { routes: item.routes } : {}),
                         ...(item.temporary ? { temporary: true } : {}),
                         ...(item.saved ? { saved: item.saved } : {}),
+                        ...(item.description ? { description: item.description } : {}),
                     };
                 });
                 set({ tracks: atStart ? [...added, ...get().tracks] : [...get().tracks, ...added], nextColor });
@@ -497,6 +503,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                 set({
                     tracks: get().tracks.map((track) => (track.id === id ? { ...track, ...reset, ...patch } : track)),
                     ...(hidden ? { selected: null } : {}),
+                    ...(patch.visible === false && get().sharedRoute === id ? { sharedRoute: null } : {}),
                 });
             },
 
@@ -505,6 +512,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                 set({
                     tracks: get().tracks.filter((track) => !ids.includes(track.id)),
                     ...(selected && ids.includes(selected.trackId) ? { selected: null } : {}),
+                    ...(ids.includes(get().sharedRoute ?? '') ? { sharedRoute: null } : {}),
                 });
             },
 
@@ -513,7 +521,13 @@ export function createAppStore(init: AppStoreInit): AppStore {
                 const selected = track?.visible ? { trackId: track.id, segment } : null;
                 const current = get().selected;
                 if (selected?.trackId !== current?.trackId || selected?.segment !== current?.segment) {
-                    set({ selected });
+                    const { sharedRoute } = get();
+                    set({ selected, ...(selected && selected.trackId !== sharedRoute ? { sharedRoute: null } : {}) });
+                }
+            },
+            setSharedRoute: (sharedRoute) => {
+                if (get().sharedRoute !== sharedRoute) {
+                    set({ sharedRoute });
                 }
             },
             setTracksSaved: (tracksSaved) => {

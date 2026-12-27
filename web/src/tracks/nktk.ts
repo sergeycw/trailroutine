@@ -1,7 +1,7 @@
 import { PbfReader, PbfWriter } from 'pbf';
 import { type LegMark, routeFits, type SegmentRoute, settledRoute } from '@/routing/line';
 import { hexToRgb, nearestPaletteIndex, normalizeColor, rgbToHex } from './color';
-import { type GeoData, geoData, type LatLng, type TrackData, type Waypoint } from './model';
+import { DESCRIPTION_LIMIT, type GeoData, geoData, type LatLng, type TrackData, type Waypoint } from './model';
 
 // nktk track string (parsers/nktk.js of the old client): base64url of the bytes "version + data". The version is the
 // first packed number: 1–3 are a custom format of packed numbers, 4 is protobuf (schema parsers/nktk.proto). No
@@ -213,6 +213,7 @@ interface TrackMessage {
     name: string;
     segments: SegmentMessage[];
     waypoints: WaypointsMessage | null;
+    description: string;
 }
 
 function readMessage<T>(pbf: PbfReader, init: T, read: (tag: number, obj: T, pbf: PbfReader) => void): T {
@@ -265,6 +266,8 @@ function readTrack(tag: number, obj: TrackMessage, pbf: PbfReader) {
     if (tag === 1) obj.name = pbf.readString();
     else if (tag === 2) obj.segments.push(readMessage(pbf, { lats: [], lons: [], route: null }, readSegment));
     else if (tag === 3) obj.waypoints = readMessage(pbf, { midLat: 0, midLon: 0, waypoints: [] }, readWaypoints);
+    // a foreign type is the same as no field, as for rgb of the view
+    else if (tag === 4 && pbf.type === 2) obj.description = pbf.readString();
 }
 
 function readView(tag: number, obj: ViewMessage, pbf: PbfReader) {
@@ -380,7 +383,7 @@ function parseProtobuf(bytes: Uint8Array): GeoData[] {
     try {
         new PbfReader(bytes).readFields((tag, _, pbf) => {
             if (tag === 1) view = readMessage(pbf, { color: 0, shown: false, ticksShown: false, rgb: null }, readView);
-            else if (tag === 2) track = readMessage(pbf, { name: '', segments: [], waypoints: null }, readTrack);
+            else if (tag === 2) track = readMessage(pbf, { name: '', segments: [], waypoints: null, description: '' }, readTrack);
         }, null);
     } catch {
         return corrupt();
@@ -408,6 +411,9 @@ function parseProtobuf(bytes: Uint8Array): GeoData[] {
             lat: (point.lat + waypoints.midLat) / ARC_UNIT,
             lng: (point.lon + waypoints.midLon) / ARC_UNIT,
         }));
+    }
+    if (t.description) {
+        result.description = t.description.slice(0, DESCRIPTION_LIMIT);
     }
     return [result];
 }
@@ -541,6 +547,7 @@ export function saveNktk(track: TrackData): string {
             if (track.points.length) {
                 out.writeMessage(3, writeWaypoints, track.points);
             }
+            if (track.description) out.writeStringField(4, track.description);
         },
         null,
     );

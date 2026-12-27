@@ -41,6 +41,8 @@ message Track {
     string name = 1;
     repeated Segment segments = 2;
     Waypoints waypoints = 3;
+    // the text of the author for the reader of a link (change shared-route-page); the old client skips it
+    optional string description = 4;
 }
 
 message View {
