@@ -264,9 +264,9 @@ test('Ошибка подложки OpenFreeMap', async ({ page, network }) => {
 test.describe('в тёмной теме системы', () => {
     test.use({ colorScheme: 'dark' });
 
-    // light glass: semi-transparent white, or opaque white with prefers-reduced-transparency (the macOS runner of
+    // light glass: the semi-transparent panel color, or the opaque one with prefers-reduced-transparency (the macOS runner of
     // check-web.yml reports it, index.css, utility glass)
-    const LIGHT_GLASS = /^oklch\(1 0 0( \/ 0\.74)?\)$/;
+    const LIGHT_GLASS = /^(rgb\(250, 252, 252\)|rgba\(250, 252, 252, 0\.84\))$/;
     const background = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
 
     test('Тёмная тема системы', async ({ page, network }) => {

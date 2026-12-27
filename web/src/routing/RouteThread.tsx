@@ -1,8 +1,8 @@
 import { cn } from '@/lib/utils';
 
 // The routing wait thread (spec route-editing, «Вид ожидания прокладки»; design route-thread-loader): the trail of the
-// site icon is drawn and erased from the tail in a loop. badge: an icon square in --primary (near the icon blue
-// #3662a4) with a white thread, the pointer over the map moves it (RoutingBadgeOnMap); icon: a thread in the button
+// site icon is drawn and erased from the tail in a loop. badge: an icon square in --primary with a white
+// thread, the pointer over the map moves it (RoutingBadgeOnMap); icon: a thread in the button
 // color, the button sets the size, as for lucide icons. The stroke and the motion are the class route-thread in
 // index.css (the curve measurement is there too); with prefers-reduced-motion the thread stays whole.
 

@@ -230,6 +230,20 @@ describe('Track card', () => {
     });
 });
 
+describe('Colors and fonts of the UI kit', () => {
+    test('Fonts of the interface', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('Climb', [WEST])}`, { fetch: elevations });
+        await expect.element(cardStats()).toHaveTextContent('1.00 km · ↑ 90 m · ↓ 0 m');
+        const font = (element: Element) => getComputedStyle(element).fontFamily;
+        expect(font(trackCard().getByRole('heading').element())).toContain('Jost Variable');
+        expect(font(cardStats().element())).toContain('Golos Text Variable');
+        // the names above are only a wish: these are the font files that the page has
+        for (const name of ['Jost Variable', 'Golos Text Variable']) {
+            expect(await document.fonts.load(`16px "${name}"`)).not.toHaveLength(0);
+        }
+    });
+});
+
 describe('Only in this browser', () => {
     test('Text in the card and in the list', async () => {
         const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);

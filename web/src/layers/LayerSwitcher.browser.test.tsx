@@ -94,7 +94,8 @@ describe('Подложка и оверлеи', () => {
         const { map } = await renderApp(tiles);
         const switcher = await openSwitcher();
         const before = map.getCenter();
-        await userEvent.dblClick(switcher.element(), { position: { x: 5, y: 5 } });
+        // The side padding below the rounded corner: a point in the corner is outside the panel.
+        await userEvent.dblClick(switcher.element(), { position: { x: 5, y: 60 } });
         expect(map.getCenter()).toEqual(before);
     });
 });
@@ -732,7 +733,9 @@ describe('Glass over satellite imagery', () => {
         const glass = () => getComputedStyle(document.documentElement).getPropertyValue('--glass');
         const usual = glass();
         await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
-        await expect.poll(glass).not.toBe(usual);
+        // over a photo the panels are solid: the glass is the color of the cards
+        await expect.poll(glass).toBe(getComputedStyle(document.documentElement).getPropertyValue('--card'));
+        expect(glass()).not.toBe(usual);
         await page.getByRole('button', { name: 'Google Map', exact: true }).click();
         await expect.poll(glass).toBe(usual);
     });
