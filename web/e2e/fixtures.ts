@@ -208,6 +208,8 @@ interface Network {
     customWithoutCors(): void;
     // track storage (POST/GET /track/{key}) in memory: key → body
     storage: Map<string, string>;
+    // cards of short links that the page sent to the track storage: the key and the body of the form
+    cards: Map<string, Buffer>;
     // bodies of the requests to the elevation service (POST of «lat lng» lines); the answer is elevationAt by latitude
     elevationRequests: string[];
     // answer of the clone proxy for a URL (import by link): a fixture file or a status
@@ -285,24 +287,24 @@ export async function mapPoint(page: Page, { dx, dy }: MapOffset) {
     return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
 }
 
-// The link of «Copy link» after «Link copied»: the page address with nktl= of the key that the app stored in the track
-// storage stub (shareLink in src/tracks/share.ts). The tests do not read the link from the clipboard: Playwright gives
-// the clipboard permissions only in Chromium, and WebKit refuses navigator.clipboard.readText(). In Chromium the
+// «Copy link» waits for the card up to 6 s (CARD_LIMITS in src/share-card/route-card.ts), and the drawing without a GPU
+// is slow
+export async function linkCopied(page: Page) {
+    await expect(page.getByText('Link copied')).toBeVisible({ timeout: 15_000 });
+}
+
+// The link of «Copy link» after «Link copied» for one track: the short address with the key that the app stored in the
+// track storage stub (shortLink in src/tracks/short-link.ts). The tests do not read the link from the clipboard: Playwright
+// gives the clipboard permissions only in Chromium, and WebKit refuses navigator.clipboard.readText(). In Chromium the
 // clipboard must have the same link.
 export async function copiedLink(page: Page, network: Network) {
     const keys = [...network.storage.keys()];
     expect(keys, 'одна запись в хранилище после «Copy link»').toHaveLength(1);
-    const url = new URL(page.url());
-    // a link to one track has no `m=`: the map stands by the route (tracks/share.ts)
-    const kept = url.hash
-        .slice(1)
-        .split('&')
-        .filter((part) => part && !part.startsWith('m='));
-    url.hash = [...kept, `nktl=${keys[0]}`].join('&');
+    const link = `${new URL(page.url()).origin}/r/${keys[0]}`;
     if (page.context().browser()?.browserType().name() === 'chromium') {
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url.href);
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
     }
-    return url.href;
+    return link;
 }
 
 export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVisit: boolean }>({
@@ -375,6 +377,7 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                 engineLoads: 0,
                 cdnRequests: [],
                 storage: new Map(),
+                cards: new Map(),
                 elevationRequests: [],
                 proxyResponds: (url, response) => {
                     proxied.set(CORS_PROXY_URL + url.replace(/^(https?):\/\//, '$1/'), response);
@@ -540,6 +543,11 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                         return body === undefined
                             ? route.fulfill({ status: 404, body: 'not found', headers: cors })
                             : route.fulfill({ status: 200, body, contentType: 'text/plain', headers: cors });
+                    }
+                    if (url.startsWith(`${TRACKS_STORAGE}/card/`)) {
+                        const key = url.slice(`${TRACKS_STORAGE}/card/`.length);
+                        network.cards.set(key, route.request().postDataBuffer() ?? Buffer.alloc(0));
+                        return route.fulfill({ status: 200, body: '', headers: cors });
                     }
                     if (url === ELEVATION_SERVER && route.request().method() === 'POST') {
                         const body = route.request().postData() ?? '';

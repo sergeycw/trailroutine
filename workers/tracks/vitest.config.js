@@ -47,6 +47,7 @@ export default defineConfig({
                 ratelimits: {
                     RATE_LIMITER: {namespace_id: '1003', simple: {limit: 3, period: 60}},
                     WRITE_RATE_LIMITER: {namespace_id: '1006', simple: {limit: 2, period: 60}},
+                    CARD_RATE_LIMITER: {namespace_id: '1012', simple: {limit: 2, period: 60}},
                 },
             },
         }),

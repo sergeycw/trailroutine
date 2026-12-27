@@ -95,6 +95,7 @@ flowchart LR
     subgraph pages["Pages nakarte-routing"]
         static["Static files build/"]
         fwasm["Function brouter-wasm"]
+        fr["Function r"]
         ftiles["Function tiles"]
     end
 
@@ -125,7 +126,8 @@ flowchart LR
     fwasm -->|"ASSETS.fetch"| static
     engine -->|"Range /tiles/*.rd5"| ftiles
     ftiles -->|"get with range"| r2tiles
-    fwasm & ftiles -->|"_middleware: service binding GUARD,<br/>limit by IP"| guard
+    fr -->|"cards/{key}.json, .jpg"| r2tracks
+    fwasm & ftiles & fr -->|"_middleware: service binding GUARD,<br/>limit by IP"| guard
     spa -->|"POST, GET /track/{key}"| tracks
     spa -->|"POST /feedback, multipart"| feedback
     feedback -->|"send_email, Email Routing"| mail(["Owner's mailbox"])
@@ -133,7 +135,7 @@ flowchart LR
     account --> d1account
     account -->|"OAuth"| google["Google"]
     account -->|"send_email, Email Sending"| usermail(["User's mailbox"])
-    tracks -->|"tracks/{key}"| r2tracks
+    tracks -->|"tracks/{key}, cards/{key}.*"| r2tracks
     spa -->|"POST /"| elev
     elev -->|"range dem3/*"| r2elev
     spa -->|"GET, HEAD /{https}/{host}/…"| proxy
@@ -189,6 +191,7 @@ Each component and each connection, with the file that confirms it. All diagrams
 | Pages project `nakarte-routing` | static files `build/` (the app in the root, the engine files in `brouter-wasm/`, the `/next/` redirect from `_redirects`) and Pages Functions, addresses `trailroutine.com` (custom domain, a proxied CNAME in the zone of the same account) and `nakarte-routing.pages.dev` | [wrangler.toml](../../wrangler.toml), [_redirects](../../web/public/_redirects) |
 | Pages Function `tiles` | BRouter tiles `/tiles/*` from R2 with Range; code in `workers/tiles` | [functions/tiles](../../functions/tiles/[[path]].js), [workers/tiles/src/index.js](../../workers/tiles/src/index.js) |
 | Pages Function `brouter-wasm` | Range for the engine files (jar, profiles) on top of the Pages static files | [functions/brouter-wasm](../../functions/brouter-wasm/[[path]].js) |
+| Pages Function `r` | page of a shared route: Open Graph tags and the picture for messengers | [functions/r](../../functions/r/[[path]].js) |
 | Worker `nakarte-guard` | rate counter for Pages Functions, closed from outside (`workers_dev = false`) | [workers/guard/wrangler.toml](../../workers/guard/wrangler.toml), [index.js](../../workers/guard/src/index.js), [client.js](../../workers/guard/src/client.js) |
 | Worker `nakarte-cors-proxy` | CORS proxy, Strava heatmap cookies, Tracestrack key (`TRACESTRACK_KEY`) | [workers/cors-proxy/wrangler.toml](../../workers/cors-proxy/wrangler.toml), [index.js](../../workers/cors-proxy/src/index.js), [strava.js](../../workers/cors-proxy/src/strava.js), [tracestrack.js](../../workers/cors-proxy/src/tracestrack.js) |
 | Worker `nakarte-tracks` | track storage for `nktl=` | [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml), [index.js](../../workers/tracks/src/index.js) |
@@ -197,7 +200,7 @@ Each component and each connection, with the file that confirms it. All diagrams
 | D1 `trailroutine-account` | accounts (also closed ones), sessions, codes and counters of the sign-in, saved routes | [migrations](../../workers/account/migrations) |
 | Worker `nakarte-elevation` | elevation API (`POST /`), Rust → wasm; no elevation tiles | [workers/elevation/wrangler.toml](../../workers/elevation/wrangler.toml), [http.rs](../../workers/elevation/core/src/http.rs) |
 | R2 `nakarte-tiles` | BRouter tiles `*.rd5`, sync `manifest.json`, the places of the map `places.pmtiles` ([scripts/places](../../scripts/places/build.mjs)), the main trails `trails.pmtiles` ([scripts/trails](../../scripts/trails/build.mjs)) | [wrangler.toml](../../wrangler.toml), [brouter-tiles-sync.mjs](../../scripts/brouter-tiles-sync.mjs) |
-| R2 `nakarte-tracks` | objects `tracks/{key}` | [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml) |
+| R2 `nakarte-tracks` | objects `tracks/{key}`, cards of routes `cards/{key}.json` and `cards/{key}.jpg` | [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml) |
 | R2 `nakarte-elevation` | degree objects `dem3/N43E042` | [grid.rs](../../workers/elevation/core/src/grid.rs), [elevation.md](elevation.md#data-in-r2-nakarte-elevation) |
 | BRouter in docker | `ghcr.io/abrensch/brouter:nightly` on `127.0.0.1:17777` | [docker-compose.yml](../../docker-compose.yml) |
 | Dev server | 8769 for `npm run dev` and `npm run dev:clone` from `web/`, 4173 for `vite preview` | [web/package.json](../../web/package.json), [vite.config.ts](../../web/vite.config.ts), `../.claude/launch.json` (outside the repository) |
@@ -214,11 +217,13 @@ Each component and each connection, with the file that confirms it. All diagrams
 | browser → `functions/tiles` | `Range /tiles/places.pmtiles`: huts, campsites, water and viewpoints on the far zooms of the basemap `Of` | [far-places.ts](../../web/src/layers/far-places.ts) |
 | browser → `functions/tiles` | `Range /tiles/trails.pmtiles`: the main trails on the far zooms of the basemap `Of` | [far-trails.ts](../../web/src/layers/far-trails.ts) |
 | `functions/tiles` → R2 `nakarte-tiles` | `TILES.get(key, {range})`, `TILES.head` | [workers/tiles/src/index.js](../../workers/tiles/src/index.js) |
+| messenger, browser → `functions/r` | `GET /r/{key}`, `GET /r/{key}.jpg` | [functions/r](../../functions/r/[[path]].js) |
+| `functions/r` → R2 `nakarte-tracks` | `TRACKS.get` `cards/{key}.json`, `cards/{key}.jpg` | [functions/r](../../functions/r/[[path]].js), [wrangler.toml](../../wrangler.toml) |
 | `functions/*/_middleware.js` → `nakarte-guard` | `GUARD.fetch` with `X-Client-IP`, response `204` or `429` | [client.js](../../workers/guard/src/client.js), [wrangler.toml](../../wrangler.toml) (`[[services]]`) |
 | browser → CheerpJ CDN | `GET https://cjrtnc.leaningtech.com/4.3/loader.js`, then the JDK in parts | [config.ts](../../web/src/config.ts) (`routingEngineRuntimeUrl`) |
 | browser → BRouter in docker | `GET http://localhost:17777/brouter?lonlats=…&profile=…&format=geojson` | [router.ts](../../web/src/routing/router.ts), [brouter.ts](../../web/src/routing/brouter.ts), [config.ts](../../web/src/config.ts) (`routingServer`) |
-| browser → `nakarte-tracks` | `POST /track/{key}`, `GET /track/{key}` | [share.ts](../../web/src/tracks/share.ts), [links.ts](../../web/src/tracks/links.ts) |
-| `nakarte-tracks` → R2 `nakarte-tracks` | `head`/`put`/`get` `tracks/{key}` | [workers/tracks/src/index.js](../../workers/tracks/src/index.js) |
+| browser → `nakarte-tracks` | `POST /track/{key}`, `GET /track/{key}`, `POST /card/{key}` | [share.ts](../../web/src/tracks/share.ts), [links.ts](../../web/src/tracks/links.ts) |
+| `nakarte-tracks` → R2 `nakarte-tracks` | `head`/`put`/`get` `tracks/{key}`, `cards/{key}.*` | [workers/tracks/src/index.js](../../workers/tracks/src/index.js) |
 | browser → `trailroutine-feedback` | `POST /feedback`, `multipart/form-data`: email, message, context, files | [send.ts](../../web/src/feedback/send.ts) |
 | `trailroutine-feedback` → owner's mailbox | `EMAIL.send()`, from `feedback@trailroutine.com`, Reply-To of the user | [workers/feedback/src/index.js](../../workers/feedback/src/index.js) |
 | browser → `trailroutine-account` | `/auth/*` and `/routes`, the operations and answers are in the designs [add-sign-in](../../openspec/changes/archive/2026-12-25-add-sign-in/design.md) and [add-account-routes](../../openspec/changes/archive/2026-12-25-add-account-routes/design.md); the app calls it only in a browser that had a sign-in (design [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md)) | [index.js](../../workers/account/src/index.js), [config.ts](../../web/src/config.ts) (`accountUrl`), [api.ts](../../web/src/account/api.ts) |

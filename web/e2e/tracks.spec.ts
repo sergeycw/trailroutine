@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseHash } from '../src/state/hash.ts';
-import { closeSharedRoute, copiedLink, expect, openTracks, test } from './fixtures.ts';
+import { closeSharedRoute, copiedLink, expect, linkCopied, openTracks, test } from './fixtures.ts';
 
 // The test titles are the scenarios of the specs tracks and track-files (openspec/specs/tracks,
 // openspec/specs/track-files). The track storage and the proxy are in memory (e2e/fixtures.ts), the tests do not go to
@@ -71,9 +71,9 @@ test('Ссылка готова', async ({ page, context, browser, browserName, 
     await openTracks(page);
     await page.getByRole('button', { name: 'Tracks menu' }).click();
     await page.getByRole('menuitem', { name: 'Copy link for all tracks' }).click();
-    await expect(page.getByText('Link copied')).toBeVisible();
+    await linkCopied(page);
     const link = await copiedLink(page, network);
-    expect(new URL(link).hash).toMatch(/nktl=[\w-]{22}$/);
+    expect(new URL(link).pathname).toMatch(/^\/r\/[\w-]{22}$/);
     // the link opens the same tracks for a different user; a tab of the same browser would add them to the
     // autosaved ones (spec tracks, «Треки из адреса дополняют сохранённые»)
     const other = await browser.newContext();
@@ -100,16 +100,16 @@ test.describe('shared route', () => {
         await page.getByRole('menuitem', { name: 'Share route' }).click();
         await page.getByRole('textbox', { name: 'Description' }).fill('Steep at the start');
         await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
-        await expect(page.getByText('Link copied')).toBeVisible();
+        await linkCopied(page);
         const [key] = [...network.storage.keys()];
         if (browserName === 'chromium') {
-            expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`nktl=${key}$`));
+            expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/r/${key}$`));
         }
         const other = await browser.newContext();
         try {
             await network.attach(other);
             const second = await other.newPage();
-            await second.goto(new URL(`#l=O&nktl=${key}`, page.url()).href);
+            await second.goto(new URL(`/r/${key}`, page.url()).href);
             const panel = second.getByRole('complementary', { name: 'Shared route' });
             await expect(panel.getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
             await expect(panel.getByText('Steep at the start')).toBeVisible();

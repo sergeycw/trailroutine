@@ -1,4 +1,4 @@
-# Track storage: the `nktl=` link
+# Track storage: the `/r/<key>` and `nktl=` links
 
 One level up: [overview](README.md#overview), block ⑤.
 
@@ -29,13 +29,18 @@ sequenceDiagram
     end
     alt 200
         W-->>APP: 200
-        APP->>U: address with #nktl=key in the clipboard, «Link copied»<br/>(clipboard not available — a window with the link)
+        opt one route
+            APP->>W: POST /card/{key}, FormData: title, description, picture
+            W->>R2: put cards/{key}.json, cards/{key}.jpg
+        end
+        APP->>U: /r/key for one route, #nktl=key for several tracks,<br/>«Link copied» (clipboard not available — a window with the link)
     else 400, 403, 413, 429 or network
         W-->>APP: error
         APP->>U: «Error making link: …», no link
     end
     U-->>V: sends the link
-    V->>APP2: opens the address with #nktl=key
+    V->>APP2: opens /r/key or the address with #nktl=key
+    APP2->>APP2: openShortLink: /r/key becomes /#nktl=key
     APP2->>APP2: sync.ts reads nktl and removes it from the address → loadTrackParam
     APP2->>W: GET /track/{key}, no credentials
     W->>R2: get tracks/{key}
@@ -47,9 +52,18 @@ sequenceDiagram
 - The link goes to the clipboard only after a `200` from the storage. The app gives the clipboard a promise of the text. If the `POST` fails, the user has no link but gets a notice. Why: archive add-web-tracks, ["The link comes after the storage response"](../../openspec/changes/archive/2026-10-08-add-web-tracks/design.md#ссылка--после-ответа-хранилища).
 - The key is a hash of the content, so the object does not change, and a second write is not necessary. The Worker calculates the key with the same `blueimp-md5` as the client ([key.js](../../workers/tracks/src/key.js), `trackKey` in [share.ts](../../web/src/tracks/share.ts)).
 - The route markup goes into the link as an optional segment field in the `nktk` string version 4 (schema: [nktk.proto](../../web/src/tracks/nktk.proto), [route-editor.md](route-editor.md)). The Worker does not parse the body. The app reads all `nktk` versions from 1 to 4 ([nktk.ts](../../web/src/tracks/nktk.ts)): the links that users already have and the storage objects depend on them.
-- The link address is the current app address without the search (`q`, `r`) and without the track parameters; `nktl` takes their place (`shareLink`).
+- A link to exactly one route is `/r/<key>` without other parameters ([short-link.ts](../../web/src/tracks/short-link.ts)). A link to several tracks is the current app address without the search (`q`, `r`) and without the track parameters; `nktl` takes their place (`shareLink`). The two forms use the same key and the same object.
 - The `nktl=` links that users already have depend on this storage. This is important when the Workers get new names: [backlog, "Global direction"](../../openspec/backlog.md#глобальное-направление-полная-автономия).
+
+## Card in messengers
+
+A messenger does not see the fragment of an address, so a link to one route has the key in the path. The Pages Function [functions/r](../../functions/r/) answers `/r/<key>` with `index.html` and puts the Open Graph tags of the route into it; `/r/<key>.jpg` is the picture. The function reads `cards/{key}.json` and `cards/{key}.jpg` directly from R2 through the binding `TRACKS`. A route without a card gets the tags of the site.
+
+- The browser of the author draws the picture ([share-card/](../../web/src/share-card/)): the `Of` basemap with the line, and the elevation profile below. No server draws maps.
+- A messenger keeps the first preview that it gets, so the app uploads the card before the link goes to the clipboard. It waits for 6 s at most (`CARD_LIMITS` in [route-card.ts](../../web/src/share-card/route-card.ts)). A card that fails does not stop the link.
+- The first card of a key stays; only a missing picture can come later ([card.js](../../workers/tracks/src/card.js)). Nobody can change the preview of a link that is already sent.
+- Why: archive [add-messenger-card](../../openspec/changes/archive/2026-12-27-add-messenger-card/design.md).
 
 ## Checked against
 
-[web/src/tracks/share.ts](../../web/src/tracks/share.ts) (`shareBody`, `trackKey`, `shareLink`, `storeTracks`), [web/src/tracks/actions.ts](../../web/src/tracks/actions.ts) (`copyLink`), [web/src/tracks/links.ts](../../web/src/tracks/links.ts) (`fromStorage`, `loadTrackParam`), [web/src/tracks/nktk.ts](../../web/src/tracks/nktk.ts) (`saveNktk`, `parseNktkSequence`), [web/src/state/sync.ts](../../web/src/state/sync.ts), [workers/tracks/src/index.js](../../workers/tracks/src/index.js), [workers/tracks/src/key.js](../../workers/tracks/src/key.js), [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml).
+[web/src/tracks/share.ts](../../web/src/tracks/share.ts) (`shareBody`, `trackKey`, `shareLink`, `storeTracks`), [web/src/tracks/actions.ts](../../web/src/tracks/actions.ts) (`copyLink`, `createRouteCards`), [web/src/tracks/short-link.ts](../../web/src/tracks/short-link.ts), [web/src/share-card/route-card.ts](../../web/src/share-card/route-card.ts), [functions/r/](../../functions/r/), [web/src/tracks/links.ts](../../web/src/tracks/links.ts) (`fromStorage`, `loadTrackParam`), [web/src/tracks/nktk.ts](../../web/src/tracks/nktk.ts) (`saveNktk`, `parseNktkSequence`), [web/src/state/sync.ts](../../web/src/state/sync.ts), [workers/tracks/src/index.js](../../workers/tracks/src/index.js), [workers/tracks/src/key.js](../../workers/tracks/src/key.js), [workers/tracks/wrangler.toml](../../workers/tracks/wrangler.toml).

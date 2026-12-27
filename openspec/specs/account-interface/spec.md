@@ -166,7 +166,7 @@ A route of the list SHALL have a menu with `Rename`, `Copy link` and `Delete fro
 #### Scenario: Copy a link
 
 - **WHEN** the user presses `Copy link` of a route
-- **THEN** the clipboard has a link with `nktl=`, and the route does not appear on the map
+- **THEN** the clipboard has the short link `/r/<key>`, and the route does not appear on the map
 
 #### Scenario: Delete a route
 

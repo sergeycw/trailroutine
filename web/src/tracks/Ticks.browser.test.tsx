@@ -3,6 +3,7 @@ import type { Map as MaplibreMap } from 'maplibre-gl';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
+import { config } from '@/config';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
 import { click, features, P, pressEscape, waypoints } from '@/test/map-events';
@@ -73,8 +74,11 @@ describe('Отметки расстояния', () => {
 
     test('Отметки в ссылке', async () => {
         const stored: string[] = [];
-        const fetchFn: typeof fetch = async (_input, init) => {
-            stored.push(String(init?.body));
+        const fetchFn: typeof fetch = async (input, init) => {
+            // the link also asks for elevations and uploads its card
+            if (String(input).startsWith(`${config.tracksStorageServer}/track/`)) {
+                stored.push(String(init?.body));
+            }
             return new Response('', { status: 200 });
         };
         const { map } = await renderApp(tiles, VIEW, {

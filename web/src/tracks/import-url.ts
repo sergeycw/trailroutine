@@ -5,6 +5,7 @@ import { parseTrackUrlData } from './nktk';
 import { parseGeoFile } from './parsers';
 import { parseGpxText } from './parsers/gpx';
 import { decodeXml } from './parsers/text';
+import { shortLinkKey } from './short-link';
 import { fetchOrNull, proxied, type TrackSources } from './sources';
 
 // Track import by link (services/ of the old client). The services go in its order, without Strava, Garmin Connect
@@ -88,6 +89,16 @@ const nakarteUrl: Service = (url) => {
             params.map(([key, values]) => loadTrackParam(key as Parameters<typeof loadTrackParam>[0], values, sources)),
         ).then((loaded) => loaded.flat()),
     );
+};
+
+// Our short link /r/<key> of one route, on both of our hosts
+const ourShortLink: Service = (url) => {
+    const match = /^(?:https?:\/\/)?(?:trailroutine\.com|nakarte-routing\.pages\.dev)(\/r\/[^?#]*)/u.exec(url);
+    const key = match && shortLinkKey(match[1]);
+    if (!key) {
+        return null;
+    }
+    return link(TRACKS_FROM_LINK, (sources) => loadTrackParam('nktl', [key], sources));
 };
 
 const osm: Service = (url) => {
@@ -227,7 +238,16 @@ const anyFile: Service = (url) => {
     );
 };
 
-const SERVICES: Service[] = [yandexRuler, nakarteTrack, nakarteUrl, osm, tracedetrail, sportsTracker, anyFile];
+const SERVICES: Service[] = [
+    yandexRuler,
+    nakarteTrack,
+    nakarteUrl,
+    ourShortLink,
+    osm,
+    tracedetrail,
+    sportsTracker,
+    anyFile,
+];
 
 // Services whose tracks do not open by link (checked 2026-11-07, change explain-track-link-sources): Strava, Garmin
 // Connect and Wikiloc need a login or a browser (the owner's decision, archive record-new-ui-decisions), plotaroute
