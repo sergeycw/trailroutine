@@ -22,6 +22,13 @@ function track(fields: Partial<Track> = {}): Track {
 }
 
 describe('трек → запись → трек', () => {
+    test('Description stays in the track', () => {
+        const [restored] = fromSaved(toSaved([track({ description: 'Take water', segments: [[A, C]] })])) ?? [];
+        expect(restored.description).toBe('Take water');
+        const [plain] = fromSaved(toSaved([track({ segments: [[A, C]] })])) ?? [];
+        expect(plain.description).toBeUndefined();
+    });
+
     test('точные координаты, разметка, видимость, цвет и отметки', () => {
         const saved = toSaved([
             track({

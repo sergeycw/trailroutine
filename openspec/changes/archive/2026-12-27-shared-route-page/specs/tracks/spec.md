@@ -46,7 +46,7 @@ several tracks SHALL NOT open the panel.
 
 ### Requirement: Actions of the route panel
 
-«Edit a copy» SHALL close the panel and start the edit of the line. «GPX» SHALL save the file, and «Share» SHALL copy a
+«Edit a copy» SHALL close the panel and start the edit of the line. «GPX» SHALL save the file, and «Copy link» SHALL copy a
 link with the same description. The close button SHALL show the card of the track. The selection of another track SHALL
 close the panel. «Show description» in the «More» menu of the card SHALL open the panel of a track with a description.
 
@@ -81,7 +81,7 @@ stay visible.
 
 ### Requirement: Ссылка на треки после ответа хранилища
 
-«Copy link» SHALL сначала сохранять треки в хранилище клона (`POST /track/{key}`, ключ — base64url от md5 тела, тело — строки `nktk` версии 4 через `/`) и SHALL отдавать ссылку `nktl={key}` пользователю только после ответа `200`. Ссылка SHALL содержать текущий адрес приложения без `q=` и `r=` и с `nktl=`. Ссылка на один трек SHALL быть и без `m=`. Ошибка хранилища SHALL давать сообщение `Error making link: …` без ссылки; ответ `413` — `Error making link: track is too big`. Без треков SHALL показываться `No tracks to copy`.
+«Copy link» SHALL сначала сохранять треки в хранилище клона (`POST /track/{key}`, ключ — base64url от md5 тела, тело — строки `nktk` версии 4 через `/`) и SHALL отдавать ссылку `nktl={key}` пользователю только после ответа `200`. Ссылка SHALL содержать текущий адрес приложения без `q=` и `r=` и с `nktl=`. Ссылка на один трек SHALL быть и без `m=`. Ошибка хранилища SHALL давать сообщение `Error making link: …` без ссылки. Без треков SHALL показываться `No tracks to copy`.
 
 #### Scenario: Ссылка готова
 

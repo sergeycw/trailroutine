@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { copiedLink, expect, type MapOffset, mapPoint, openTracks, test } from './fixtures.ts';
+import { closeSharedRoute, copiedLink, expect, type MapOffset, mapPoint, openTracks, test } from './fixtures.ts';
 
 // Autosave with a real page reload and the real Chromium IndexedDB (each test has its own context, so its own
 // database). The test titles are the scenarios of the specs route-editing and tracks. The engine is the CheerpJ stub
@@ -142,6 +142,7 @@ test('Ссылка при сохранённом списке', async ({ page, n
     // a new document, not a hash change: about:blank between the navigations
     await page.goto('about:blank');
     await page.goto('./#l=O&nktl=narikalanarikalanarik1');
+    await closeSharedRoute(page);
     await expect(await trackNames(page)).toHaveCount(2);
     expect(
         await (await trackNames(page)).evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label'))),
@@ -257,7 +258,10 @@ test('Открытие ссылки', async ({ page, context, browser, browserNa
     try {
         await network.attach(other);
         const second = await other.newPage();
-        await second.goto(link);
+        // the link has no view of its own, and START and FINISH are places of VIEW
+        const view = new URL(VIEW, page.url()).hash.slice(1);
+        await second.goto(link.replace('#', `#${view}&`));
+        await closeSharedRoute(second);
         await expect(await trackNames(second)).toHaveCount(1);
         await expect.poll(() => kilometers(second)).toBeGreaterThan(2);
         await expectRerouted(second, network.engineLoads, network);

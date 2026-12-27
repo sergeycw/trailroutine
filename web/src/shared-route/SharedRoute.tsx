@@ -147,7 +147,13 @@ function Content({ track, onShowPoint }: { track: Track; onShowPoint: (point: Wa
             <div className="flex items-start gap-2">
                 <h2 className="min-w-0 flex-1 break-words font-semibold text-xl leading-tight">{track.name}</h2>
                 <LabelTooltip label="Close" side="bottom">
-                    <Button size="icon-sm" variant="ghost" className="-mt-1 -mr-1" aria-label="Close" onClick={onClose}>
+                    <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        className="-mt-1 -mr-1 touch:-mt-2.5"
+                        aria-label="Close"
+                        onClick={onClose}
+                    >
                         <XIcon />
                     </Button>
                 </LabelTooltip>
@@ -268,7 +274,7 @@ function Sheet({
             <button
                 type="button"
                 aria-label="Resize the panel"
-                className="flex h-7 shrink-0 touch-none items-center justify-center"
+                className="flex h-7 shrink-0 touch-none items-center justify-center touch:h-11"
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerEnd}

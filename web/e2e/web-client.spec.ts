@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from '@playwright/test';
 import { parseRedirects, resolveRedirect } from '../vite/redirects.ts';
-import { expect, openTracks, test } from './fixtures.ts';
+import { closeSharedRoute, expect, openTracks, test } from './fixtures.ts';
 
 // The test titles are the scenarios of the spec web-client (openspec/specs/web-client/spec.md).
 
@@ -160,6 +160,9 @@ test.describe('старые ссылки', () => {
         for (const [hash, name] of TRACK_LINKS) {
             await page.goto('about:blank');
             await page.goto(`/${hash}`);
+            if (hash.includes('nktl=')) {
+                await closeSharedRoute(page);
+            }
             await openTracks(page);
             await expect(
                 page.getByRole('list', { name: 'Tracks' }).getByRole('button', { name, exact: true }).first(),

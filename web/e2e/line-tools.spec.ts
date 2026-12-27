@@ -1,5 +1,5 @@
 import { devices, type Page } from '@playwright/test';
-import { copiedLink, expect, type MapOffset, mapPoint, openTracks, test } from './fixtures.ts';
+import { closeSharedRoute, copiedLink, expect, type MapOffset, mapPoint, openTracks, test } from './fixtures.ts';
 
 // Line tools and track points on the clone build: a real reload, IndexedDB and «Copy link» in a different browser
 // context. The engine is the CheerpJ stub (e2e/fixtures.ts), its route goes to the side of the straight line. The test
@@ -179,6 +179,7 @@ test('Ссылка после склейки', async ({ page, context, browser, 
         await network.attach(other);
         const second = await other.newPage();
         await second.goto(link);
+        await closeSharedRoute(second);
         await expect.poll(() => saved(second)).toEqual(joined);
         expect(await kilometers(second)).toBeCloseTo(await kilometers(page), 1);
     } finally {

@@ -4,7 +4,7 @@ import type { SegmentRoute } from '@/routing/line';
 import oldLinksText from '@/state/fixtures/old-links.txt?raw';
 import { parseHash } from '@/state/hash';
 import reference from './fixtures/nktk-old.json';
-import type { GeoData } from './model';
+import { DESCRIPTION_LIMIT, type GeoData } from './model';
 import {
     ARC_UNIT,
     decodeBase64Url,
@@ -373,5 +373,24 @@ describe('испорченные строки', () => {
         const parsed = parseNktk(text);
         expect(parsed).toHaveLength(1);
         expect(parsed[0].error).toBe('CORRUPT');
+    });
+});
+
+describe('description of a route', () => {
+    const route = { name: 'Omalo', segments: [], points: [{ lat: 41.7, lng: 44.8, name: 'A' }], color: 0 };
+
+    test('round trip, lines and letters of all alphabets stay', () => {
+        const description = 'Steep at the start.\nВода у ручья 💧';
+        expect(parseNktk(saveNktk({ ...route, description }))[0].description).toBe(description);
+    });
+
+    test('no description: the string is the same as before the field', () => {
+        expect(saveNktk({ ...route, description: '' })).toBe(saveNktk(route));
+        expect(parseNktk(saveNktk(route))[0].description).toBeUndefined();
+    });
+
+    test('a longer description of a foreign link is cut', () => {
+        const [parsed] = parseNktk(saveNktk({ ...route, description: 'a'.repeat(DESCRIPTION_LIMIT + 1) }));
+        expect(parsed.description).toHaveLength(DESCRIPTION_LIMIT);
     });
 });
