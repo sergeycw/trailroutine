@@ -223,6 +223,18 @@ describe('Place of the route panel', () => {
         }
     });
 
+    test('Scale and attribution under a tall panel', async () => {
+        const [width] = WINDOW;
+        await page.viewport(width, 460);
+        await open([{ ...ROUTE, description: 'A long day.\n'.repeat(60) }]);
+        const { left, bottom } = panel().element().getBoundingClientRect();
+        for (const name of ['.maplibregl-ctrl-scale', '.maplibregl-ctrl-attrib']) {
+            const box = document.querySelector(name)?.getBoundingClientRect();
+            expect(box?.left).toBeLessThan(left + 20);
+            expect(box?.top).toBeGreaterThan(bottom);
+        }
+    });
+
     // MapLibre sends load only after all tiles of the start view: the map must not wait for it
     test('Slow tiles of the start view: the map is at the route before they come', async () => {
         const release = tiles.hold(/./);

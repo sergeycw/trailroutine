@@ -193,12 +193,12 @@ function Content({ track, onShowPoint }: { track: Track; onShowPoint: (point: La
 }
 
 function SidePanel({ children }: { children: ReactNode }) {
-    // the attribution at the bottom left moves out from under the panel
-    useRootVariable('--left-inset', 'calc(min(25rem, 50vw) + 0.75rem)');
+    // The scale and the attribution stay at the left edge of the map: the full height of the panel leaves 5.25rem at the
+    // bottom for the two of them (72 px, index.css) and a gap of 12 px
     return (
         <aside
             aria-label="Shared route"
-            className="absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-1.5rem-var(--bottom-inset))] w-[min(25rem,50vw)] flex-col gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-background p-5 shadow-lg"
+            className="absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-6rem-var(--bottom-inset))] w-[min(25rem,50vw)] flex-col gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-background p-5 shadow-lg"
         >
             {children}
         </aside>
