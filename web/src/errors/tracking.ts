@@ -62,7 +62,10 @@ export function startErrorTracking(dsn: string, origin = window.location.origin)
             mcp: { inputs: false, outputs: false },
             databaseQueryData: false,
             queues: false,
-        },
+            stackFrameVariables: false,
+            frameContextLines: 0,
+            // the type check fails when an update of the SDK adds a category: decide on it here
+        } satisfies Sentry.ExhaustiveDataCollection,
         beforeSend,
         beforeBreadcrumb: keepBreadcrumb,
     });
