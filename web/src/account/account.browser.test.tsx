@@ -374,7 +374,7 @@ describe('Saved routes', () => {
         await openSaved();
         await routeMenu('Juta', 'Copy link');
         await expect.poll(() => copied).toHaveLength(1);
-        expect(copied[0]).toContain('nktl=');
+        expect(copied[0]).toMatch(/\/r\/[\w-]{22}$/u);
         expect(trackCard().query()).toBeNull();
     });
 

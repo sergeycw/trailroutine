@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTrackActions } from '@/tracks/actions-context';
@@ -8,6 +8,8 @@ import { DESCRIPTION_LIMIT, type Track } from '@/tracks/model';
 // keeps the text for the next link.
 export function ShareRouteDialog({ track, onClose }: { track: Track; onClose: () => void }) {
     const actions = useTrackActions();
+    // the card takes seconds to draw: it starts while the author writes the description
+    useEffect(() => actions.prepareCard(track), [actions, track]);
     const [text, setText] = useState(track.description ?? '');
     const formId = useId();
     const onSubmit = (event: FormEvent) => {

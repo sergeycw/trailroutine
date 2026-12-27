@@ -1,5 +1,14 @@
 import { devices, type Page } from '@playwright/test';
-import { closeSharedRoute, copiedLink, expect, type MapOffset, mapPoint, openTracks, test } from './fixtures.ts';
+import {
+    closeSharedRoute,
+    copiedLink,
+    expect,
+    linkCopied,
+    type MapOffset,
+    mapPoint,
+    openTracks,
+    test,
+} from './fixtures.ts';
 
 // Line tools and track points on the clone build: a real reload, IndexedDB and «Copy link» in a different browser
 // context. The engine is the CheerpJ stub (e2e/fixtures.ts), its route goes to the side of the straight line. The test
@@ -171,7 +180,7 @@ test('Ссылка после склейки', async ({ page, context, browser, 
 
     await page.getByRole('button', { name: 'Tracks menu' }).click();
     await page.getByRole('menuitem', { name: 'Copy link for all tracks' }).click();
-    await expect(page.getByText('Link copied')).toBeVisible();
+    await linkCopied(page);
     const link = await copiedLink(page, network);
     // a different user: own IndexedDB, the same track storage
     const other = await browser.newContext();

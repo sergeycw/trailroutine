@@ -278,7 +278,10 @@ describe('Street View в адресе', () => {
 describe('Street View в ссылке', () => {
     test('Copy link сохраняет n2=', async () => {
         let copied: string | null = null;
-        const nktk = saveNktk({ name: 'Walk', segments: [[P(41.69, 44.776), P(41.692, 44.784)]], points: [] });
+        // only a link to several tracks has other parameters: a link to one route is /r/<key>
+        const nktk = ['Walk', 'Back']
+            .map((name) => saveNktk({ name, segments: [[P(41.69, 44.776), P(41.692, 44.784)]], points: [] }))
+            .join('/');
         await render(`&nktk=${nktk}&n2=_g/g/41.693000/44.780000/90.0/0.0/1.0`, {
             fetch: async () => new Response('', { status: 200 }),
             writeClipboard: async (text) => {
@@ -286,8 +289,8 @@ describe('Street View в ссылке', () => {
             },
         });
         await expect.element(panorama()).toBeVisible();
-        await page.getByRole('button', { name: 'Actions for Walk' }).click();
-        await page.getByRole('menuitem', { name: 'Copy link for track', exact: true }).click();
+        await page.getByRole('button', { name: 'Tracks menu' }).click();
+        await page.getByRole('menuitem', { name: 'Copy link for all tracks' }).click();
         await expect.poll(() => copied).toContain('n2=_g/g/41.693000/44.780000/90.0/0.0/1.0');
     });
 

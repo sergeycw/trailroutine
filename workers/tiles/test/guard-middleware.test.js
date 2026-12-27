@@ -4,6 +4,7 @@
 import {describe, expect, it} from 'vitest';
 
 import {onRequest as brouterWasm} from '../../../functions/brouter-wasm/_middleware.js';
+import {onRequest as sharedLink} from '../../../functions/r/_middleware.js';
 import {onRequest as tiles} from '../../../functions/tiles/_middleware.js';
 
 function guard(status) {
@@ -38,6 +39,7 @@ describe('guard middleware', () => {
     for (const [name, middleware] of [
         ['tiles', tiles],
         ['brouter-wasm', brouterWasm],
+        ['r', sharedLink],
     ]) {
         it(`${name}: answers 429 over the limit without calling the function`, async () => {
             const GUARD = guard(429);

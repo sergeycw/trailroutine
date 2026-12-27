@@ -95,12 +95,35 @@ describe('Share route', () => {
         await openShareDialog();
         await description().fill('Steep at the start');
         await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
-        await expect.poll(() => clipboard).toMatch(/nktl=[\w-]{22}$/u);
+        await expect.poll(() => clipboard).toMatch(/\/r\/[\w-]{22}$/u);
         const body = stored.get(clipboard.slice(-22)) ?? '';
         expect(parseNktk(body)[0].description).toBe('Steep at the start');
         await cleanup();
-        await renderApp(tiles, new URL(clipboard).hash, { fetch, tracksOpen: false });
+        await renderApp(tiles, `#nktl=${clipboard.slice(-22)}`, { fetch, tracksOpen: false });
         await expect.element(panel().getByText('Steep at the start')).toBeVisible();
+    });
+
+    test('Card fails', async () => {
+        let clipboard = '';
+        const { fetch } = backend();
+        const cards: string[] = [];
+        await renderApp(tiles, `#l=O&nktk=${saveNktk(ROUTE)}`, {
+            fetch: async (input, init) => {
+                if (String(input).startsWith(`${config.tracksStorageServer}/card/`)) {
+                    cards.push(String(input));
+                    return new Response(null, { status: 500 });
+                }
+                return fetch(input, init);
+            },
+            tracksOpen: false,
+            writeClipboard: async (text) => {
+                clipboard = await text;
+            },
+        });
+        await openShareDialog();
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
+        await expect.element(page.getByText('Link copied')).toBeVisible();
+        expect(cards).toEqual([`${config.tracksStorageServer}/card/${clipboard.slice(-22)}`]);
     });
 
     test('Description stays in the track', async () => {

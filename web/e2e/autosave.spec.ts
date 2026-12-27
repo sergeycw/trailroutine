@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { closeSharedRoute, copiedLink, expect, type MapOffset, mapPoint, openTracks, test } from './fixtures.ts';
+import {
+    closeSharedRoute,
+    copiedLink,
+    expect,
+    linkCopied,
+    type MapOffset,
+    mapPoint,
+    openTracks,
+    test,
+} from './fixtures.ts';
 
 // Autosave with a real page reload and the real Chromium IndexedDB (each test has its own context, so its own
 // database). The test titles are the scenarios of the specs route-editing and tracks. The engine is the CheerpJ stub
@@ -251,7 +260,7 @@ test('Открытие ссылки', async ({ page, context, browser, browserNa
     await openTracks(page);
     await page.getByRole('button', { name: 'Tracks menu' }).click();
     await page.getByRole('menuitem', { name: 'Copy link for all tracks' }).click();
-    await expect(page.getByText('Link copied')).toBeVisible();
+    await linkCopied(page);
     const link = await copiedLink(page, network);
     // a different user: own IndexedDB, the same track storage
     const other = await browser.newContext();
@@ -260,7 +269,7 @@ test('Открытие ссылки', async ({ page, context, browser, browserNa
         const second = await other.newPage();
         // the link has no view of its own, and START and FINISH are places of VIEW
         const view = new URL(VIEW, page.url()).hash.slice(1);
-        await second.goto(link.replace('#', `#${view}&`));
+        await second.goto(`${link}#${view}`);
         await closeSharedRoute(second);
         await expect(await trackNames(second)).toHaveCount(1);
         await expect.poll(() => kilometers(second)).toBeGreaterThan(2);
