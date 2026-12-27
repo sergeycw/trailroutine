@@ -1,6 +1,6 @@
 import { Map as MapLibreMap, type MapRef } from '@vis.gl/react-maplibre';
 import type { RequestTransformFunction } from 'maplibre-gl';
-import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ProfileOnMap } from '@/elevation/ProfileOnMap';
 import { PROFILE_SOURCES } from '@/elevation/style';
 import { type LayerDef, OUTDOOR_CODE } from '@/layers/catalog';
@@ -17,6 +17,7 @@ import { PendingLegsOnMap } from '@/routing/PendingLegsOnMap';
 import { RoutingBadgeOnMap } from '@/routing/RoutingBadgeOnMap';
 import { ToolHintOnMap } from '@/routing/ToolHintOnMap';
 import { PlacemarkOnMap } from '@/search/PlacemarkOnMap';
+import { fitPadding, useSharedTrack } from '@/shared-route/shared';
 import { useAppStore } from '@/state/context';
 import { COVERAGE_LAYER } from '@/streetview/coverage';
 import { StreetViewOnMap } from '@/streetview/StreetViewOnMap';
@@ -61,11 +62,13 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     // floor, not round: at a fractional zoom, the step uses the smaller scale, so the marks are not closer than 15 mm
     const ticksZoom = useAppStore((state) => Math.floor(state.view.zoom));
     const mapRef = useRef<MapRef | null>(null);
+    const [mapCreated, setMapCreated] = useState(false);
     // react-maplibre gives the reference when the map is created (MapLibre loads lazily), after the first render,
     // so the outer reference is a callback ref, not useImperativeHandle
     const setMapRef = useCallback(
         (instance: MapRef | null) => {
             mapRef.current = instance;
+            setMapCreated(instance !== null);
             // the POI icons of OpenFreeMap Outdoor and the arrows of the tracks: the style has no sprite, the app draws
             // them on request. MapLibre 6
             // asks the resolver (the event styleimagemissing cannot add an image any more), and it is set before the
@@ -140,8 +143,11 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     }, [viewRequest]);
 
     // A "show the bounds" request can come before the map is created (tracks from the address load at the start, and
-    // MapLibre loads lazily): then onLoad applies it. appliedBounds prevents one request from applying twice.
+    // MapLibre loads lazily): then the creation of the map applies it. Do not wait for the load event: it comes after
+    // all tiles of the start view, and one slow tile kept the map away from the track for seconds. appliedBounds
+    // prevents one request from applying twice.
     const appliedBounds = useRef(0);
+    const shared = useSharedTrack() !== null;
     const fitRequestedBounds = useCallback(() => {
         const map = mapRef.current;
         if (!map || !boundsRequest || appliedBounds.current === boundsRequest.seq) {
@@ -155,10 +161,14 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 [west, south],
                 [east, north],
             ],
-            { maxZoom: 15, padding: 40, duration: 0 },
+            { maxZoom: boundsRequest.maxZoom ?? 15, padding: fitPadding(shared), duration: 0 },
         );
-    }, [boundsRequest]);
-    useEffect(fitRequestedBounds, [fitRequestedBounds]);
+    }, [boundsRequest, shared]);
+    useEffect(() => {
+        if (mapCreated) {
+            fitRequestedBounds();
+        }
+    }, [mapCreated, fitRequestedBounds]);
 
     return (
         // the right column is MapLibre controls: the quick layers (LayerSwitcher), under them the map buttons
@@ -183,7 +193,6 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                     // otherwise a two-finger gesture and Shift+arrows rotate and pitch the map
                     event.target.touchZoomRotate.disableRotation();
                     event.target.keyboard.disableRotation();
-                    fitRequestedBounds();
                 }}
                 style={{ width: '100%', height: '100%' }}
                 onMoveEnd={(event) => {

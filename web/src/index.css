@@ -366,6 +366,8 @@
    on a wide window, and then the column goes above the button (--profile-button-inset, while the button exists;
    design map-chrome) */
 .maplibregl-ctrl-bottom-left {
+    /* the panel of a shared route stands at the left edge (SharedRoute.tsx) */
+    left: var(--left-inset, 0px);
     bottom: calc(var(--bottom-inset) + 4px);
 }
 .maplibregl-ctrl-bottom-left:has(.maplibregl-compact-show) {

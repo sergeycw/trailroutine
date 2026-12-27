@@ -261,6 +261,14 @@ export async function openTracks(page: Page) {
     }
 }
 
+// A link to one route opens the panel of the route in the place of the top bar (src/shared-route): the tests that check
+// the list of tracks close it first
+export async function closeSharedRoute(page: Page) {
+    const panel = page.getByRole('complementary', { name: 'Shared route' });
+    await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+}
+
 // An offset in screen pixels from the center of the map canvas. The tests give their map points as offsets: with the
 // same view in the address, a point is at the same place on the map in each window of playwright.config.ts (Desktop
 // Chrome 1280×720, iPad Pro 11 834×1194).
@@ -285,7 +293,12 @@ export async function copiedLink(page: Page, network: Network) {
     const keys = [...network.storage.keys()];
     expect(keys, 'одна запись в хранилище после «Copy link»').toHaveLength(1);
     const url = new URL(page.url());
-    url.hash = [url.hash.slice(1), `nktl=${keys[0]}`].filter(Boolean).join('&');
+    // a link to one track has no `m=`: the map stands by the route (tracks/share.ts)
+    const kept = url.hash
+        .slice(1)
+        .split('&')
+        .filter((part) => part && !part.startsWith('m='));
+    url.hash = [...kept, `nktl=${keys[0]}`].join('&');
     if (page.context().browser()?.browserType().name() === 'chromium') {
         expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url.href);
     }

@@ -97,7 +97,7 @@ export function createTrackActions({
     // tracks whose GPX waits for the elevation API: a second press on «Save as GPX» does not give a second file
     const savingGpx = new Set<string>();
 
-    async function load(data: Promise<GeoData[]>, fitView = false): Promise<Track[]> {
+    async function load(data: Promise<GeoData[]>, fitView = false, asPage = false): Promise<Track[]> {
         state().changeLoadingTracks(1);
         try {
             const { tracks, messages } = prepareImport(await data);
@@ -105,6 +105,10 @@ export function createTrackActions({
             const added = state().addTracks(tracks);
             for (const message of messages) {
                 notify(message, 'error');
+            }
+            // before the fit of the map: the map leaves room for the panel
+            if (asPage && added.length === 1 && added[0].visible) {
+                state().setSharedRoute(added[0].id);
             }
             const bounds = fitView ? trackBounds(added) : null;
             if (bounds) {
@@ -127,13 +131,15 @@ export function createTrackActions({
             notify('No tracks to copy', 'error');
             return;
         }
-        await copyBody(Promise.resolve(shareBody(tracks, forceVisible)));
+        await copyBody(Promise.resolve(shareBody(tracks, forceVisible)), tracks.length !== 1);
     }
 
     // The body can come later (a route of the account loads first), but the clipboard gets its promise at once: Safari
     // accepts a write only in the task of the press
-    async function copyBody(body: Promise<string>) {
-        const link = body.then((text) => storeTracks(text, sources)).then((key) => shareLink(location(), key));
+    async function copyBody(body: Promise<string>, withView = false) {
+        const link = body
+            .then((text) => storeTracks(text, sources))
+            .then((key) => shareLink(location(), key, withView));
         let clipboard: Promise<void>;
         try {
             clipboard = writeClipboard(link);
@@ -197,6 +203,7 @@ export function createTrackActions({
             segments: track.segments.map((line) => line.map((p) => ({ ...p }))),
             points: track.points.map((p) => ({ ...p })),
             routes: track.segments.map((_, i) => settledRoute(track.routes?.[i])),
+            ...(track.description ? { description: track.description } : {}),
         });
     }
 
@@ -282,6 +289,8 @@ export function createTrackActions({
                     loaded.flat(),
                 ),
                 fitView,
+                // only a shared link opens the route panel: nktk= and nktu= are the old ways to pass a track
+                params.every(([key]) => key === 'nktl'),
             ),
         // new track from the visible ones: their segments and points, the name of the first visible track (the old
         // client asked for a name; here the user can change it with «Rename»)
@@ -385,6 +394,12 @@ export function createTrackActions({
         },
         saveKml: (track: Track) => save(() => exportTrack(track, 'kml')),
         copyTrackLink: (track: Track) => copyLink([track], true),
+        // «Copy link» of the dialog «Share route»: the track keeps the text, so the next link has it too
+        shareRoute: (track: Track, text: string) => {
+            const description = text.trim() || undefined;
+            state().updateTrack(track.id, { description });
+            return copyLink([{ ...track, description }], true);
+        },
         copyLinkOf: (body: Promise<string>) => copyBody(body),
         copyAllLink: () => copyLink(kept()),
         copyVisibleLink: () => copyLink(kept().filter((track) => track.visible)),

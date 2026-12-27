@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { config } from '@/config';
 import { cn } from '@/lib/utils';
+import { useSharedTrack } from '@/shared-route/shared';
 import { useAppStore } from '@/state/context';
 import type { ProfileData } from '@/state/store';
 import { formatLength } from '@/tracks/geometry';
@@ -132,6 +133,53 @@ function SlopeLegend() {
 // the targets of 44 px go over the panel margin and over the numbers: the header keeps its height, the graph too
 const TALL_TARGET = 'touch:-mt-2 touch:-mb-3';
 
+// The graph with the legend and the source of the data: the panel at the bottom and the panel of a shared route
+// (SharedRoute.tsx) show it. The parent gives the height.
+export function ProfileBody({ data }: { data: ProfileData | null }) {
+    const profile = useElevationProfile();
+    return (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
+            <div className="relative min-h-0 flex-1">
+                {data?.error && (
+                    <div
+                        className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 rounded-md bg-background/90 px-2 py-1 text-destructive text-xs"
+                        role="alert"
+                    >
+                        <span className="min-w-0 flex-1">Failed to get elevation data: {data.error}</span>
+                        <Button size="xs" variant="outline" onClick={profile.retry}>
+                            <RotateCwIcon />
+                            Retry
+                        </Button>
+                    </div>
+                )}
+                {data?.values ? (
+                    <ProfileGraph data={data} />
+                ) : (
+                    !data?.error && (
+                        <div className="flex h-full items-center justify-center text-muted-foreground text-xs">
+                            Loading elevation…
+                        </div>
+                    )
+                )}
+            </div>
+            <div className="flex items-center gap-2">
+                {/* the legend shows while the graph has a fill: without elevation data there are no sections */}
+                {data?.values && profileSections(data).length > 0 && <SlopeLegend />}
+                <a
+                    className="ml-auto truncate text-[10px] text-muted-foreground leading-none hover:underline"
+                    href={config.elevationsAttribution.url}
+                    // on a phone the label is cut next to the legend
+                    title={`Elevation data: ${config.elevationsAttribution.text}`}
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    Elevation data: {config.elevationsAttribution.text}
+                </a>
+            </div>
+        </div>
+    );
+}
+
 export function ElevationProfile() {
     const profile = useElevationProfile();
     const target = useAppStore((state) => state.profile);
@@ -141,7 +189,9 @@ export function ElevationProfile() {
     const stats = useStats(data);
     const [expanded, setExpanded] = useState(false);
     const { profileHeight, sideBySide } = useBottomPanels();
-    if (!target || !track) {
+    // the panel of a shared route has the graph in it
+    const shared = useSharedTrack() !== null;
+    if (!target || !track || shared) {
         return null;
     }
     const title =
@@ -225,45 +275,7 @@ export function ElevationProfile() {
                 </div>
             </div>
             {expanded && more.length > 0 && <StatList name="more" items={more} />}
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
-                <div className="relative min-h-0 flex-1">
-                    {data?.error && (
-                        <div
-                            className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 rounded-md bg-background/90 px-2 py-1 text-destructive text-xs"
-                            role="alert"
-                        >
-                            <span className="min-w-0 flex-1">Failed to get elevation data: {data.error}</span>
-                            <Button size="xs" variant="outline" onClick={profile.retry}>
-                                <RotateCwIcon />
-                                Retry
-                            </Button>
-                        </div>
-                    )}
-                    {data?.values ? (
-                        <ProfileGraph data={data} />
-                    ) : (
-                        !data?.error && (
-                            <div className="flex h-full items-center justify-center text-muted-foreground text-xs">
-                                Loading elevation…
-                            </div>
-                        )
-                    )}
-                </div>
-                <div className="flex items-center gap-2">
-                    {/* the legend shows while the graph has a fill: without elevation data there are no sections */}
-                    {data?.values && profileSections(data).length > 0 && <SlopeLegend />}
-                    <a
-                        className="ml-auto truncate text-[10px] text-muted-foreground leading-none hover:underline"
-                        href={config.elevationsAttribution.url}
-                        // on a phone the label is cut next to the legend
-                        title={`Elevation data: ${config.elevationsAttribution.text}`}
-                        target="_blank"
-                        rel="noreferrer"
-                    >
-                        Elevation data: {config.elevationsAttribution.text}
-                    </a>
-                </div>
-            </div>
+            <ProfileBody data={data} />
         </Card>
     );
 }

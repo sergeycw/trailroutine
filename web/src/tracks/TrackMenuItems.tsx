@@ -1,6 +1,7 @@
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useElevationProfile } from '@/elevation/context';
 import { useRouteEditing } from '@/routing/editing-context';
+import { useAppStore } from '@/state/context';
 import { useTrackActions } from './actions-context';
 import type { Track } from './model';
 import { TrackExportItems } from './TrackExportItems';
@@ -20,10 +21,14 @@ export function TrackMenuItems({
     const actions = useTrackActions();
     const editing = useRouteEditing();
     const profile = useElevationProfile();
+    const setSharedRoute = useAppStore((state) => state.setSharedRoute);
     return (
         <>
             {/* a click on a line does not start an edit (the owner 2026-12-14): the list needs its own way in */}
             {!card && <DropdownMenuItem onClick={() => editing.edit(track.id)}>Edit</DropdownMenuItem>}
+            {card && track.description && (
+                <DropdownMenuItem onClick={() => setSharedRoute(track.id)}>Show description</DropdownMenuItem>
+            )}
             <DropdownMenuItem onClick={() => editing.addSegment(track.id)}>Add segment</DropdownMenuItem>
             <DropdownMenuItem onClick={() => actions.startAddPoint(track)}>Add point</DropdownMenuItem>
             <DropdownMenuItem onClick={() => onRename(track)}>Rename</DropdownMenuItem>

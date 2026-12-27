@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseHash } from '../src/state/hash.ts';
-import { copiedLink, expect, openTracks, test } from './fixtures.ts';
+import { closeSharedRoute, copiedLink, expect, openTracks, test } from './fixtures.ts';
 
 // The test titles are the scenarios of the specs tracks and track-files (openspec/specs/tracks,
 // openspec/specs/track-files). The track storage and the proxy are in memory (e2e/fixtures.ts), the tests do not go to
@@ -34,6 +34,7 @@ test('Ссылка на хранилище', async ({ page, network }) => {
     const key = paramOf('nktl');
     network.storage.set(key, TBILISI);
     await page.goto(`./#l=O&nktl=${key}`);
+    await closeSharedRoute(page);
     await expect(await track(page, 'Mtatsminda')).toBeVisible();
     await expect.poll(() => new URL(page.url()).hash).not.toContain('nktl');
     // without m= in the address the map shows the full track: a view near Tbilisi
@@ -80,10 +81,43 @@ test('Ссылка готова', async ({ page, context, browser, browserName, 
         await network.attach(other);
         const second = await other.newPage();
         await second.goto(link);
+        await closeSharedRoute(second);
         await expect(await track(second, 'Mtatsminda')).toBeVisible();
     } finally {
         await other.close();
     }
+});
+
+test.describe('shared route', () => {
+    test.use({ tracksOpen: false });
+
+    test('Link with a description', async ({ page, context, browser, browserName, network }) => {
+        if (browserName === 'chromium') {
+            await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        }
+        await page.goto(`./#m=12/41.7/44.8&l=O&nktk=${TBILISI}`);
+        await page.getByRole('button', { name: 'Share', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Share route' }).click();
+        await page.getByRole('textbox', { name: 'Description' }).fill('Steep at the start');
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
+        await expect(page.getByText('Link copied')).toBeVisible();
+        const [key] = [...network.storage.keys()];
+        if (browserName === 'chromium') {
+            expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`nktl=${key}$`));
+        }
+        const other = await browser.newContext();
+        try {
+            await network.attach(other);
+            const second = await other.newPage();
+            await second.goto(new URL(`#l=O&nktl=${key}`, page.url()).href);
+            const panel = second.getByRole('complementary', { name: 'Shared route' });
+            await expect(panel.getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
+            await expect(panel.getByText('Steep at the start')).toBeVisible();
+            await expect(panel.getByText('TV tower')).toBeVisible();
+        } finally {
+            await other.close();
+        }
+    });
 });
 
 test('Трек OSM', async ({ page, network }) => {

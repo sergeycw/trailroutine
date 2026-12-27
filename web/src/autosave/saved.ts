@@ -28,6 +28,8 @@ export interface SavedTrack {
     routes: (SegmentRoute | null)[];
     // the route of the account; optional, so the version stays the same and older records read as before
     saved?: SavedLink;
+    // the text of the author; optional for the same reason
+    description?: string;
 }
 
 export interface SavedSet {
@@ -73,6 +75,7 @@ export function toSaved(tracks: readonly Track[]): SavedSet {
             points: track.points.map(({ lat, lng, name }) => ({ lat, lng, name })),
             routes: track.segments.map((line, i) => savedRoute(line, track.routes?.[i])),
             ...(track.saved ? { saved: { id: track.saved.id, nktk: track.saved.nktk } } : {}),
+            ...(track.description ? { description: track.description } : {}),
         })),
     };
 }
@@ -134,6 +137,7 @@ export function fromSaved(value: unknown): GeoData[] | null {
             measureTicksShown: Boolean(saved.measureTicksShown),
             ...(routes.some(Boolean) ? { routes } : {}),
             ...(isSavedLink(saved.saved) ? { saved: { id: saved.saved.id, nktk: saved.saved.nktk } } : {}),
+            ...(typeof saved.description === 'string' && saved.description ? { description: saved.description } : {}),
         });
     }
     return tracks;

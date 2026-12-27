@@ -7,6 +7,10 @@ import { expect, mapPoint, openTracks, test } from './fixtures.ts';
 
 const VIEW = './#m=15/41.69/44.785';
 
+// The track «Mtatsminda» of e2e/tracks.spec.ts and its nktl key
+const MTATSMINDA = 'RAoCEAESNgoKTXRhdHNtaW5kYRIQCgbele0B0gMSBorn_gHzAhoWCICZ7QEQluT-ARoKGghUViB0b3dlcg==';
+const STORED_KEY = 'KYOMJFo4WrootHEbXrMSTA';
+
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function boxOf(page: Page, name: string) {
@@ -78,6 +82,23 @@ test.describe('phone', () => {
         await expect(button(page, 'Zoom in')).toBeHidden();
         await button(page, 'Google Satellite').tap();
         await expect(page).toHaveURL(/l=L/);
+    });
+});
+
+test.describe('shared route on a phone', () => {
+    test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, tracksOpen: false });
+
+    test('Sheet on a phone', async ({ page, network }) => {
+        network.storage.set(STORED_KEY, MTATSMINDA);
+        await page.goto(`./#l=O&nktl=${STORED_KEY}`);
+        const sheet = page.getByRole('complementary', { name: 'Shared route' });
+        await expect(sheet).toHaveAttribute('data-position', 'half');
+        await expect.poll(() => lowButtons(page)).toEqual([]);
+        await button(page, 'Resize the panel').tap();
+        await expect(sheet).toHaveAttribute('data-position', 'full');
+        await button(page, 'Close').tap();
+        await expect(sheet).toHaveCount(0);
+        await expect(button(page, 'Share').first()).toBeVisible();
     });
 });
 
