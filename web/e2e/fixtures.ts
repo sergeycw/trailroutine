@@ -212,6 +212,8 @@ interface Network {
     cards: Map<string, Buffer>;
     // bodies of the requests to the elevation service (POST of «lat lng» lines); the answer is elevationAt by latitude
     elevationRequests: string[];
+    // pages of the Wikimedia Commons answer (photos near a route); empty: Commons has no photos there
+    commonsPages: unknown[];
     // answer of the clone proxy for a URL (import by link): a fixture file or a status
     proxyResponds(url: string, response: { path?: string; body?: string; status?: number }): void;
     // how many times the engine worker started with the CheerpJ stub (or the loader stub went to the main thread)
@@ -379,6 +381,7 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                 storage: new Map(),
                 cards: new Map(),
                 elevationRequests: [],
+                commonsPages: [],
                 proxyResponds: (url, response) => {
                     proxied.set(CORS_PROXY_URL + url.replace(/^(https?):\/\//, '$1/'), response);
                 },
@@ -559,6 +562,12 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                             contentType: 'text/plain',
                             headers: cors,
                         });
+                    }
+                    if (url.startsWith('https://commons.wikimedia.org/w/api.php')) {
+                        return route.fulfill({ json: { query: { pages: network.commonsPages } }, headers: cors });
+                    }
+                    if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(url)) {
+                        return route.fulfill({ path: TILE_FIXTURE, contentType: 'image/png', headers: cors });
                     }
                     // OpenFreeMap: the description and the tiles are one layer Of; failTiles('Of') fails both, as an
                     // unavailable service

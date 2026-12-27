@@ -51,6 +51,8 @@ export interface AppState {
     // the track that the route panel shows (design shared-route-page): a link to one track opens the panel. A removal,
     // a hide and the selection of another track clear it; a press on the empty map does not
     sharedRoute: string | null;
+    // the place of the photo that the route panel points at (design add-route-photos)
+    photoPoint: LatLng | null;
     // the autosave writes the tracks to the browser storage: the card and the list say «Only in this browser»
     tracksSaved: boolean;
     // the panel under the top bar: the tracks of the map or the routes of the account. In the store and not in
@@ -132,6 +134,7 @@ export interface AppState {
                 | 'measureTicksShown'
                 | 'saved'
                 | 'description'
+                | 'photos'
             >
         >,
     ): void;
@@ -139,6 +142,7 @@ export interface AppState {
     // segment: the segment that the user clicked on the map, «Edit» starts with it; null clears the selection
     selectTrack(trackId: string | null, segment?: number | null): void;
     setSharedRoute(trackId: string | null): void;
+    setPhotoPoint(point: LatLng | null): void;
     setTracksSaved(saved: boolean): void;
     setTracksPanel(panel: TracksPanel | null): void;
     setFeedbackOpen(open: boolean): void;
@@ -309,6 +313,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
             tracks: [],
             selected: null,
             sharedRoute: null,
+            photoPoint: null,
             tracksSaved: false,
             tracksPanel: null,
             feedbackOpen: false,
@@ -503,6 +508,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                         ...(item.temporary ? { temporary: true } : {}),
                         ...(item.saved ? { saved: item.saved } : {}),
                         ...(item.description ? { description: item.description } : {}),
+                        ...(item.photos ? { photos: item.photos } : {}),
                     };
                 });
                 set({ tracks: atStart ? [...added, ...get().tracks] : [...get().tracks, ...added], nextColor });
@@ -510,7 +516,8 @@ export function createAppStore(init: AppStoreInit): AppStore {
             },
 
             updateTrack: (id, patch) => {
-                const reset = 'segments' in patch && !('routes' in patch) ? { routes: undefined } : {};
+                // markup and photos belong to the line: with a new line they stay only if the patch has them
+                const reset = 'segments' in patch ? { routes: undefined, photos: undefined } : {};
                 const hidden = patch.visible === false && get().selected?.trackId === id;
                 set({
                     tracks: get().tracks.map((track) => (track.id === id ? { ...track, ...reset, ...patch } : track)),
@@ -537,6 +544,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                     set({ selected, ...(selected && selected.trackId !== sharedRoute ? { sharedRoute: null } : {}) });
                 }
             },
+            setPhotoPoint: (point) => set({ photoPoint: point && { lat: point.lat, lng: point.lng } }),
             setSharedRoute: (sharedRoute) => {
                 if (get().sharedRoute !== sharedRoute) {
                     set({ sharedRoute });

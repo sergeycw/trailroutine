@@ -2,6 +2,7 @@ import { PbfReader, PbfWriter } from 'pbf';
 import { type LegMark, routeFits, type SegmentRoute, settledRoute } from '@/routing/line';
 import { hexToRgb, nearestPaletteIndex, normalizeColor, rgbToHex } from './color';
 import { DESCRIPTION_LIMIT, type GeoData, geoData, type LatLng, type TrackData, type Waypoint } from './model';
+import { checkedPhotos, type RoutePhoto } from './photos';
 
 // nktk track string (parsers/nktk.js of the old client): base64url of the bytes "version + data". The version is the
 // first packed number: 1–3 are a custom format of packed numbers, 4 is protobuf (schema parsers/nktk.proto). No
@@ -214,6 +215,7 @@ interface TrackMessage {
     segments: SegmentMessage[];
     waypoints: WaypointsMessage | null;
     description: string;
+    photos: unknown[];
 }
 
 function readMessage<T>(pbf: PbfReader, init: T, read: (tag: number, obj: T, pbf: PbfReader) => void): T {
@@ -230,24 +232,35 @@ function readRoute(tag: number, obj: RouteMessage, pbf: PbfReader) {
 function readSegment(tag: number, obj: SegmentMessage, pbf: PbfReader) {
     if (tag === 1) pbf.readPackedSVarint(obj.lats);
     else if (tag === 2) pbf.readPackedSVarint(obj.lons);
-    else if (tag === 3 && pbf.type === 2) obj.route = readRouteField(pbf);
+    else if (tag === 3 && pbf.type === 2) {
+        obj.route = readOptional(pbf, { gaps: [], legs: [], activities: [], stats: [] }, readRoute);
+    }
 }
 
-// The markup field is parsed separately: if it is broken inside (a wrong type, a cut number), the segment has no
-// markup, and the whole track is not CORRUPT. The old client skips such a field by its length and opens the geometry.
-function readRouteField(pbf: PbfReader): RouteMessage | null {
+// Our optional fields (markup, a photo) are parsed separately: if a field is broken inside (a wrong type, a cut
+// number), the track opens without it and is not CORRUPT. The old client skips such a field by its length and opens
+// the geometry.
+function readOptional<T>(pbf: PbfReader, init: T, read: (tag: number, obj: T, pbf: PbfReader) => void): T | null {
     const end = pbf.readVarint() + pbf.pos;
     if (end > pbf.length) {
-        throw new Error('route field is out of bounds');
+        throw new Error('field is out of bounds');
     }
-    let route: RouteMessage | null;
+    let value: T | null;
     try {
-        route = pbf.readFields(readRoute, { gaps: [], legs: [], activities: [], stats: [] }, end);
+        value = pbf.readFields(read, init, end);
     } catch {
-        route = null;
+        value = null;
     }
     pbf.pos = end;
-    return route;
+    return value;
+}
+
+function readPhoto(tag: number, obj: RoutePhoto, pbf: PbfReader) {
+    if (tag === 1) obj.file = pbf.readString();
+    else if (tag === 2) obj.lat = pbf.readSVarint() / ARC_UNIT;
+    else if (tag === 3) obj.lng = pbf.readSVarint() / ARC_UNIT;
+    else if (tag === 4) obj.author = pbf.readString();
+    else if (tag === 5) obj.licence = pbf.readString();
 }
 
 function readWaypoint(tag: number, obj: WaypointMessage, pbf: PbfReader) {
@@ -268,6 +281,9 @@ function readTrack(tag: number, obj: TrackMessage, pbf: PbfReader) {
     else if (tag === 3) obj.waypoints = readMessage(pbf, { midLat: 0, midLon: 0, waypoints: [] }, readWaypoints);
     // a foreign type is the same as no field, as for rgb of the view
     else if (tag === 4 && pbf.type === 2) obj.description = pbf.readString();
+    else if (tag === 5 && pbf.type === 2) {
+        obj.photos.push(readOptional(pbf, { file: '', lat: 0, lng: 0, author: '', licence: '' }, readPhoto));
+    }
 }
 
 function readView(tag: number, obj: ViewMessage, pbf: PbfReader) {
@@ -384,7 +400,11 @@ function parseProtobuf(bytes: Uint8Array): GeoData[] {
         new PbfReader(bytes).readFields((tag, _, pbf) => {
             if (tag === 1) view = readMessage(pbf, { color: 0, shown: false, ticksShown: false, rgb: null }, readView);
             else if (tag === 2)
-                track = readMessage(pbf, { name: '', segments: [], waypoints: null, description: '' }, readTrack);
+                track = readMessage(
+                    pbf,
+                    { name: '', segments: [], waypoints: null, description: '', photos: [] },
+                    readTrack,
+                );
         }, null);
     } catch {
         return corrupt();
@@ -415,6 +435,10 @@ function parseProtobuf(bytes: Uint8Array): GeoData[] {
     }
     if (t.description) {
         result.description = t.description.slice(0, DESCRIPTION_LIMIT);
+    }
+    const photos = checkedPhotos(t.photos);
+    if (photos.length) {
+        result.photos = photos;
     }
     return [result];
 }
@@ -504,6 +528,14 @@ function writeRoute({ gaps, legs, activities, stats }: RouteMessage, pbf: PbfWri
     pbf.writePackedVarint(4, stats);
 }
 
+function writePhoto(photo: RoutePhoto, pbf: PbfWriter) {
+    pbf.writeStringField(1, photo.file);
+    pbf.writeSVarintField(2, Math.round(photo.lat * ARC_UNIT));
+    pbf.writeSVarintField(3, Math.round(photo.lng * ARC_UNIT));
+    pbf.writeStringField(4, photo.author);
+    pbf.writeStringField(5, photo.licence);
+}
+
 // Markup that can be written: a pending leg is written as not routed (no response comes to a link), invalid markup is
 // not written
 function writableRoute(points: readonly LatLng[], route: SegmentRoute | null | undefined): RouteMessage | null {
@@ -549,6 +581,7 @@ export function saveNktk(track: TrackData): string {
                 out.writeMessage(3, writeWaypoints, track.points);
             }
             if (track.description) out.writeStringField(4, track.description);
+            for (const photo of track.photos ?? []) out.writeMessage(5, writePhoto, photo);
         },
         null,
     );

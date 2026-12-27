@@ -394,3 +394,29 @@ describe('description of a route', () => {
         expect(parsed.description).toHaveLength(DESCRIPTION_LIMIT);
     });
 });
+
+describe('photos of a route', () => {
+    const route = { name: 'Omalo', segments: [], points: [{ lat: 41.7, lng: 44.8, name: 'A' }], color: 0 };
+    const photo = { file: 'a/ab/Озеро_1.jpg', lat: 41.71234, lng: -44.81234, author: 'Ann', licence: 'CC BY-SA 4.0' };
+
+    test('round trip', () => {
+        const [restored] =
+            parseNktk(saveNktk({ ...route, photos: [photo, { ...photo, author: 'Bob' }] }))[0].photos ?? [];
+        expect(restored).toMatchObject({ file: photo.file, author: 'Ann', licence: 'CC BY-SA 4.0' });
+        expect(restored.lat).toBeCloseTo(photo.lat, 4);
+        expect(restored.lng).toBeCloseTo(photo.lng, 4);
+    });
+
+    test('no photos: the string is the same as before the field', () => {
+        expect(saveNktk({ ...route, photos: [] })).toBe(saveNktk(route));
+        expect(parseNktk(saveNktk(route))[0].photos).toBeUndefined();
+    });
+
+    test('Wrong photo data in a link', () => {
+        const [track] = parseNktk(
+            saveNktk({ ...route, photos: [{ ...photo, file: 'https://example.com/a.jpg' }, photo] }),
+        );
+        expect(track.name).toBe('Omalo');
+        expect(track.photos?.map(({ file }) => file)).toEqual([photo.file]);
+    });
+});

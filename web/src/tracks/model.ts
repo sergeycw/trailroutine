@@ -3,6 +3,7 @@
 // GeoData, and the track list keeps Track.
 
 import type { SegmentRoute } from '@/routing/line';
+import type { RoutePhoto } from './photos';
 
 export interface LatLng {
     lat: number;
@@ -36,6 +37,10 @@ export interface TrackData {
     // the text of the author for the reader of a link, plain text (design shared-route-page). A link, the autosave and
     // a saved route keep it; GPX/KML files do not
     description?: string;
+    // photos that the author left in the dialog «Share route» (design add-route-photos), in the order of the line. An
+    // empty list means that the author removed them all, no field means that nobody looked for them. They belong to
+    // the line: a change of segments drops them, as routes (updateTrack of the store)
+    photos?: readonly RoutePhoto[];
 }
 
 // The dialog «Share route» does not take more, and a longer text of a foreign link is cut

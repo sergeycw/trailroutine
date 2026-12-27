@@ -1,6 +1,7 @@
 import { ElevationError, fetchElevations } from '@/elevation/api';
 import { reverseRoute, settledRoute } from '@/routing/line';
 import { createRouteCards, type DrawCard } from '@/share-card/route-card';
+import { findPhotos } from '@/shared-route/photo-search';
 import type { AppStore } from '@/state/store';
 import type { TrackParams } from '@/state/sync';
 import { EmptyTrackError, type ExportedFile, exportGpxWithElevations, exportTrack, saveFile } from './export';
@@ -11,6 +12,7 @@ import { loadTrackParam } from './links';
 import { type GeoData, geoData, keptTracks, type LatLng, type Track, type TrackColor, type Waypoint } from './model';
 import { parseNktkSequence } from './nktk';
 import { parseGeoFile } from './parsers';
+import type { RoutePhoto } from './photos';
 import { ShareError, shareBody, shareLink, storeTracks } from './share';
 import { shortLink } from './short-link';
 import type { TrackSources } from './sources';
@@ -220,6 +222,7 @@ export function createTrackActions({
             points: track.points.map((p) => ({ ...p })),
             routes: track.segments.map((_, i) => settledRoute(track.routes?.[i])),
             ...(track.description ? { description: track.description } : {}),
+            ...(track.photos ? { photos: track.photos } : {}),
         });
     }
 
@@ -410,12 +413,16 @@ export function createTrackActions({
         },
         saveKml: (track: Track) => save(() => exportTrack(track, 'kml')),
         copyTrackLink: (track: Track) => copyLink([track], true),
-        // «Copy link» of the dialog «Share route»: the track keeps the text, so the next link has it too
-        shareRoute: (track: Track, text: string) => {
+        // «Copy link» of the dialog «Share route»: the track keeps the text and the photos, so the next link has
+        // them too
+        shareRoute: (track: Track, text: string, photos: readonly RoutePhoto[] | undefined) => {
             const description = text.trim() || undefined;
-            state().updateTrack(track.id, { description });
-            return copyLink([{ ...track, description }], true);
+            state().updateTrack(track.id, { description, photos });
+            return copyLink([{ ...track, description, photos }], true);
         },
+        // photos of Commons near the line for the dialog «Share route»: gives the whole list at each new photo
+        findPhotos: (track: Track, onFound: (photos: RoutePhoto[]) => void, signal: AbortSignal) =>
+            findPhotos(track.segments, { fetch: sources.fetch, onFound, signal }),
         copyLinkOf: (body: Promise<string>) => copyBody(body),
         // the dialog «Share route» opens: the picture of the card starts before the press of its button
         prepareCard: (track: Track) => cards.prepare(track),
