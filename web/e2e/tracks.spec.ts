@@ -118,6 +118,50 @@ test.describe('shared route', () => {
             await other.close();
         }
     });
+
+    test('Link with photos', async ({ page, context, browser, browserName, network }) => {
+        if (browserName === 'chromium') {
+            await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        }
+        // three places on the line of TBILISI, each in its own part of the length: the search takes one photo per part
+        network.commonsPages = ['First', 'Second', 'Third'].map((name, index) => {
+            const file = `a/ab/${name}_view.jpg`;
+            const share = 0.05 + index * 0.45;
+            return {
+                coordinates: [{ lat: 41.69 + 0.005 * share, lon: 44.79 - 0.004 * share }],
+                imageinfo: [
+                    {
+                        width: 4000,
+                        height: 3000,
+                        mime: 'image/jpeg',
+                        url: `https://upload.wikimedia.org/wikipedia/commons/${file}`,
+                        thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/${file}/500px-${name}_view.jpg`,
+                        extmetadata: { Artist: { value: 'Nino' }, LicenseShortName: { value: 'CC BY-SA 4.0' } },
+                    },
+                ],
+            };
+        });
+        await page.goto(`./#m=12/41.7/44.8&l=O&nktk=${TBILISI}`);
+        await page.getByRole('button', { name: 'Share', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Share route' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByRole('button', { name: /^Remove / })).toHaveCount(3);
+        await dialog.getByRole('button', { name: 'Copy link' }).click();
+        await linkCopied(page);
+        const [key] = [...network.storage.keys()];
+        const other = await browser.newContext();
+        try {
+            await network.attach(other);
+            const second = await other.newPage();
+            await second.goto(new URL(`/r/${key}`, page.url()).href);
+            const photos = second.getByRole('list', { name: 'Photos nearby' });
+            await expect(photos.getByRole('button')).toHaveCount(3);
+            await photos.getByRole('button').first().click();
+            await expect(second.getByRole('dialog').getByText('CC BY-SA 4.0')).toBeVisible();
+        } finally {
+            await other.close();
+        }
+    });
 });
 
 test('Трек OSM', async ({ page, network }) => {

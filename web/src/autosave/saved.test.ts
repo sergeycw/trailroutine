@@ -29,6 +29,15 @@ describe('трек → запись → трек', () => {
         expect(plain.description).toBeUndefined();
     });
 
+    test('photos stay in the track, an empty choice too', () => {
+        const photo = { file: 'a/ab/Lake.jpg', lat: 42.1, lng: 45.2, author: 'Ann', licence: 'CC0' };
+        const photosOf = (photos?: Track['photos']) =>
+            fromSaved(toSaved([track({ photos, segments: [[A, C]] })]))?.[0].photos;
+        expect(photosOf([photo])).toEqual([photo]);
+        expect(photosOf([])).toEqual([]);
+        expect(photosOf()).toBeUndefined();
+    });
+
     test('точные координаты, разметка, видимость, цвет и отметки', () => {
         const saved = toSaved([
             track({
