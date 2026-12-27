@@ -137,7 +137,9 @@ export function createTrackActions({
     // The body can come later (a route of the account loads first), but the clipboard gets its promise at once: Safari
     // accepts a write only in the task of the press
     async function copyBody(body: Promise<string>, withView = false) {
-        const link = body.then((text) => storeTracks(text, sources)).then((key) => shareLink(location(), key, withView));
+        const link = body
+            .then((text) => storeTracks(text, sources))
+            .then((key) => shareLink(location(), key, withView));
         let clipboard: Promise<void>;
         try {
             clipboard = writeClipboard(link);

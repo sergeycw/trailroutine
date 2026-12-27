@@ -30,6 +30,7 @@ import { createRouteEditing } from '@/routing/editing';
 import { RouteEditingContext } from '@/routing/editing-context';
 import { MapMenu } from '@/routing/MapMenu';
 import { createRouter, type Router } from '@/routing/router';
+import { SharedRoute } from '@/shared-route/SharedRoute';
 import { AppStoreContext, useAppStore } from '@/state/context';
 import { parseHash, parseView } from '@/state/hash';
 import type { AppStore } from '@/state/store';
@@ -119,7 +120,7 @@ interface AppProps {
 // The height of the bottom panels is in CSS variables on <html>: a panorama above the elevation profile starts at
 // --profile-inset; the profile button, the map attribution and the toasts go above both (--bottom-inset), and the top
 // bar with the editor panels (TopBar.tsx) limits its height by it. The variables are on <html>, because Base UI renders
-// the toasts into a portal outside <main>
+// the toasts into a portal outside <main>. --sheet-inset is the sheet of a shared route on a phone (SharedRoute.tsx)
 function BottomInset() {
     const { profile, panorama, sideBySide, profileHeight, panoramaHeight } = useBottomPanels();
     useEffect(() => {
@@ -128,7 +129,7 @@ function BottomInset() {
         // side by side, both panels have one height, and the panorama stands at the bottom of the window
         const panoramaInset = panorama && !sideBySide ? `(${panoramaHeight} + 0.75rem)` : '0px';
         root.style.setProperty('--profile-inset', profile && !sideBySide ? `calc${profileInset}` : '0px');
-        root.style.setProperty('--bottom-inset', `calc(${profileInset} + ${panoramaInset})`);
+        root.style.setProperty('--bottom-inset', `calc(${profileInset} + ${panoramaInset} + var(--sheet-inset, 0px))`);
         return () => {
             root.style.removeProperty('--profile-inset');
             root.style.removeProperty('--bottom-inset');
@@ -429,6 +430,7 @@ export function App({
                                             <NewYearSnow now={now} />
                                         </BaseMap>
                                         <TopBar fetch={fetch} firstVisit={firstVisit} />
+                                        <SharedRoute />
                                         <MapActions fetch={fetch} now={now} />
                                         <FeedbackButton fetch={fetch} notify={notify} />
                                         <ElevationProfile />

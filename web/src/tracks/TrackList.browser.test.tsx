@@ -577,7 +577,8 @@ describe('Ссылка на треки после ответа хранилищ�
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(clipboardText).toBeNull();
         storage.release();
-        await expect.poll(() => clipboardText).toMatch(/#m=12\/41\.69000\/44\.80000&l=O&nktl=[\w-]{22}$/u);
+        // one track: no view in the link, the page of the route fits the line itself
+        await expect.poll(() => clipboardText).toMatch(/#l=O&nktl=[\w-]{22}$/u);
         const key = storage.posts[0].url.split('/').pop();
         expect(clipboardText).toContain(`nktl=${key}`);
         expect(storage.posts[0].url).toBe(`https://nakarte-tracks.nakarte-routing.workers.dev/track/${key}`);

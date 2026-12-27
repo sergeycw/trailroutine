@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { sharedTrack } from '@/shared-route/shared';
 import { useAppStore } from '@/state/context';
 
 // The place of the two bottom panels, the elevation profile and the Street View panorama. Alone, a panel has the full
@@ -34,7 +35,7 @@ export interface BottomPanels {
 
 export function useBottomPanels(): BottomPanels {
     const wide = useSyncExternalStore(subscribe, () => window.matchMedia(SIDE_BY_SIDE).matches);
-    const profile = useAppStore((state) => state.profile !== null);
+    const profile = useAppStore((state) => state.profile !== null && sharedTrack(state) === null);
     const panorama = useAppStore((state) => state.streetView.enabled && state.streetView.pano !== null);
     const both = profile && panorama;
     if (both && wide) {

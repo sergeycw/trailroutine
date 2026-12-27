@@ -2,7 +2,12 @@ import { EllipsisIcon, MountainIcon, PencilIcon, Share2Icon, Trash2Icon, XIcon }
 import { useEffect, useState } from 'react';
 import { SaveBookmark, SaveRow, useInAccount } from '@/account/SaveInCard';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { useElevationProfile } from '@/elevation/context';
 import type { TrackStats } from '@/elevation/controller';
@@ -11,6 +16,7 @@ import { getActivity } from '@/routing/brouter';
 import { useRouteEditing } from '@/routing/editing-context';
 import { formatDuration } from '@/routing/format';
 import { routeActivity, routePending, routeStats } from '@/routing/line';
+import { ShareRouteDialog } from '@/shared-route/ShareRouteDialog';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from './actions-context';
 import { formatLength, tracksLength } from './geometry';
@@ -73,6 +79,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
     const stats = (profileOpen ? sampled : null) ?? routed ?? sampled;
     const activity = routed ? getActivity(routeActivity(track.routes)) : null;
     const [renaming, setRenaming] = useState(false);
+    const [sharing, setSharing] = useState(false);
     const hasLines = track.segments.some((points) => points.length > 1);
     const pending = track.routes?.some(routePending) ?? false;
     return (
@@ -137,6 +144,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                         Share
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-auto">
+                        <DropdownMenuItem onClick={() => setSharing(true)}>Share route…</DropdownMenuItem>
                         <TrackExportItems track={track} />
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -170,6 +178,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                 </p>
             )}
             {renaming && <RenameTrackDialog track={track} onClose={() => setRenaming(false)} />}
+            {sharing && <ShareRouteDialog track={track} onClose={() => setSharing(false)} />}
         </div>
     );
 }

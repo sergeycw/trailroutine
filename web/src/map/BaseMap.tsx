@@ -17,6 +17,7 @@ import { PendingLegsOnMap } from '@/routing/PendingLegsOnMap';
 import { RoutingBadgeOnMap } from '@/routing/RoutingBadgeOnMap';
 import { ToolHintOnMap } from '@/routing/ToolHintOnMap';
 import { PlacemarkOnMap } from '@/search/PlacemarkOnMap';
+import { fitPadding, useSharedTrack } from '@/shared-route/shared';
 import { useAppStore } from '@/state/context';
 import { COVERAGE_LAYER } from '@/streetview/coverage';
 import { StreetViewOnMap } from '@/streetview/StreetViewOnMap';
@@ -142,6 +143,7 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     // A "show the bounds" request can come before the map is created (tracks from the address load at the start, and
     // MapLibre loads lazily): then onLoad applies it. appliedBounds prevents one request from applying twice.
     const appliedBounds = useRef(0);
+    const shared = useSharedTrack() !== null;
     const fitRequestedBounds = useCallback(() => {
         const map = mapRef.current;
         if (!map || !boundsRequest || appliedBounds.current === boundsRequest.seq) {
@@ -155,9 +157,9 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 [west, south],
                 [east, north],
             ],
-            { maxZoom: 15, padding: 40, duration: 0 },
+            { maxZoom: boundsRequest.maxZoom ?? 15, padding: fitPadding(shared), duration: 0 },
         );
-    }, [boundsRequest]);
+    }, [boundsRequest, shared]);
     useEffect(fitRequestedBounds, [fitRequestedBounds]);
 
     return (

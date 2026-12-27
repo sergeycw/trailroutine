@@ -42,7 +42,7 @@ export interface AppState {
     // the view to move the map to (it came from the address); seq tells identical requests apart
     viewRequest: { view: View; seq: number } | null;
     // bounds that the map must show in full (a track, loaded tracks)
-    boundsRequest: { bounds: Bounds; seq: number } | null;
+    boundsRequest: { bounds: Bounds; maxZoom?: number; seq: number } | null;
     // the track list from top to bottom (design add-web-tracks, «Стор»)
     tracks: readonly Track[];
     // the selected track (design selected-track-card): the card shows it and the map marks it. Only a visible track of
@@ -112,7 +112,7 @@ export interface AppState {
     addCustomLayer(fields: CustomLayerFields): string;
     replaceCustomLayer(code: string, fields: CustomLayerFields): string;
     removeCustomLayer(code: string): void;
-    requestBounds(bounds: Bounds): void;
+    requestBounds(bounds: Bounds, maxZoom?: number): void;
     // the data is already prepared by prepareImport (lines are simplified); returns the added tracks. atStart: to the
     // start of the list (the restored working set, design add-web-autosave, «Восстановление и треки из адреса»)
     addTracks(data: readonly GeoData[], atStart?: boolean): Track[];
@@ -121,7 +121,18 @@ export interface AppState {
     updateTrack(
         id: string,
         patch: Partial<
-            Pick<Track, 'name' | 'color' | 'visible' | 'segments' | 'points' | 'routes' | 'measureTicksShown' | 'saved' | 'description'>
+            Pick<
+                Track,
+                | 'name'
+                | 'color'
+                | 'visible'
+                | 'segments'
+                | 'points'
+                | 'routes'
+                | 'measureTicksShown'
+                | 'saved'
+                | 'description'
+            >
         >,
     ): void;
     removeTracks(ids: readonly string[]): void;
@@ -468,7 +479,8 @@ export function createAppStore(init: AppStoreInit): AppStore {
                 return code;
             },
 
-            requestBounds: (bounds) => set({ boundsRequest: { bounds, seq: (get().boundsRequest?.seq ?? 0) + 1 } }),
+            requestBounds: (bounds, maxZoom) =>
+                set({ boundsRequest: { bounds, maxZoom, seq: (get().boundsRequest?.seq ?? 0) + 1 } }),
 
             addTracks: (data, atStart = false) => {
                 let { nextColor } = get();

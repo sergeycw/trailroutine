@@ -383,7 +383,8 @@ function parseProtobuf(bytes: Uint8Array): GeoData[] {
     try {
         new PbfReader(bytes).readFields((tag, _, pbf) => {
             if (tag === 1) view = readMessage(pbf, { color: 0, shown: false, ticksShown: false, rgb: null }, readView);
-            else if (tag === 2) track = readMessage(pbf, { name: '', segments: [], waypoints: null, description: '' }, readTrack);
+            else if (tag === 2)
+                track = readMessage(pbf, { name: '', segments: [], waypoints: null, description: '' }, readTrack);
         }, null);
     } catch {
         return corrupt();
