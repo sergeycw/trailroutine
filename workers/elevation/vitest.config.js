@@ -1,4 +1,4 @@
-import {cloudflareTest} from '@cloudflare/vitest-pool-workers';
+import {cloudflareTest} from '@cloudflare/vitest-plugin';
 import {readFileSync, readdirSync} from 'node:fs';
 import {defineConfig} from 'vitest/config';
 

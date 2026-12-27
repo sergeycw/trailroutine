@@ -1,4 +1,4 @@
-import {cloudflareTest} from '@cloudflare/vitest-pool-workers';
+import {cloudflareTest} from '@cloudflare/vitest-plugin';
 import md5 from 'blueimp-md5';
 import {defineConfig} from 'vitest/config';
 

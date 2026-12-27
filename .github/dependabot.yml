@@ -25,21 +25,20 @@ updates:
       - "/workers/tiles"
     schedule:
       interval: weekly
-    ignore:
-      # @cloudflare/vitest-pool-workers 0.22 (the latest on 2026-10-07) requires vitest ^4.1, with vitest 5
-      # the tests in workerd fail; remove this when a pool for the new major comes out (bump them together)
-      - dependency-name: "vitest"
-        update-types: ["version-update:semver-major"]
     groups:
       workers-npm:
         patterns: ["*"]
 
-  # the app: a separate block, because it uses vitest 5 and the workers keep vitest 4. Minor and patch updates go as
-  # one weekly PR; a major update gets its own PR, so a break shows on its own
+  # the app: a separate block. Minor and patch updates go as one weekly PR; a major update gets its own PR, so a break
+  # shows on its own
   - package-ecosystem: npm
     directory: "/web"
     schedule:
       interval: weekly
+    ignore:
+      # the types must match the Node version of the CI (24): raise the major version together with node-version
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       web-npm:
         update-types: ["minor", "patch"]
