@@ -377,7 +377,7 @@ On a touch screen, a finger move on the profile graph SHALL move the cursor. A p
 
 ### Requirement: Линейка
 
-The button «Measure distance» at the top left SHALL start a measurement: a temporary line with distance marks and straight legs. A row in place of the search SHALL show its length, Undo, Redo, the cross `Close ruler` and the blue button `Save as track` with a check mark. Escape and `Close ruler` SHALL remove the line; a click past the line SHALL NOT. The measurement SHALL NOT be in the track list, in links and in the saved tracks, until `Save as track` makes an ordinary track from it.
+The button «Measure distance» at the top left SHALL start a measurement: a temporary line with distance marks and straight legs. A row in place of the search SHALL show its length, Undo, Redo, the cross `Close ruler` and the accent button `Save as track` with a check mark. Escape and `Close ruler` SHALL remove the line; a click past the line SHALL NOT. The measurement SHALL NOT be in the track list, in links and in the saved tracks, until `Save as track` makes an ordinary track from it.
 
 #### Scenario: Измерить расстояние
 

@@ -95,7 +95,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                     style={{ backgroundColor: trackColor(track.color) }}
                     aria-hidden="true"
                 />
-                <h2 className="min-w-0 flex-1 truncate font-semibold text-[15px] leading-6" title={track.name}>
+                <h2 className="min-w-0 flex-1 truncate font-heading font-medium text-base leading-6" title={track.name}>
                     {track.name}
                 </h2>
                 <SaveBookmark track={track} />

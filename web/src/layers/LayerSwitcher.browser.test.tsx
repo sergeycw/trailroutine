@@ -732,7 +732,9 @@ describe('Glass over satellite imagery', () => {
         const glass = () => getComputedStyle(document.documentElement).getPropertyValue('--glass');
         const usual = glass();
         await page.getByRole('button', { name: 'Google Satellite', exact: true }).click();
-        await expect.poll(glass).not.toBe(usual);
+        // over a photo the panels are solid: the glass is the color of the cards
+        await expect.poll(glass).toBe(getComputedStyle(document.documentElement).getPropertyValue('--card'));
+        expect(glass()).not.toBe(usual);
         await page.getByRole('button', { name: 'Google Map', exact: true }).click();
         await expect.poll(glass).toBe(usual);
     });

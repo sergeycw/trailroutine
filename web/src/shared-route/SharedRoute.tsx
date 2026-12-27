@@ -139,7 +139,9 @@ function Content({ track, onShowPoint }: { track: Track; onShowPoint: (point: La
     return (
         <>
             <div className="flex items-start gap-2">
-                <h2 className="min-w-0 flex-1 break-words font-semibold text-xl leading-tight">{track.name}</h2>
+                <h2 className="min-w-0 flex-1 break-words font-heading font-medium text-xl leading-tight">
+                    {track.name}
+                </h2>
                 <LabelTooltip label="Close" side="bottom">
                     <Button
                         size="icon-sm"

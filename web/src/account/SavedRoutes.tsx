@@ -211,7 +211,7 @@ export function SavedRoutes() {
                         <ChevronLeftIcon />
                     </Button>
                 </LabelTooltip>
-                <h2 className="min-w-0 truncate font-semibold text-sm">Saved in your account</h2>
+                <h2 className="min-w-0 truncate font-heading font-medium text-base">Saved in your account</h2>
                 {email && <AccountMenu email={email} />}
             </div>
             <div className="border-border/60 border-t pt-1">
