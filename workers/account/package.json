@@ -12,8 +12,8 @@
     "better-auth": "1.7.32"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "0.22.0",
-    "vitest": "^4.1.0"
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "better-call": {

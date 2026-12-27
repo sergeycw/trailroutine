@@ -1,4 +1,4 @@
-import {cloudflareTest} from '@cloudflare/vitest-pool-workers';
+import {cloudflareTest} from '@cloudflare/vitest-plugin';
 import {defineConfig} from 'vitest/config';
 
 // The CloudFront policy expiry in the Strava stub, in seconds (year 2033); test/strava.test.js has the same number.
