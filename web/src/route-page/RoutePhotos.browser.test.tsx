@@ -57,7 +57,11 @@ const commonsPages = (photos: RoutePhoto[]) =>
                 mime: 'image/jpeg',
                 url: `https://upload.wikimedia.org/wikipedia/commons/${file}`,
                 thumburl: TILE_FIXTURE_URL,
-                extmetadata: { Artist: { value: author }, LicenseShortName: { value: licence } },
+                extmetadata: {
+                    Artist: { value: author },
+                    LicenseShortName: { value: licence },
+                    Categories: { value: 'Views of the valley' },
+                },
             },
         ],
     }));
@@ -164,6 +168,12 @@ describe('3D view of a route', () => {
         }
     });
 
+    test('Route with one found photo', async () => {
+        await openLink(ROUTE, found(PHOTOS.slice(0, 1)), planned());
+        await expect.element(view()).toBeVisible();
+        expect(row().getByRole('button').all()).toHaveLength(1);
+    });
+
     test('Route with two photos', async () => {
         const plan = planned();
         await openLink({ ...ROUTE, photos: PHOTOS.slice(0, 2) }, found([]), plan);
@@ -230,11 +240,18 @@ describe('Choice of photos', () => {
         expect(reader.searches).toEqual([]);
     });
 
-    test('Fewer than three photos', async () => {
-        const service = found(PHOTOS.slice(0, 2));
+    test('One good photo', async () => {
+        await openOwn(found(PHOTOS.slice(0, 1)));
+        await expect.element(row()).toBeVisible();
+        expect(row().getByRole('button').elements()).toHaveLength(1);
+    });
+
+    test('No good photo', async () => {
+        const drop = { file: 'a/ab/Alpacas.jpg', lat: 42.36, lng: 45.63, author: 'Ann', licence: 'CC BY 4.0' };
+        const service = found([drop]);
         await openOwn(service);
-        // the second request goes out after the first answer is on the page
-        await expect.poll(() => service.searches.length, { timeout: 5000 }).toBeGreaterThan(1);
+        // no request for the details follows: no file passes the choice by its name
+        await expect.poll(() => service.searches.length, { timeout: 5000 }).toBe(1);
         await expect.poll(() => page.getByTestId('photos-searching').query(), { timeout: 5000 }).toBeNull();
         expect(row().query()).toBeNull();
     });

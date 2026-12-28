@@ -2,7 +2,7 @@
 
 ## Context
 
-The page looks for photos of Commons and shows them only when there are three or more (`PHOTOS_MIN`). The approved mock has one picture in the place of the photo grid: the full width of the column, 2:1 on a wide window and 200 px high on a phone, no caption, the attribution on the picture. There is no mock for a page with one or two photos and a view.
+The page looks for photos of Commons and shows one or more of them (`PHOTOS_MIN`, change `relevant-route-photos`). The approved mock has one picture in the place of the photo grid: the full width of the column, 2:1 on a wide window and 200 px high on a phone, no caption, the attribution on the picture. There is no mock for a page with one or two photos and a view.
 
 The measurements below are from 2026-12-28: 20 routes, from 1 to 68 km across, headless Chromium with a GPU on the Mac of the owner, a picture of 640×320 with a pixel ratio of 2. Other programs used the same Mac, so the times have outliers. No real phone took part.
 
@@ -22,7 +22,7 @@ One view, not several: each view costs about 1–2 MB and a map start, and the m
 
 ### Fewer than three photos, after the search
 
-The limit is `PHOTOS_MIN`, the same number that decides if the found photos are shown. So the page has photos or a view, and the reader never gets a page with neither because of two different limits. The page can have one or two photos only after the author removed others. Then the view goes after the photos, because a photo of the place says more. The view waits for the end of the search, or it would appear and go away.
+One or two photos show single places, and the reader still does not see the route. Three photos usually come from different parts of the line. The limit is a constant of the page (`PHOTOS_ENOUGH`), not `PHOTOS_MIN`: that number decides if the found photos are good enough to show, and it went from 3 to 1 in `relevant-route-photos`. With one or two photos the view goes after them, because a photo of the place says more. The view waits for the end of the search, or it would appear and go away.
 
 ### Our relief grid feeds the map
 

@@ -121,11 +121,16 @@ The author SHALL write the description on the page: a press of «Add a descripti
 
 ### Requirement: Photos on the page
 
-The page SHALL look for photos of Wikimedia Commons 300 m or nearer to the line, and SHALL show them when there are three or more, eight at most. Photos of different parts of the line SHALL go first. The app SHALL load pictures only from Wikimedia hosts, whatever the link contains. Without photos the page SHALL have no empty block, and a failure of the search SHALL NOT show an error.
+The page SHALL look for photos of Wikimedia Commons 200 m or nearer to the line, and SHALL show them, eight at most. Photos of different parts of the line SHALL go first. The app SHALL load pictures only from Wikimedia hosts, whatever the link contains. Without photos the page SHALL have no empty block, and a failure of the search SHALL NOT show an error.
 
-#### Scenario: Fewer than three photos
+#### Scenario: One good photo
 
-- **WHEN** the search finds two photos
+- **WHEN** the search finds one photo
+- **THEN** the page shows it
+
+#### Scenario: No good photo
+
+- **WHEN** no photo near the line passes the choice
 - **THEN** the page has no photo block
 
 #### Scenario: Photo in full size
@@ -142,6 +147,40 @@ The page SHALL look for photos of Wikimedia Commons 300 m or nearer to the line,
 
 - **WHEN** a link has a photo with a wrong file name or coordinates
 - **THEN** the app drops this photo and opens the route with the other photos
+
+### Requirement: Relevance of route photos
+
+A new search for route photos SHALL take only photos that show a landscape, a trail, nature or a landmark. The app SHALL read the subject from the name of the file and from its categories on Wikimedia Commons, without the categories about the file, its author and its licence. A photo with a word for another subject, or without a word for a suitable one, SHALL be dropped. The free places SHALL stay empty when no more photos pass. Photos in links and saved tracks SHALL stay.
+
+#### Scenario: Photo of another subject
+
+- **WHEN** near the line there are photos of a museum item, a person, a room, an animal and one photo of a mountain
+- **THEN** the page shows only the photo of the mountain
+
+#### Scenario: Photo of a place on the route
+
+- **WHEN** the name or the categories of a photo near the line say that it shows a mountain, a trail, a church or a castle
+- **THEN** the page shows the photo
+
+#### Scenario: Photo with words that do not say its subject
+
+- **WHEN** the name of a photo is `DSC_0042` and its only category is a year in a city
+- **THEN** the page does not show the photo
+
+#### Scenario: Photo far from the line
+
+- **WHEN** a photo of a valley stands more than 200 m from the line
+- **THEN** the page does not show the photo
+
+#### Scenario: Very narrow picture
+
+- **WHEN** a panorama is more than 2.5 times wider than high
+- **THEN** the page does not show the photo
+
+#### Scenario: Near duplicates
+
+- **WHEN** one author has the photos "Alp 01" and "Alp 02" less than 500 m apart
+- **THEN** the page shows only one of them
 
 ### Requirement: Choice of photos on the page
 
@@ -175,6 +214,11 @@ The page of a route with fewer than three photos SHALL show one 3D view: a still
 
 - **WHEN** a person opens the page of a mountain route, and the search finds no photos
 - **THEN** the page shows a 3D view of the route in the place of the photos
+
+#### Scenario: Route with one found photo
+
+- **WHEN** the search finds one photo
+- **THEN** the page shows the photo and the 3D view after it
 
 #### Scenario: Route with two photos
 

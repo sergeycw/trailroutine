@@ -271,18 +271,21 @@ function Actions({ track, hasLines }: { track: Track; hasLines: boolean }) {
     );
 }
 
+// One or two photos show single places, not the route: a 3D view follows them. Not PHOTOS_MIN, which decides if the found
+// photos are good enough to show (design route-3d-view)
+const PHOTOS_ENOUGH = 3;
+
 // few: the search is over, and the page has a place for a 3D view
 function usePagePhotos(track: Track) {
     const found = useAppStore((state) => (state.foundPhotos?.trackId === track.id ? state.foundPhotos : null));
     if (track.photos) {
-        return { photos: track.photos, searching: false, few: track.photos.length < PHOTOS_MIN };
+        return { photos: track.photos, searching: false, few: track.photos.length < PHOTOS_ENOUGH };
     }
-    // one or two photos say little about a route (design add-route-photos)
     const enough = found !== null && found.photos.length >= PHOTOS_MIN;
     return {
         photos: enough ? found.photos : [],
         searching: found?.searching === true && !enough,
-        few: found?.searching === false && !enough,
+        few: found?.searching === false && found.photos.length < PHOTOS_ENOUGH,
     };
 }
 

@@ -11,6 +11,11 @@ The page of a route with fewer than three photos SHALL show one 3D view: a still
 - **WHEN** a person opens the page of a mountain route, and the search finds no photos
 - **THEN** the page shows a 3D view of the route in the place of the photos
 
+#### Scenario: Route with one found photo
+
+- **WHEN** the search finds one photo
+- **THEN** the page shows the photo and the 3D view after it
+
 #### Scenario: Route with two photos
 
 - **WHEN** the author left two photos on the page
