@@ -11,7 +11,7 @@ const strings = new WeakMap<TrackData, string>();
 
 // The track as the service keeps it. No simplification: a saved route opens with the same line. The distance ticks and
 // the visibility are settings of the view, so they do not count as a change. The cache is by the object: the store
-// makes a new track object for each change, and the card compares the strings at each render.
+// makes a new track object for each change, and the page of the route compares the strings at each render.
 export function routeString(track: TrackData): string {
     let text = strings.get(track);
     if (text === undefined) {

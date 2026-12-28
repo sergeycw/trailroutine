@@ -6,9 +6,9 @@ import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
-import { click, features, P, pressEscape, waypoints } from '@/test/map-events';
+import { backToMap, click, features, finishEdit, P, pressEscape, routePage, waypoints } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
-import { AUTO_ACTIONS, renderApp } from '@/test/render-app';
+import { AUTO_ACTIONS, AUTO_NAME, openTracks, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { distance } from './geometry';
 import { parseNktkSequence } from './nktk';
@@ -48,6 +48,9 @@ async function drawTrack(map: MaplibreMap, points: { lat: number; lng: number }[
         await click(map, point);
     }
     pressEscape();
+    await finishEdit();
+    await backToMap();
+    await openTracks();
 }
 
 describe('Отметки расстояния', () => {
@@ -75,7 +78,7 @@ describe('Отметки расстояния', () => {
     test('Отметки в ссылке', async () => {
         const stored: string[] = [];
         const fetchFn: typeof fetch = async (input, init) => {
-            // the link also asks for elevations and uploads its card
+            // the page also asks for elevations and photos, and uploads the card
             if (String(input).startsWith(`${config.tracksStorageServer}/track/`)) {
                 stored.push(String(init?.body));
             }
@@ -90,11 +93,11 @@ describe('Отметки расстояния', () => {
         });
         await drawTrack(map, [A, B]);
         await trackMenu(AUTO_ACTIONS, 'Show distance marks');
-        await page.getByRole('button', { name: AUTO_ACTIONS }).click();
-        await page.getByRole('menuitem', { name: 'Share route…' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
-        await expect.poll(() => stored).toHaveLength(1);
-        expect(parseNktkSequence(stored[0])[0].measureTicksShown).toBe(true);
+        await page.getByRole('button', { name: AUTO_NAME, exact: true }).click();
+        await routePage().getByRole('button', { name: 'Share' }).click();
+        await expect
+            .poll(() => stored.map((body) => parseNktkSequence(body)[0].measureTicksShown), { timeout: 4000 })
+            .toContain(true);
     });
 
     test('отметки видны во время правки отрезка', async () => {
@@ -137,7 +140,7 @@ describe('Линейка', () => {
         await expect.poll(() => [...lines(map), ...waypoints(map), ...tickLabels(map)]).toHaveLength(0);
         await expect.element(page.getByTestId('search-bar')).toBeVisible();
         await expect.element(page.getByRole('button', { name: 'Tracks', exact: true })).toBeVisible();
-        expect(page.getByTestId('track-card').elements()).toHaveLength(0);
+        expect(routePage().elements()).toHaveLength(0);
 
         await page.getByRole('button', { name: 'Measure distance' }).click();
         await click(map, A);
@@ -152,7 +155,9 @@ describe('Линейка', () => {
         const { map } = await measure();
         await panel().getByRole('button', { name: 'Save as track' }).click();
         await expect.element(panel()).not.toBeInTheDocument();
-        await expect.element(page.getByTestId('track-card')).toBeVisible();
+        await expect.element(routePage()).toBeVisible();
+        await backToMap();
+        await openTracks();
         await expect.element(page.getByRole('button', { name: 'Tracks 1' })).toBeVisible();
         await expect.element(rows().getByTestId('track-length')).toHaveTextContent('1.20 km');
         await expect.poll(() => tickLabels(map)).toEqual(['0.5 km', '1 km', '0 km', '1.2 km']);

@@ -16,9 +16,9 @@ import {
     near,
     newTrack,
     P,
-    pressEscape,
+    pageOf,
     rightClick,
-    trackCard,
+    routePage,
     waypoints,
 } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
@@ -141,14 +141,15 @@ describe('Point from the map menu', () => {
     test('Point in the selected track', async () => {
         const { map } = await render(`&nktk=${link('First', 44.78)}/${link('Second', 44.788)}`);
         await page.getByRole('button', { name: 'Second', exact: true }).click();
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Second');
-        await rightClick(map, P(41.6905, 44.786));
+        await expect.element(pageOf('Second')).toBeVisible();
+        // the map shows the whole track: a point past the line, over the sheet of the page
+        await rightClick(map, map.unproject([60, 60]));
         await chooseFromMenu('Add point here');
         await expect.element(nameField()).toHaveValue('001');
         // the menu is closed, and the focus stays in the field: the user types the name at once
         await expect.element(mapMenu()).not.toBeInTheDocument();
         await expect.element(nameField()).toHaveFocus();
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Second');
+        await expect.element(pageOf('Second')).toBeVisible();
         expect(pointsOnMap(map)).toHaveLength(1);
     });
 
@@ -171,14 +172,13 @@ describe('Point from the map menu', () => {
         await chooseFromMenu('Add point here');
         await userEvent.keyboard('{Enter}');
         await expect.element(nameField()).not.toBeInTheDocument();
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Omalo, points');
         await rightClick(map, THERE);
         await chooseFromMenu('Add point here');
         await userEvent.keyboard('{Enter}');
         await expect.poll(() => pointsOnMap(map).map((point) => point.name)).toEqual(['001', '002']);
         expect(new Set(pointsOnMap(map).map((point) => point.track)).size).toBe(1);
-        await expect.element(page.getByTestId('track-card-stats')).toHaveTextContent('2 points');
-        pressEscape();
-        await expect.element(trackCard()).not.toBeInTheDocument();
+        // the points do not open the page of their track: the user goes on with the map
+        await expect.element(routePage()).not.toBeInTheDocument();
+        await expect.element(page.getByRole('button', { name: 'Omalo, points', exact: true })).toBeVisible();
     });
 });

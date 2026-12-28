@@ -11,14 +11,15 @@ import { ShadeOnMap } from '@/layers/shade/ShadeOnMap';
 import { withSparseTiles } from '@/layers/sparse-tiles';
 import { buildStyle, layerCodeOfSource } from '@/layers/style';
 import { withYandexTiles } from '@/layers/yandex-tiles';
+import { fitPadding } from '@/route-page/layout';
+import { PhotoOnMap } from '@/route-page/PhotoOnMap';
+import { usePageShown } from '@/route-page/page';
 import { editSources } from '@/routing/edit-style';
 import { MapEditor } from '@/routing/MapEditor';
 import { PendingLegsOnMap } from '@/routing/PendingLegsOnMap';
 import { RoutingBadgeOnMap } from '@/routing/RoutingBadgeOnMap';
 import { ToolHintOnMap } from '@/routing/ToolHintOnMap';
 import { PlacemarkOnMap } from '@/search/PlacemarkOnMap';
-import { PhotoOnMap } from '@/shared-route/PhotoOnMap';
-import { fitPadding, useSharedTrack } from '@/shared-route/shared';
 import { useAppStore } from '@/state/context';
 import { COVERAGE_LAYER } from '@/streetview/coverage';
 import { StreetViewOnMap } from '@/streetview/StreetViewOnMap';
@@ -148,7 +149,8 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     // all tiles of the start view, and one slow tile kept the map away from the track for seconds. appliedBounds
     // prevents one request from applying twice.
     const appliedBounds = useRef(0);
-    const shared = useSharedTrack() !== null;
+    const page = usePageShown();
+    const fullMap = useAppStore((state) => state.fullMap);
     const fitRequestedBounds = useCallback(() => {
         const map = mapRef.current;
         if (!map || !boundsRequest || appliedBounds.current === boundsRequest.seq) {
@@ -162,9 +164,13 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 [west, south],
                 [east, north],
             ],
-            { maxZoom: boundsRequest.maxZoom ?? 15, padding: fitPadding(shared), duration: 0 },
+            {
+                maxZoom: boundsRequest.maxZoom ?? 15,
+                padding: fitPadding(!page ? 'none' : fullMap ? 'full-map' : 'page'),
+                duration: 0,
+            },
         );
-    }, [boundsRequest, shared]);
+    }, [boundsRequest, page, fullMap]);
     useEffect(() => {
         if (mapCreated) {
             fitRequestedBounds();

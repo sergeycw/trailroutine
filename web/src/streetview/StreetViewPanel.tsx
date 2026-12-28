@@ -114,7 +114,7 @@ export function StreetViewPanel() {
             size="sm"
             className={cn(
                 'pointer-events-auto absolute right-3 z-10 flex flex-col gap-0 py-0 data-[open=false]:hidden',
-                sideBySide ? 'left-[calc(50%+0.375rem)]' : 'left-3',
+                sideBySide ? 'left-[calc(50%+0.375rem)]' : 'left-[calc(var(--page-inset)+0.75rem)]',
             )}
             style={{ height: panoramaHeight, bottom: 'calc(var(--profile-inset) + 0.75rem)' }}
             data-open={open}

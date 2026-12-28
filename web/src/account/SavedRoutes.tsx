@@ -13,10 +13,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { meters } from '@/elevation/format';
-import { ShareRouteDialog } from '@/shared-route/ShareRouteDialog';
+import { useRoutePage } from '@/route-page/context';
 import { useAppStore } from '@/state/context';
 import { formatLength } from '@/tracks/geometry';
-import type { Track } from '@/tracks/model';
 import { MAX_NAME_LENGTH, type SavedRoute } from './api';
 import { useAccount, useAccountState } from './context';
 import { decodeOutline } from './saved-route';
@@ -62,11 +61,11 @@ function Outline({ route, active }: { route: SavedRoute; active: boolean }) {
 interface RouteRowProps {
     route: SavedRoute;
     onRename: (route: SavedRoute) => void;
-    onShare: (track: Track) => void;
 }
 
-function RouteRow({ route, onRename, onShare }: RouteRowProps) {
+function RouteRow({ route, onRename }: RouteRowProps) {
     const account = useAccount();
+    const page = useRoutePage();
     const opening = useAccountState((state) => state.opening === route.id);
     const track = useAppStore((state) => state.tracks.find((item) => item.saved?.id === route.id));
     const selected = useAppStore((state) => track !== undefined && state.selected?.trackId === track.id);
@@ -74,12 +73,6 @@ function RouteRow({ route, onRename, onShare }: RouteRowProps) {
         route.length !== null && formatLength(route.length),
         route.ascent !== null && `↑ ${meters(route.ascent)}`,
     ].filter(Boolean);
-    const share = async () => {
-        const loaded = await account.routeToShare(route);
-        if (loaded) {
-            onShare(loaded);
-        }
-    };
     return (
         <li
             className={`-mx-1 flex items-center gap-1 rounded-sm ${selected ? 'bg-muted' : ''}`}
@@ -108,7 +101,9 @@ function RouteRow({ route, onRename, onShare }: RouteRowProps) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto">
                     <DropdownMenuItem onClick={() => onRename(route)}>Rename</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => void share()}>Share route…</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void page.share(account.routeToShare(route))}>
+                        Share
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onClick={() => account.deleteRoute(route)}>
                         Delete from account
@@ -213,7 +208,6 @@ export function SavedRoutes() {
     const listError = useAccountState((state) => state.listError);
     const setPanel = useAppStore((state) => state.setTracksPanel);
     const [renaming, setRenaming] = useState<SavedRoute | null>(null);
-    const [sharing, setSharing] = useState<Track | null>(null);
     return (
         <Card
             size="sm"
@@ -258,13 +252,12 @@ export function SavedRoutes() {
                         aria-label="Saved in your account"
                     >
                         {routes.map((route) => (
-                            <RouteRow key={route.id} route={route} onRename={setRenaming} onShare={setSharing} />
+                            <RouteRow key={route.id} route={route} onRename={setRenaming} />
                         ))}
                     </ul>
                 )}
             </div>
             {renaming && <RenameRouteDialog route={renaming} onClose={() => setRenaming(null)} />}
-            {sharing && <ShareRouteDialog track={sharing} onClose={() => setSharing(null)} />}
         </Card>
     );
 }

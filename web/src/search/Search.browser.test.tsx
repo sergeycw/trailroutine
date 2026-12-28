@@ -6,8 +6,8 @@ import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import { config } from '@/config';
 import { fakeRouter } from '@/test/fake-router';
-import { click, features, near, P, waypoints } from '@/test/map-events';
-import { renderApp } from '@/test/render-app';
+import { backToMap, click, features, near, P, pageOf, routePage, waypoints } from '@/test/map-events';
+import { openTracks, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { saveNktk } from '@/tracks/nktk';
 import { TRACK_POINTS } from '@/tracks/style';
@@ -107,7 +107,7 @@ describe('Строка поиска', () => {
         await page.getByTestId('search-hint').getByRole('button', { name: 'Open file' }).click();
         expect(opened).toBe(1);
         await userEvent.upload(input, new File([GPX], 'walk.gpx'));
-        await expect.element(page.getByRole('button', { name: 'Actions for walk.gpx' })).toBeVisible();
+        await expect.element(pageOf('walk.gpx')).toBeVisible();
     });
 
     test('Горячая клавиша', async () => {
@@ -268,8 +268,9 @@ describe('Ссылки на треки в поиске', () => {
         await searchField().fill(`https://nakarte-routing.pages.dev/#m=12/41.7/44.8&nktk=${nktk}`);
         await expect.poll(optionTitles).toEqual(['Tracks from link', 'Nakarte view']);
         await userEvent.keyboard('{Enter}');
-        await expect.element(page.getByRole('button', { name: 'Linked' })).toBeVisible();
+        await expect.element(pageOf('Linked')).toBeVisible();
         await expect.poll(() => shows(map, P(43, 42)) && shows(map, P(43.01, 42.02))).toBe(true);
+        await backToMap();
         await expect.element(searchField()).toHaveValue('');
         await expect.element(placemark()).not.toBeInTheDocument();
     });
@@ -306,8 +307,9 @@ describe('Выбор ссылки на трек', () => {
         // before the choice, the track does not download
         expect(network.requests).toEqual([]);
         await userEvent.keyboard('{Enter}');
-        await expect.element(page.getByRole('button', { name: 'Kazbek' })).toBeVisible();
+        await expect.element(pageOf('Kazbek')).toBeVisible();
         await expect.poll(() => shows(map, P(42.7, 44.5)) && shows(map, P(42.71, 44.52))).toBe(true);
+        await backToMap();
         await expect.element(searchField()).toHaveValue('');
     });
 
@@ -317,9 +319,9 @@ describe('Выбор ссылки на трек', () => {
         await render('', network.fetch);
         await searchField().fill('https://example.test/files/route.gpx');
         await options().first().click();
-        await expect.element(page.getByRole('button', { name: 'route.gpx' })).toBeVisible();
-        // the card of the loaded track also asks the elevation API for its ascent
-        expect(network.requests.filter((url) => url !== config.elevationsServer)).toEqual([
+        await expect.element(pageOf('route.gpx')).toBeVisible();
+        // the page of the loaded track also asks the elevation API and Wikimedia Commons
+        expect(network.requests.filter((url) => url.startsWith(config.corsProxyUrl))).toEqual([
             `${config.corsProxyUrl}https/example.test/files/route.gpx`,
         ]);
     });
@@ -449,10 +451,11 @@ describe('Метка в адресе', () => {
                 copied = await text;
             },
         });
-        await page.getByRole('button', { name: 'Actions for Spring' }).click();
-        await page.getByRole('menuitem', { name: 'Share route…' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
-        await expect.poll(() => copied).toMatch(/\/r\/[\w-]{22}$/u);
+        await page.getByRole('button', { name: 'Spring', exact: true }).click();
+        await routePage().getByRole('button', { name: 'Share' }).click();
+        await expect.poll(() => copied, { timeout: 8000 }).toMatch(/\/r\/[\w-]{22}$/u);
+        await backToMap();
+        await openTracks();
         // the link to several tracks keeps the other parameters of the address, but not the mark
         await page.getByRole('button', { name: 'Tracks menu' }).click();
         await page.getByRole('menuitem', { name: 'Copy link for all tracks' }).click();

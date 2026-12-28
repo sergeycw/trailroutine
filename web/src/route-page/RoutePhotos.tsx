@@ -1,6 +1,7 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { type KeyboardEvent, type TouchEvent, useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { useAppStore } from '@/state/context';
 import type { ProfileData } from '@/state/store';
 import { formatLength } from '@/tracks/geometry';
@@ -8,8 +9,7 @@ import type { LatLng } from '@/tracks/model';
 import { licenceUrl, photoPage, photoTitle, photoUrl, type RoutePhoto } from '@/tracks/photos';
 import { nearestOnLine } from './place';
 
-// Photos of the places along the route (spec tracks, «Photos of a shared route»; design add-route-photos). The link
-// has the photos that the author left, the pictures come from Wikimedia Commons. A picture that does not load leaves
+// Photos of the places along the route (spec route-page, «Photos on the page»; design route-page). The pictures come from Wikimedia Commons. A picture that does not load leaves
 // the row: a file on Commons can get a new name or be deleted after the author sent the link.
 
 // a photo is up to 300 m from the line, and the points of a long profile are far from each other, m
@@ -18,38 +18,81 @@ const NEAR_PHOTO = 1000;
 const SWIPE = 40;
 
 const ROUND =
-    'flex size-10 touch:size-11 items-center justify-center rounded-full bg-black/50 text-white outline-none hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-white';
+    'flex size-10 cursor-pointer touch:size-11 items-center justify-center rounded-full bg-black/50 text-white outline-none hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-white';
 const LINK = 'underline underline-offset-2 hover:text-white';
 
+// The places of the photos: the first one is large, the others share the room next to it, so there is no empty place
+const SMALL: Record<number, string[]> = {
+    1: [],
+    2: ['col-span-2 row-span-2'],
+    3: ['col-span-2', 'col-span-2'],
+    4: ['col-span-2', '', ''],
+};
+const GRID = 5;
+
+function placeClass(index: number, count: number): string {
+    if (index === 0) {
+        return count === 1 ? 'col-span-4 row-span-2' : 'col-span-2 row-span-2';
+    }
+    return SMALL[count]?.[index - 1] ?? '';
+}
+
+// sheet: on a phone the photos are one row that scrolls. onRemove: the author removes a photo from the route.
 export function RoutePhotos({
     photos,
+    searching = false,
+    sheet = false,
     data,
     onShowPoint,
+    onRemove,
 }: {
     photos: readonly RoutePhoto[];
+    searching?: boolean;
+    sheet?: boolean;
     data: ProfileData | null;
     onShowPoint: (point: LatLng) => void;
+    onRemove?: (photo: RoutePhoto) => void;
 }) {
     const setPhotoPoint = useAppStore((state) => state.setPhotoPoint);
     const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
     const [open, setOpen] = useState<string | null>(null);
     useEffect(() => () => setPhotoPoint(null), [setPhotoPoint]);
 
+    const list = sheet
+        ? '-mx-4 flex shrink-0 gap-1.5 overflow-x-auto overscroll-x-contain px-4'
+        : 'grid aspect-2/1 shrink-0 grid-cols-4 grid-rows-2 gap-1.5';
+    if (searching) {
+        return (
+            <div className={list} aria-hidden="true" data-testid="photos-searching">
+                {Array.from({ length: GRID }, (_, index) => (
+                    <div
+                        // biome-ignore lint/suspicious/noArrayIndexKey: equal places without content
+                        key={index}
+                        className={cn('rounded-sm bg-muted', sheet ? 'h-23 w-33 shrink-0' : placeClass(index, GRID))}
+                    />
+                ))}
+            </div>
+        );
+    }
     const shown = photos.filter(({ file }) => !broken.has(file));
     if (shown.length === 0) {
         return null;
     }
     const index = shown.findIndex(({ file }) => file === open);
+    const tiles = sheet ? shown : shown.slice(0, GRID);
+    const more = shown.length - tiles.length;
 
     return (
-        <div className="shrink-0">
-            <h3 className="mb-1 font-medium text-muted-foreground text-xs">Photos nearby</h3>
-            <ul aria-label="Photos nearby" className="flex gap-1.5 overflow-x-auto overscroll-x-contain">
-                {shown.map((photo) => (
-                    <li key={photo.file} className="shrink-0">
+        <>
+            <ul aria-label="Photos nearby" className={list}>
+                {tiles.map((photo, place) => (
+                    <li
+                        key={photo.file}
+                        className={cn('relative min-h-0', sheet ? 'shrink-0' : placeClass(place, tiles.length))}
+                    >
                         <button
                             type="button"
-                            className="block overflow-hidden rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                            className="block size-full overflow-hidden rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                             onClick={() => setOpen(photo.file)}
                             onPointerEnter={(event) => event.pointerType === 'mouse' && setPhotoPoint(photo)}
                             onPointerLeave={(event) => event.pointerType === 'mouse' && setPhotoPoint(null)}
@@ -60,9 +103,14 @@ export function RoutePhotos({
                                 src={photoUrl(photo, 500)}
                                 alt={photoTitle(photo)}
                                 loading="lazy"
-                                className="h-20 w-29 bg-muted object-cover touch:h-23 touch:w-33"
+                                className={cn('bg-muted object-cover', sheet ? 'h-23 w-33' : 'size-full')}
                                 onError={() => setBroken((files) => new Set(files).add(photo.file))}
                             />
+                            {more > 0 && place === tiles.length - 1 && (
+                                <span className="absolute inset-0 flex items-center justify-center rounded-sm bg-black/50 font-medium text-lg text-white">
+                                    +{more}
+                                </span>
+                            )}
                         </button>
                     </li>
                 ))}
@@ -74,6 +122,14 @@ export function RoutePhotos({
                     data={data}
                     onOpen={(next) => setOpen(shown[next].file)}
                     onClose={() => setOpen(null)}
+                    onRemove={
+                        onRemove &&
+                        ((photo) => {
+                            // the next photo takes the place; after the last one, the viewer closes
+                            setOpen((shown[index + 1] ?? shown[index - 1])?.file ?? null);
+                            onRemove(photo);
+                        })
+                    }
                     onShowPoint={(photo) => {
                         setOpen(null);
                         setPhotoPoint(photo);
@@ -81,7 +137,7 @@ export function RoutePhotos({
                     }}
                 />
             )}
-        </div>
+        </>
     );
 }
 
@@ -92,6 +148,7 @@ function Viewer({
     data,
     onOpen,
     onClose,
+    onRemove,
     onShowPoint,
 }: {
     photos: readonly RoutePhoto[];
@@ -99,6 +156,7 @@ function Viewer({
     data: ProfileData | null;
     onOpen: (index: number) => void;
     onClose: () => void;
+    onRemove?: (photo: RoutePhoto) => void;
     onShowPoint: (photo: RoutePhoto) => void;
 }) {
     const touchStart = useRef<number | null>(null);
@@ -147,9 +205,21 @@ function Viewer({
                         <span>
                             {index + 1} / {photos.length}
                         </span>
-                        <DialogPrimitive.Close aria-label="Close" className={ROUND}>
-                            <XIcon className="size-5" />
-                        </DialogPrimitive.Close>
+                        <span className="flex gap-2">
+                            {onRemove && (
+                                <button
+                                    type="button"
+                                    aria-label="Remove photo"
+                                    className={ROUND}
+                                    onClick={() => onRemove(photo)}
+                                >
+                                    <Trash2Icon className="size-5" />
+                                </button>
+                            )}
+                            <DialogPrimitive.Close aria-label="Close" className={ROUND}>
+                                <XIcon className="size-5" />
+                            </DialogPrimitive.Close>
+                        </span>
                     </div>
                     <div className="relative min-h-0 flex-1" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
                         {/* the small picture is loaded already: it stays under the big one until that one comes */}

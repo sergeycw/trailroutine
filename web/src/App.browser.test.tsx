@@ -7,7 +7,7 @@ import { App } from './App';
 import { config } from './config';
 // the test needs all styles of the app: it checks how Tailwind and the MapLibre CSS work together on one page
 import './index.css';
-import { fixtureTerrain } from './test/render-app';
+import { fixtureTerrain, openTracks } from './test/render-app';
 import { type FixtureTiles, fixtureTiles } from './test/tiles';
 import { saveNktk } from './tracks/nktk';
 
@@ -18,11 +18,14 @@ import { saveNktk } from './tracks/nktk';
 const UNAVAILABLE_URL = new URL('/__status__/503/tile.png', location.href).href;
 const MISSING_URL = new URL('/__status__/404/tile.png', location.href).href;
 
+// the app changes the path to /r/<key>: the next render starts from the path of the test page
+const TEST_PATH = location.pathname;
+
 let tiles: FixtureTiles;
 
 beforeEach(() => {
     localStorage.clear();
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState(null, '', TEST_PATH + location.search);
     tiles = fixtureTiles();
 });
 
@@ -31,7 +34,7 @@ afterEach(() => {
 });
 
 async function renderApp(hash = '') {
-    history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
+    history.replaceState(null, '', `${TEST_PATH}${location.search}${hash}`);
     await fixtureTerrain(tiles);
     const mapRef = createRef<MapRef>();
     const screen = await render(<App transformRequest={tiles.transformRequest} mapRef={mapRef} />);
@@ -339,7 +342,7 @@ describe('Pointer over controls', () => {
             { lat: 41.7, lng: 44.81 },
         ];
         await renderApp(`#nktk=${saveNktk({ name: 'A', segments: [line], points: [] })}`);
-        await page.getByRole('button', { name: /^Tracks/ }).click();
+        await openTracks();
         const checkbox = page.getByRole('checkbox', { name: 'Show A' });
         await expect.element(checkbox).toBeVisible();
         expect(cursor(checkbox.element())).toBe('pointer');

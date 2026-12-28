@@ -1,12 +1,11 @@
-import { CheckIcon, LoaderCircleIcon, Redo2Icon, Share2Icon, Undo2Icon, XIcon } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { CheckIcon, DownloadIcon, LoaderCircleIcon, Redo2Icon, Undo2Icon, XIcon } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { meters } from '@/elevation/format';
 import { useProfileAscent } from '@/elevation/profile-ascent';
 import { cn } from '@/lib/utils';
-import { ShareRouteDialog } from '@/shared-route/ShareRouteDialog';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from '@/tracks/actions-context';
 import { ColorPicker } from '@/tracks/ColorPicker';
@@ -20,7 +19,7 @@ import { TrackNameInput } from './TrackNameInput';
 
 // The line editor in the top row instead of the search (mock-up 4a, design polish-web-ui; before: a bar at the bottom
 // center, decision of the owner 2026-10-09): color palette, name field and track length, routing activity, Undo, Redo,
-// «Share track», the check mark «Finish editing» (name, color and export without an exit from editing: design
+// «Save track», the check mark «Finish editing» (name, color and export without an exit from editing: design
 // editor-name-share and editor-row-cleanup). A phone needs the check mark: it has no Escape. Below 640 px the row is two
 // lines (design phone-pass): the name with the numbers and the check mark, and under them the tools; in one line the
 // name and the numbers were cut. The hint for the Join and Shortcut choice is not here but at the point on the map, as
@@ -35,7 +34,6 @@ export function EditPanel() {
     const engineStatus = useSyncExternalStore(editing.subscribeEngine, editing.engineStatus);
     const actions = useTrackActions();
     const profileAscent = useProfileAscent(track?.id ?? null);
-    const [sharing, setSharing] = useState(false);
     if (!edit || !track) {
         return null;
     }
@@ -118,24 +116,24 @@ export function EditPanel() {
                         </Button>
                     </LabelTooltip>
                     <DropdownMenu>
-                        <LabelTooltip label="Share track" side="bottom">
+                        <LabelTooltip label="Save track" side="bottom">
                             <DropdownMenuTrigger
                                 render={
                                     <Button
                                         variant="ghost"
                                         size="icon-sm"
-                                        aria-label="Share track"
+                                        aria-label="Save track"
                                         aria-busy={loading || undefined}
                                     />
                                 }
                             >
                                 {/* «Save as GPX» waits for the elevation API, and in the editor there is no Tracks button
                             with a spinner (design trim-track-menus) */}
-                                {loading ? <LoaderCircleIcon className="animate-spin" /> : <Share2Icon />}
+                                {loading ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
                             </DropdownMenuTrigger>
                         </LabelTooltip>
                         <DropdownMenuContent align="end" className="w-auto">
-                            <TrackExportItems track={track} onShare={() => setSharing(true)} />
+                            <TrackExportItems track={track} />
                         </DropdownMenuContent>
                     </DropdownMenu>
                     {edit.isNew && !tool && (
@@ -159,7 +157,7 @@ export function EditPanel() {
                             className="max-sm:w-9 max-sm:px-0 touch:max-sm:w-11"
                             // the visible word is the start of the name; on a phone only the check mark fits
                             aria-label="Done, finish editing"
-                            onClick={editing.stop}
+                            onClick={editing.finish}
                         >
                             <CheckIcon />
                             <span className="max-sm:hidden">Done</span>
@@ -167,7 +165,6 @@ export function EditPanel() {
                     </LabelTooltip>
                 )}
             </div>
-            {sharing && <ShareRouteDialog track={track} onClose={() => setSharing(false)} />}
             {engineLoading && (
                 <div
                     role="status"

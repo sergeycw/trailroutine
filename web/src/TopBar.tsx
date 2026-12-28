@@ -6,15 +6,14 @@ import { Button } from '@/components/ui/button';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { config } from '@/config';
 import { cn } from '@/lib/utils';
+import { usePageShown } from '@/route-page/page';
 import { EditPanel } from '@/routing/EditPanel';
 import { useRouteEditing } from '@/routing/editing-context';
 import { RulerPanel } from '@/routing/RulerPanel';
 import { SearchBox } from '@/search/SearchBox';
-import { useSharedTrack } from '@/shared-route/shared';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from '@/tracks/actions-context';
 import { PointPanel } from '@/tracks/PointPanel';
-import { TrackCard } from '@/tracks/TrackCard';
 import { TrackList, TracksButton } from '@/tracks/TrackList';
 import { FirstVisitCard } from './FirstVisitCard';
 
@@ -53,8 +52,8 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
     const pointMode = useAppStore((state) => state.pointTool !== null);
     const panel = useAppStore((state) => state.tracksPanel);
     const setPanel = useAppStore((state) => state.setTracksPanel);
-    // the panel of a shared route (SharedRoute.tsx) stands in this place; only the file input stays
-    const shared = useSharedTrack() !== null;
+    // the page of a route (RoutePage.tsx) stands in this place; only the file input stays
+    const page = usePageShown();
 
     useEffect(() => {
         if (!panel) {
@@ -118,7 +117,7 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
             )}
             data-testid="top-bar"
         >
-            {!shared && bar}
+            {!page && bar}
             {/* the file input of the search hint and of the first visit card: both go away while the file dialog is
                 open, and an input inside them would not deliver the files */}
             <input
@@ -133,14 +132,13 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
                     event.target.value = '';
                 }}
             />
-            {intro && !shared && !lineEdited && !pointMode && (
+            {intro && !page && !lineEdited && !pointMode && (
                 <FirstVisitCard onClose={closeIntro} onOpenFile={openFile} />
             )}
             {/* the card of the selected track is always right under the bar, also with the list open: the editor
                 and the point panel have their own row for the same track */}
-            {!shared && !lineEdited && !pointMode && <TrackCard />}
-            {!shared && panel === 'tracks' && <TrackList />}
-            {!shared && panel === 'saved' && <SavedRoutes />}
+            {!page && panel === 'tracks' && <TrackList />}
+            {!page && panel === 'saved' && <SavedRoutes />}
         </div>
     );
 }

@@ -15,6 +15,7 @@ import type { PanoView } from '@/streetview/hash';
 import { parseTrackColor } from '@/tracks/color';
 import type { Bounds } from '@/tracks/geometry';
 import { type GeoData, type LatLng, TRACK_COLORS, type Track, type Waypoint } from '@/tracks/model';
+import type { RoutePhoto } from '@/tracks/photos';
 import type { View } from './hash';
 
 // The app state that the map, the layer switcher and the address share. The store is created for each App instance
@@ -45,15 +46,21 @@ export interface AppState {
     boundsRequest: { bounds: Bounds; maxZoom?: number; seq: number } | null;
     // the track list from top to bottom (design add-web-tracks, «Стор»)
     tracks: readonly Track[];
-    // the selected track (design selected-track-card): the card shows it and the map marks it. Only a visible track of
+    // the selected track (design selected-track-card): the map marks it. Only a visible track of
     // the list is selected: a removal or a hide clears the selection
     selected: SelectedTrack | null;
-    // the track that the route panel shows (design shared-route-page): a link to one track opens the panel. A removal,
-    // a hide and the selection of another track clear it; a press on the empty map does not
-    sharedRoute: string | null;
-    // the place of the photo that the route panel points at (design add-route-photos)
+    // the page of one route (design route-page). An edit and the point tool hide the page (route-page/page.ts), and it
+    // shows again after them. route-page/address.ts keeps the address of the browser equal to it
+    routePage: RoutePage | null;
+    // the state of the link of the page: whether the track storage has the route
+    routeUpload: RouteUpload | null;
+    // the photos that the app found for the route of the page; the photos that the author chose are in the track
+    foundPhotos: FoundPhotos | null;
+    // a phone shows the map in the full window in place of the sheet of the page
+    fullMap: boolean;
+    // the place of the photo that the page points at (design add-route-photos)
     photoPoint: LatLng | null;
-    // the autosave writes the tracks to the browser storage: the card and the list say «Only in this browser»
+    // the autosave writes the tracks to the browser storage: the list says «Only in this browser»
     tracksSaved: boolean;
     // the panel under the top bar: the tracks of the map or the routes of the account. In the store and not in
     // TopBar.tsx, because a sign-in opens it (design add-saved-routes-interface)
@@ -135,13 +142,21 @@ export interface AppState {
                 | 'saved'
                 | 'description'
                 | 'photos'
+                | 'link'
             >
         >,
     ): void;
     removeTracks(ids: readonly string[]): void;
     // segment: the segment that the user clicked on the map, «Edit» starts with it; null clears the selection
     selectTrack(trackId: string | null, segment?: number | null): void;
-    setSharedRoute(trackId: string | null): void;
+    // shows and selects the track
+    openRoutePage(trackId: string): void;
+    // a route of a link that is not loaded: loading or an error
+    setLinkPage(page: LinkPage): void;
+    closeRoutePage(): void;
+    setRouteUpload(upload: RouteUpload | null): void;
+    setFoundPhotos(found: FoundPhotos | null): void;
+    setFullMap(fullMap: boolean): void;
     setPhotoPoint(point: LatLng | null): void;
     setTracksSaved(saved: boolean): void;
     setTracksPanel(panel: TracksPanel | null): void;
@@ -215,6 +230,47 @@ export interface MapMenu {
 // A track point is a Waypoint object from the store, not an index: the index is found at the time of the action, a
 // missing point does nothing
 export type PointTool = { kind: 'add'; trackId: string } | { kind: 'move'; trackId: string; point: Waypoint };
+
+// The page of a track, or of the key of a link whose route is not loaded
+export type RoutePage = { trackId: string } | LinkPage;
+
+export interface LinkPage {
+    key: string;
+    state: 'loading' | 'missing' | 'failed';
+}
+
+export interface RouteUpload {
+    key: string;
+    // offline: the upload starts itself when the connection returns; tooBig: the storage does not take the route
+    state: 'waiting' | 'stored' | 'failed' | 'offline' | 'tooBig';
+}
+
+export interface FoundPhotos {
+    trackId: string;
+    photos: readonly RoutePhoto[];
+    searching: boolean;
+}
+
+export function pageTrackId(page: RoutePage | null): string | null {
+    return page && 'trackId' in page ? page.trackId : null;
+}
+
+// The fields of a track that the string of a link holds. The address of the page belongs to one string
+const LINK_FIELDS = [
+    'name',
+    'color',
+    'segments',
+    'points',
+    'routes',
+    'measureTicksShown',
+    'description',
+    'photos',
+] as const;
+
+function withoutOldLink(track: Track, patch: Partial<Track>): Track {
+    const changed = LINK_FIELDS.some((field) => field in patch && patch[field] !== track[field]);
+    return track.link && changed ? { ...track, link: undefined } : track;
+}
 
 export interface SelectedTrack {
     trackId: string;
@@ -312,7 +368,10 @@ export function createAppStore(init: AppStoreInit): AppStore {
             boundsRequest: null,
             tracks: [],
             selected: null,
-            sharedRoute: null,
+            routePage: null,
+            routeUpload: null,
+            foundPhotos: null,
+            fullMap: false,
             photoPoint: null,
             tracksSaved: false,
             tracksPanel: null,
@@ -509,6 +568,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                         ...(item.saved ? { saved: item.saved } : {}),
                         ...(item.description ? { description: item.description } : {}),
                         ...(item.photos ? { photos: item.photos } : {}),
+                        ...(item.link ? { link: item.link } : {}),
                     };
                 });
                 set({ tracks: atStart ? [...added, ...get().tracks] : [...get().tracks, ...added], nextColor });
@@ -520,18 +580,21 @@ export function createAppStore(init: AppStoreInit): AppStore {
                 const reset = 'segments' in patch ? { routes: undefined, photos: undefined } : {};
                 const hidden = patch.visible === false && get().selected?.trackId === id;
                 set({
-                    tracks: get().tracks.map((track) => (track.id === id ? { ...track, ...reset, ...patch } : track)),
+                    tracks: get().tracks.map((track) =>
+                        track.id === id ? { ...withoutOldLink(track, patch), ...reset, ...patch } : track,
+                    ),
                     ...(hidden ? { selected: null } : {}),
-                    ...(patch.visible === false && get().sharedRoute === id ? { sharedRoute: null } : {}),
+                    ...(patch.visible === false && pageTrackId(get().routePage) === id ? { routePage: null } : {}),
                 });
             },
 
             removeTracks: (ids) => {
                 const selected = get().selected;
+                const page = pageTrackId(get().routePage);
                 set({
                     tracks: get().tracks.filter((track) => !ids.includes(track.id)),
                     ...(selected && ids.includes(selected.trackId) ? { selected: null } : {}),
-                    ...(ids.includes(get().sharedRoute ?? '') ? { sharedRoute: null } : {}),
+                    ...(page && ids.includes(page) ? { routePage: null } : {}),
                 });
             },
 
@@ -540,16 +603,35 @@ export function createAppStore(init: AppStoreInit): AppStore {
                 const selected = track?.visible ? { trackId: track.id, segment } : null;
                 const current = get().selected;
                 if (selected?.trackId !== current?.trackId || selected?.segment !== current?.segment) {
-                    const { sharedRoute } = get();
-                    set({ selected, ...(selected && selected.trackId !== sharedRoute ? { sharedRoute: null } : {}) });
+                    const other = selected && selected.trackId !== pageTrackId(get().routePage);
+                    set({ selected, ...(other ? { routePage: null } : {}) });
                 }
             },
             setPhotoPoint: (point) => set({ photoPoint: point && { lat: point.lat, lng: point.lng } }),
-            setSharedRoute: (sharedRoute) => {
-                if (get().sharedRoute !== sharedRoute) {
-                    set({ sharedRoute });
+            openRoutePage: (trackId) => {
+                const track = get().tracks.find((item) => item.id === trackId);
+                if (!track) {
+                    return;
+                }
+                if (!track.visible) {
+                    get().updateTrack(trackId, { visible: true });
+                }
+                const { selected, routePage } = get();
+                set({
+                    ...(selected?.trackId === trackId ? {} : { selected: { trackId, segment: null } }),
+                    ...(pageTrackId(routePage) === trackId ? {} : { routePage: { trackId }, fullMap: false }),
+                    tracksPanel: null,
+                });
+            },
+            setLinkPage: (routePage) => set({ routePage, selected: null, fullMap: false }),
+            closeRoutePage: () => {
+                if (get().routePage) {
+                    set({ routePage: null, selected: null, fullMap: false });
                 }
             },
+            setRouteUpload: (routeUpload) => set({ routeUpload }),
+            setFoundPhotos: (foundPhotos) => set({ foundPhotos }),
+            setFullMap: (fullMap) => set({ fullMap }),
             setTracksSaved: (tracksSaved) => {
                 if (get().tracksSaved !== tracksSaved) {
                     set({ tracksSaved });
@@ -575,7 +657,12 @@ export function createAppStore(init: AppStoreInit): AppStore {
             setRoutingActivity: (routingActivity) => set({ routingActivity }),
             setHikingOptions: (hikingOptions) => set({ hikingOptions }),
             setRouterReachable: (routerReachable) => set({ routerReachable }),
-            setRouteEdit: (routeEdit) => set({ routeEdit }),
+            setRouteEdit: (routeEdit) => {
+                const page = pageTrackId(get().routePage);
+                // the page of the edited track comes back after the edit; the page of another track does not
+                const other = routeEdit && page && page !== routeEdit.trackId;
+                set({ routeEdit, ...(other ? { routePage: null } : {}) });
+            },
             setRouteDrag: (routeDrag) => set({ routeDrag }),
             setLineTool: (lineTool) => set({ lineTool }),
             setMapMenu: (mapMenu) => set({ mapMenu }),

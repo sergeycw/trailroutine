@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { config } from '@/config';
 import { cn } from '@/lib/utils';
-import { useSharedTrack } from '@/shared-route/shared';
+import { usePageTrack } from '@/route-page/page';
 import { useAppStore } from '@/state/context';
 import type { ProfileData } from '@/state/store';
 import { formatLength } from '@/tracks/geometry';
@@ -29,7 +29,7 @@ interface StatItem {
     value: string;
 }
 
-// The four numbers of the header (owner 2026-12-14, the report of the design audit), in the order of the track card; the
+// The four numbers of the header (owner 2026-12-14, the report of the design audit), in the order of the page of a route; the
 // path first, then the heights
 function mainStats(stats: ProfileStats): StatItem[] {
     const distance = { key: 'distance', label: '', name: 'Distance', value: formatLength(stats.distance) };
@@ -133,7 +133,7 @@ function SlopeLegend() {
 // the targets of 44 px go over the panel margin and over the numbers: the header keeps its height, the graph too
 const TALL_TARGET = 'touch:-mt-2 touch:-mb-3';
 
-// The graph with the legend and the source of the data: the panel at the bottom and the panel of a shared route
+// The graph with the legend and the source of the data: the panel at the bottom and the page of a route
 // (SharedRoute.tsx) show it. The parent gives the height.
 export function ProfileBody({ data }: { data: ProfileData | null }) {
     const profile = useElevationProfile();
@@ -166,7 +166,7 @@ export function ProfileBody({ data }: { data: ProfileData | null }) {
                 {/* the legend shows while the graph has a fill: without elevation data there are no sections */}
                 {data?.values && profileSections(data).length > 0 && <SlopeLegend />}
                 <a
-                    className="ml-auto truncate text-[10px] text-muted-foreground leading-none hover:underline"
+                    className="ml-auto truncate text-[10px] text-muted-foreground leading-tight hover:underline"
                     href={config.elevationsAttribution.url}
                     // on a phone the label is cut next to the legend
                     title={`Elevation data: ${config.elevationsAttribution.text}`}
@@ -189,9 +189,9 @@ export function ElevationProfile() {
     const stats = useStats(data);
     const [expanded, setExpanded] = useState(false);
     const { profileHeight, sideBySide } = useBottomPanels();
-    // the panel of a shared route has the graph in it
-    const shared = useSharedTrack() !== null;
-    if (!target || !track || shared) {
+    // the page of a route has the graph in it
+    const page = usePageTrack() !== null;
+    if (!target || !track || page) {
         return null;
     }
     const title =

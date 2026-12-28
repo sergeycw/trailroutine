@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
+import { backToMap, pageOf } from '@/test/map-events';
 import { renderApp, tracksButton } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { TRACK_COLORS } from './model';
@@ -482,7 +483,7 @@ describe('Импорт', () => {
             '<trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.1" lon="2.1"/></trkseg>' +
             '<trkseg><trkpt lat="1.2" lon="2.2"/><trkpt lat="1.3" lon="2.3"/></trkseg></trk></gpx>';
         await userEvent.upload(page.getByTestId('track-file-input'), new File([gpx], 'walk.gpx'));
-        await expect.element(page.getByRole('button', { name: 'walk.gpx' })).toBeVisible();
+        await expect.element(pageOf('walk.gpx')).toBeVisible();
     });
 
     test('Неизвестный формат — тост, трек не добавлен', async () => {
@@ -507,9 +508,9 @@ describe('Импорт', () => {
         await page.getByRole('combobox', { name: 'Search' }).fill('https://example.test/files/route.gpx');
         await expect.element(page.getByRole('option').getByText('route.gpx')).toBeVisible();
         await userEvent.keyboard('{Enter}');
-        await expect.element(page.getByRole('button', { name: 'route.gpx' })).toBeVisible();
-        // the card of the loaded track also asks the elevation API for its ascent
-        expect(requested.filter((url) => url !== config.elevationsServer)).toEqual([
+        await expect.element(pageOf('route.gpx')).toBeVisible();
+        // the page of the loaded track also asks the elevation API and Wikimedia Commons
+        expect(requested.filter((url) => url.startsWith(config.corsProxyUrl))).toEqual([
             'https://nakarte-cors-proxy.nakarte-routing.workers.dev/https/example.test/files/route.gpx',
         ]);
     });
@@ -535,7 +536,8 @@ describe('Вид ожидания прокладки', () => {
         await expect.element(tracksButton().getByLabelText('Loading tracks')).toBeInTheDocument();
         expect(tracksButton().element().querySelector('[data-testid="route-thread"]')).toBeNull();
         release();
-        await expect.element(page.getByRole('button', { name: 'route.gpx' })).toBeVisible();
+        await expect.element(pageOf('route.gpx')).toBeVisible();
+        await backToMap();
         await expect.element(tracksButton().getByLabelText('Loading tracks')).not.toBeInTheDocument();
     });
 });
@@ -548,8 +550,8 @@ describe('Ссылка на треки после ответа хранилищ�
         });
         const posts: { url: string; body: string }[] = [];
         const fetchStub: typeof fetch = async (input, init) => {
-            // the card of the selected track asks the elevation API: it is not the storage
-            if (String(input) === config.elevationsServer) {
+            // the page of the track also asks the elevation API and Wikimedia Commons
+            if (!String(input).startsWith(config.tracksStorageServer)) {
                 throw new TypeError('Failed to fetch');
             }
             posts.push({ url: String(input), body: String(init?.body) });
@@ -592,8 +594,7 @@ describe('Ссылка на треки после ответа хранилищ�
             fetch: storage.fetchStub,
             writeClipboard: () => Promise.reject(new Error('denied')),
         });
-        await trackMenu('A', 'Share route…');
-        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
+        await listMenu('Copy link for all tracks');
         const input = page.getByRole('textbox', { name: 'Link to tracks' });
         await expect.element(input).toBeVisible();
         expect((input.element() as HTMLInputElement).value).toMatch(/\/r\/[\w-]{22}$/u);

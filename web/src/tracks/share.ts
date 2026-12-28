@@ -50,7 +50,15 @@ export function shareLink(location: { origin: string; pathname: string; hash: st
     return `${location.origin}${location.pathname}#${formatHash(params)}`;
 }
 
-export class ShareError extends Error {}
+export class ShareError extends Error {
+    // the status of the storage response; null: no response
+    readonly status: number | null;
+
+    constructor(message: string, status: number | null = null) {
+        super(message);
+        this.status = status;
+    }
+}
 
 // POST to the storage; an error gives ShareError with the text for «Error making link: …»
 export async function storeTracks(
@@ -66,10 +74,10 @@ export async function storeTracks(
         throw new ShareError('network error');
     }
     if (response.status === 413) {
-        throw new ShareError('track is too big');
+        throw new ShareError('track is too big', 413);
     }
     if (!response.ok) {
-        throw new ShareError(`server responded with ${response.status}`);
+        throw new ShareError(`server responded with ${response.status}`, response.status);
     }
     return key;
 }

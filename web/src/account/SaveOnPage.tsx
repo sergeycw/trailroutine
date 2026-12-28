@@ -7,12 +7,21 @@ import { isInAccount } from './controller';
 import { hasUnsavedChanges } from './saved-route';
 import { saveError } from './texts';
 
-// The save of the selected track in its card (spec account-interface, «Save a track in the account», «Unsaved
+// The save of a route on its page (spec account-interface, «Save a track in the account», «Unsaved
 // changes», «Failed save»)
 
 export const useInAccount = (track: Track) => useAccountState((state) => isInAccount(track, state));
 
-export function SaveBookmark({ track }: { track: Track }) {
+// labelled: the main button of a route that came by a link (RoutePage.tsx)
+export function SaveBookmark({
+    track,
+    labelled = false,
+    className,
+}: {
+    track: Track;
+    labelled?: boolean;
+    className?: string;
+}) {
     const account = useAccount();
     const saved = useInAccount(track);
     const saving = useAccountState((state) => state.saves[track.id]?.state === 'saving');
@@ -21,9 +30,9 @@ export function SaveBookmark({ track }: { track: Track }) {
     return (
         <LabelTooltip label={label} side="bottom">
             <Button
-                variant="ghost"
-                size="icon-xs"
-                className="touch:-my-2.5"
+                variant={labelled ? 'default' : 'secondary'}
+                size={labelled ? 'default' : 'icon'}
+                className={className}
                 aria-label={label}
                 aria-busy={saving}
                 data-testid="save-bookmark"
@@ -33,8 +42,9 @@ export function SaveBookmark({ track }: { track: Track }) {
                 {saving ? (
                     <LoaderCircleIcon className="animate-spin" />
                 ) : (
-                    <BookmarkIcon className={saved ? 'fill-primary text-primary' : undefined} />
+                    <BookmarkIcon className={saved ? 'fill-current' : undefined} />
                 )}
+                {labelled && 'Save'}
             </Button>
         </LabelTooltip>
     );
@@ -47,7 +57,7 @@ export function SaveRow({ track }: { track: Track }) {
     if (save?.state === 'failed') {
         return (
             <div
-                className="-mx-1.5 flex min-h-8 items-center gap-1.5 rounded-sm bg-destructive/10 py-0.5 pr-1 pl-2 text-sm"
+                className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-sm bg-destructive/10 py-0.5 pr-1 pl-2 text-sm"
                 role="alert"
             >
                 <TriangleAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />
@@ -64,7 +74,7 @@ export function SaveRow({ track }: { track: Track }) {
     const saving = save?.state === 'saving';
     return (
         <div
-            className="-mx-1.5 flex min-h-8 items-center gap-1 rounded-sm bg-amber-500/15 py-0.5 pr-1 pl-2 text-sm"
+            className="flex min-h-9 shrink-0 items-center gap-1 rounded-sm bg-amber-500/15 py-0.5 pr-1 pl-2 text-sm"
             data-testid="unsaved-changes"
         >
             <span className="mr-0.5 size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />

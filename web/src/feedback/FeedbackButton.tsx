@@ -87,7 +87,7 @@ export function FeedbackButton({ fetch, notify }: FeedbackButtonProps) {
                     variant="ghost"
                     size="icon-lg"
                     // the bottom is level with the attribution and the profile button (12 px), above the bottom panels
-                    className={`${ROUND_BUTTON} absolute right-3 bottom-[calc(var(--bottom-inset,0px)+0.75rem)] z-10`}
+                    className={`feedback-button ${ROUND_BUTTON} absolute right-3 bottom-[calc(var(--bottom-inset,0px)+0.75rem)] z-10`}
                     aria-label="Send feedback"
                     onClick={() => {
                         setError(null);

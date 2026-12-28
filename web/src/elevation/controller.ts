@@ -13,7 +13,7 @@ import { type Elevation, type ProfileSamples, profileStats, sampleSegments } fro
 
 type Notify = (title: string, type?: 'error' | 'success') => void;
 
-// ascent and descent of a whole track for the track card, m
+// ascent and descent of a whole track for the saved routes, m
 export interface TrackStats {
     ascent: number;
     descent: number;
@@ -59,7 +59,7 @@ export function createElevationProfile({ store, source, notify, delay = 1000 }: 
     let request: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     // Elevations of whole tracks by the array of segments (the store gives a new array on each geometry edit): the
-    // track card asks for the ascent, and a profile of the same lines opens without a second request (design
+    // save in the account asks for the ascent, and a profile of the same lines opens without a second request (design
     // selected-track-card, «Ascent in the card»). A failed request is not kept: the next one asks again.
     const sampled = new WeakMap<readonly (readonly LatLng[])[], Promise<Sampled>>();
 
@@ -116,7 +116,7 @@ export function createElevationProfile({ store, source, notify, delay = 1000 }: 
         });
         const controller = new AbortController();
         request = controller;
-        // a whole track shares the request with the track card; a request for a segment stops with the profile
+        // a whole track shares the request with the save in the account; a request for a segment stops with the profile
         const loading =
             target.segment === null
                 ? elevationsOf(track.segments, samples).then((kept) => kept.values)
@@ -206,8 +206,8 @@ export function createElevationProfile({ store, source, notify, delay = 1000 }: 
             }
         },
         close,
-        // Ascent and descent of the lines of a whole track for the track card; null: no lines, no data or an API
-        // error (the card then shows the length only)
+        // Ascent and descent of the lines of a whole track for the account; null: no lines, no data or an API
+        // error (the saved route then has the length only)
         async stats(segments: readonly (readonly LatLng[])[]): Promise<TrackStats | null> {
             const samples = sampleSegments(segments);
             if (samples.points.length < 2) {

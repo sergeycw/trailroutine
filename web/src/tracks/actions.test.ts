@@ -17,16 +17,18 @@ function setup(writeClipboard: (text: Promise<string>) => Promise<void> = async 
         view: { lat: 0, lng: 0, zoom: 1 },
     });
     const messages: string[] = [];
+    const opened: string[] = [];
     const actions = createTrackActions({
         store,
         sources: { fetch: globalThis.fetch, corsProxyUrl: '', tracksStorageServer: '', elevationsServer: '' },
         notify: (title) => messages.push(title),
         location: () => ({ origin: '', pathname: '', hash: '' }),
         writeClipboard,
+        openPage: (trackId) => opened.push(trackId),
     });
     const [track] = store.getState().addTracks([geoData('Walk', { hidden: true })]);
     const points = () => store.getState().tracks[0].points;
-    return { store, actions, track, points, messages };
+    return { store, actions, track, points, messages, opened };
 }
 
 const named = (...names: string[]): Waypoint[] => names.map((name) => ({ lat: 0, lng: 0, name }));
@@ -339,21 +341,29 @@ describe('Undo of a track removal', () => {
     });
 });
 
-// Spec tracks, «Loaded track is selected», and track-files, «Импорт файлов треков»
-describe('Loaded track is selected', () => {
+// Spec route-page, «Page opens», and track-files, «Импорт файлов треков»
+describe('Loaded tracks', () => {
     const gpx = (lat: number) =>
         new File(
             [`<gpx><trk><trkseg><trkpt lat="${lat}" lon="2"/><trkpt lat="${lat + 1}" lon="3"/></trkseg></trk></gpx>`],
             `route-${lat}.gpx`,
         );
 
-    test('Track from a file', async () => {
-        const { store, actions } = setup();
-        await actions.openFiles([gpx(10), gpx(20)]);
+    test('Page of one file', async () => {
+        const { store, actions, opened } = setup();
+        await actions.openFiles([gpx(10)]);
         const state = store.getState();
-        // the track of setup is hidden and first in the list; the first added track is selected
-        expect(state.tracks.map((track) => track.name)).toEqual(['Walk', 'route-10.gpx', 'route-20.gpx']);
-        expect(state.selected).toEqual({ trackId: state.tracks[1].id, segment: null });
+        // the track of setup is hidden and first in the list
+        expect(state.tracks.map((track) => track.name)).toEqual(['Walk', 'route-10.gpx']);
+        expect(opened).toEqual([state.tracks[1].id]);
+    });
+
+    test('Several files', async () => {
+        const { store, actions, opened } = setup();
+        await actions.openFiles([gpx(10), gpx(20)]);
+        expect(store.getState().tracks.map((track) => track.name)).toEqual(['Walk', 'route-10.gpx', 'route-20.gpx']);
+        expect(opened).toEqual([]);
+        expect(store.getState().selected).toBeNull();
     });
 
     test('Карта показывает трек из файла', async () => {
@@ -364,27 +374,11 @@ describe('Loaded track is selected', () => {
     });
 
     test('a file opened while a line is in editing does not move the map', async () => {
-        const { store, actions, track } = setup();
+        const { store, actions, track, opened } = setup();
         store.getState().setRouteEdit({ trackId: track.id, segment: 0 } as never);
         await actions.openFiles([gpx(10)]);
+        expect(opened).toEqual([]);
         expect(store.getState().tracks).toHaveLength(2);
         expect(store.getState().boundsRequest).toBeNull();
-    });
-
-    test('Select from the list: the name click selects the track and asks the map to show it', () => {
-        const { store, actions } = setup();
-        const [walk] = store.getState().addTracks([
-            geoData('Shown', {
-                segments: [
-                    [
-                        { lat: 1, lng: 2 },
-                        { lat: 3, lng: 4 },
-                    ],
-                ],
-            }),
-        ]);
-        actions.showTrack(walk);
-        expect(store.getState().selected?.trackId).toBe(walk.id);
-        expect(store.getState().boundsRequest?.bounds).toEqual({ south: 1, west: 2, north: 3, east: 4 });
     });
 });

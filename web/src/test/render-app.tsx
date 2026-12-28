@@ -50,6 +50,13 @@ interface RenderOptions {
     // the return from the sign-in with Google, and the address to which the app goes for it
     signInReturn?: ComponentProps<typeof App>['signInReturn'];
     openPage?: ComponentProps<typeof App>['openPage'];
+    // The page of the route of a link stays open. By default renderApp goes back to the map: a link with one track is
+    // the usual way of a test to put a track on the map
+    routePage?: boolean;
+    // the path of the address before the app starts, for example /r/<key>
+    path?: string;
+    // the share sheet of the system; by default none, as in Chromium on a desktop
+    shareSheet?: ComponentProps<typeof App>['shareSheet'];
     // the date of the app; by default NAME_DATE, out of the New Year season (no snow)
     now?: Date;
 }
@@ -67,9 +74,14 @@ const ROUTING_ACTIVITY_KEY = 'nakarte-web:routing-activity';
 // The track list button of the top bar: «Tracks» and the number of tracks
 export const tracksButton = () => page.getByRole('button', { name: /^Tracks( \d+)?$/ });
 
-// Open the track list if it is closed
+// Open the track list if it is closed. The page of a route covers the button: the way goes over the map
 export async function openTracks() {
     const button = tracksButton();
+    const back = page.getByRole('button', { name: 'Back to the map' });
+    await expect.poll(() => button.query() ?? back.query()).not.toBeNull();
+    if (back.query()) {
+        await back.click();
+    }
     await expect.element(button).toBeVisible();
     if (button.element().getAttribute('aria-expanded') !== 'true') {
         await button.click();
@@ -102,9 +114,12 @@ export async function fixtureTerrain(tiles: FixtureTiles, places: TilesFile = PL
     registerTileProtocols(await maplibre, tiles.transformRequest, places, trails);
 }
 
+// The app changes the path to /r/<key>, and the next render of the same file starts from the path of the test page
+const TEST_PATH = location.pathname;
+
 // App with replaced tiles and a ready map. hash is the page address before the app starts (m=, l= …).
 export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderOptions = {}) {
-    history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
+    history.replaceState(null, '', `${options.path ?? TEST_PATH}${location.search}${hash}`);
     if (!options.firstVisit && localStorage.getItem(ROUTING_ACTIVITY_KEY) === null) {
         localStorage.setItem(ROUTING_ACTIVITY_KEY, '');
     }
@@ -123,11 +138,17 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
             notice={options.notice}
             signInReturn={options.signInReturn}
             openPage={options.openPage}
+            shareSheet={options.shareSheet ?? null}
             places={options.places === 'map' ? undefined : (options.places ?? (() => []))}
             now={() => options.now ?? NAME_DATE}
         />,
     );
     await expect.poll(() => mapRef.current?.getMap().loaded(), { timeout: 10_000 }).toBe(true);
+    const back = page.getByRole('button', { name: 'Back to the map' });
+    if (!options.routePage && document.querySelector('[data-testid="route-page"]')) {
+        await back.click();
+        await expect.element(back).not.toBeInTheDocument();
+    }
     if (options.tracksOpen !== false) {
         await openTracks();
     }

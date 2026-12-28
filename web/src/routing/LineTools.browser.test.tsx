@@ -12,6 +12,7 @@ import {
     editPanel,
     editTrack,
     features,
+    finishEdit,
     fire,
     idle,
     key,
@@ -22,14 +23,14 @@ import {
     near,
     newTrack,
     P,
+    pageOf,
     pressEscape,
     rightClick,
     tap,
-    trackCard,
     waypoints,
 } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
-import { AUTO_ACTIONS, renderApp } from '@/test/render-app';
+import { AUTO_ACTIONS, openTracks, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import type { LatLng } from '@/tracks/model';
 import { saveNktk } from '@/tracks/nktk';
@@ -134,9 +135,8 @@ describe('Меню опорной точки и линии', () => {
     test('Меню линии вне редактирования', async () => {
         const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`);
         await expect.poll(() => segmentsOnMap(map)).toHaveLength(2);
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Zigzag');
         await rightClick(map, P((OTHER[0].lat + OTHER[1].lat) / 2, (OTHER[0].lng + OTHER[1].lng) / 2));
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Other');
+        await expect.element(pageOf('Other')).toBeVisible();
         await expect.element(editPanel()).not.toBeInTheDocument();
         await expect.element(mapMenu()).not.toBeInTheDocument();
     });
@@ -237,7 +237,6 @@ describe('Склейка отрезков', () => {
         await expect.poll(() => waypoints(map)).toHaveLength(8);
         expect(near(waypoints(map)[5], OTHER[2])).toBe(true);
         expect(near(waypoints(map)[7], OTHER[0])).toBe(true);
-        await expect.element(rows()).toHaveLength(2);
         // the seam C–E goes to the router with the current activity; the joined parts were straight lines
         await expect.poll(() => router.calls.length).toBe(1);
         expect(near(router.calls[0].from, Z[4]) && near(router.calls[0].to, OTHER[2])).toBe(true);
@@ -245,6 +244,10 @@ describe('Склейка отрезков', () => {
         // the choice is over (Cancel changed to the check mark), the edit continues without drawing
         await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         await expect.element(editPanel()).not.toHaveAttribute('data-drawing');
+        // the other track stays in the list
+        await finishEdit();
+        await openTracks();
+        await expect.element(rows()).toHaveLength(2);
     });
 
     test('Стык без прокладки', async () => {
@@ -286,7 +289,7 @@ describe('Склейка отрезков', () => {
         expect(features<LineString>(map, EDIT_PREVIEW)).toHaveLength(0);
         // a click on the line of another track is now not a join: the edit ends, and that track is selected
         await click(map, OTHER[1]);
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Other');
+        await expect.element(pageOf('Other')).toBeVisible();
         expect(waypoints(map)).toHaveLength(0);
     });
 });
@@ -300,6 +303,8 @@ describe('Склейка отрезков: отмена', () => {
         await click(map, P(41.684, 44.79));
         await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         expect(waypoints(map)).toHaveLength(5);
+        await finishEdit();
+        await openTracks();
         await expect.element(rows()).toHaveLength(2);
     });
 
@@ -310,6 +315,7 @@ describe('Склейка отрезков: отмена', () => {
         const D = P(41.686, 44.786);
         const E = P(41.684, 44.79);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
+        await openTracks();
         await page.getByRole('button', { name: AUTO_ACTIONS }).click();
         await page.getByRole('menuitem', { name: 'Add segment' }).click();
         await click(map, D);
@@ -392,6 +398,8 @@ describe('Подсказка выбора на карте', () => {
             `#m=15/${Z[4].lat}/${Z[4].lng}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`,
         );
         await editTrack(map, Z[4]);
+        // the page of the track moved the map to the whole track
+        map.jumpTo({ center: [Z[4].lng, Z[4].lat], zoom: 14 });
         await rightClick(map, Z[4]);
         await chooseFromMenu('Join');
         await expect.element(page.getByTestId('tool-hint')).toHaveTextContent('Click a track line to join it');
@@ -446,6 +454,7 @@ describe('Удаление и вынос отрезка', () => {
         await chooseFromMenu('Delete segment');
         await expect.element(editPanel()).not.toBeInTheDocument();
         await expect.poll(() => segmentsOnMap(map)).toHaveLength(1);
+        await openTracks();
         await expect.element(rows()).toHaveLength(1);
     });
 
@@ -454,10 +463,11 @@ describe('Удаление и вынос отрезка', () => {
         await drawABC(map);
         await rightClick(map, B);
         await chooseFromMenu('New track from segment');
-        await expect.element(rows()).toHaveLength(2);
-        await expect.element(rows().nth(1)).toHaveAttribute('data-track', 'New track');
         await expect.element(editPanel()).toBeVisible();
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
+        await openTracks();
+        await expect.element(rows()).toHaveLength(2);
+        await expect.element(rows().nth(1)).toHaveAttribute('data-track', 'New track');
         // the source track is removed, routing is off: a drag of a waypoint of the copy routes its leg again with its
         // own activity, so the markup is copied
         await page.getByRole('button', { name: AUTO_ACTIONS }).click();

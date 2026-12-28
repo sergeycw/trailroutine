@@ -20,7 +20,10 @@ const onError = rootErrorHandler();
 // starts»): the old address leaves without rendering, the new domain writes the moved tracks before the autosave
 // restore reads them. On any other host and without `move` in the address both return at once, with no storage access.
 async function start() {
-    openShortLink(window.location, window.history);
+    // the old address passes only the part after `#` to the new one
+    if (config.movedFromHosts.includes(window.location.hostname)) {
+        openShortLink(window.location, window.history);
+    }
     const local = localStorageOrNull();
     const fetch = window.fetch.bind(window);
     const storage = indexedDbStorage();

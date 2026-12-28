@@ -77,6 +77,9 @@
        profile: the panorama goes above it */
     --bottom-inset: 0px;
     --profile-inset: 0px;
+    /* the width of the page of a route on the left (RoutePage.tsx sets it): the scale bar, the attribution, the
+       buttons at the bottom center and the panorama go to the right of it */
+    --page-inset: 0px;
     /* the space for the elevation profile button at the bottom center while the button exists: the expanded
        attribution with the scale bar goes above it; MapActions sets it */
     --profile-button-inset: 0px;
@@ -345,6 +348,18 @@
    design map-chrome) */
 .maplibregl-ctrl-bottom-left {
     bottom: calc(var(--bottom-inset) + 4px);
+    left: var(--page-inset);
+}
+/* The page of a route on a phone (PageSheet.tsx): the map above the sheet is low, its buttons are in the full map */
+html[data-route-sheet]
+    :is(
+        .maplibregl-ctrl-top-right,
+        .maplibregl-ctrl-bottom-right,
+        .map-actions,
+        .maplibregl-ctrl-scale,
+        .feedback-button
+    ) {
+    visibility: hidden;
 }
 .maplibregl-ctrl-bottom-left:has(.maplibregl-compact-show) {
     bottom: calc(var(--bottom-inset) + var(--profile-button-inset) + 4px);

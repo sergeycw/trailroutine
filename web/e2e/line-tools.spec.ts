@@ -1,12 +1,13 @@
 import { devices, type Page } from '@playwright/test';
 import {
-    closeSharedRoute,
+    backToMap,
     copiedLink,
     expect,
     linkCopied,
     type MapOffset,
     mapPoint,
     openTracks,
+    routePage,
     test,
 } from './fixtures.ts';
 
@@ -105,16 +106,16 @@ async function kilometers(page: Page) {
     return Number.parseFloat(text ?? '');
 }
 
-// A click on the line selects the track, «Edit» of its card starts the edit (design selected-track-card). The click
+// A click on the line opens the page of the track, «Edit» of its page starts the edit (design selected-track-card). The click
 // is caught from the drawn frame: right after the track loads, the frame can be missing, and the click then clears
 // the selection
 async function startEditing(page: Page, at: MapOffset) {
     await expect(async () => {
-        // on a slow runner the panel opens after the 1 s wait of the previous try: the card is gone then, and a new
+        // on a slow runner the panel opens after the 1 s wait of the previous try: the page is gone then, and a new
         // search for its «Edit» would never end
         if ((await page.getByTestId('edit-panel').count()) === 0) {
             await clickMap(page, at);
-            await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
+            await routePage(page).getByRole('button', { name: 'Edit', exact: true }).click({ timeout: 1000 });
         }
         await expect(page.getByTestId('edit-panel')).toBeVisible({ timeout: 1000 });
     }).toPass();
@@ -188,7 +189,7 @@ test('Ссылка после склейки', async ({ page, context, browser, 
         await network.attach(other);
         const second = await other.newPage();
         await second.goto(link);
-        await closeSharedRoute(second);
+        await backToMap(second);
         await expect.poll(() => saved(second)).toEqual(joined);
         expect(await kilometers(second)).toBeCloseTo(await kilometers(page), 1);
     } finally {
@@ -263,20 +264,19 @@ test('Долгое нажатие', async ({ browser, browserName, network }) =>
         await expect(page.getByTestId('map-menu')).toHaveCount(0);
         // the middle point is deleted: the line is straight between the end points
         await expect.poll(() => kilometers(page)).toBeLessThan(before);
-        // outside editing, MapLibre itself detects a long press on the line (contextmenu of the map): the track is
-        // selected, no menu opens and no edit starts (design selected-track-card)
+        // outside editing, MapLibre itself detects a long press on the line (contextmenu of the map): the page of
+        // the track opens, no menu opens and no edit starts (design selected-track-card)
         await page.getByRole('button', { name: 'Finish editing' }).tap();
         await expect(page.getByTestId('edit-panel')).toHaveCount(0);
-        await page.getByTestId('track-card').getByRole('button', { name: 'Close' }).tap();
-        await expect(page.getByTestId('track-card')).toHaveCount(0);
+        await backToMap(page);
         const onLine = { x: 200, y: 520 };
         // a hit on the line comes from the drawn frame: after Finish editing let the map draw again
         await page.waitForTimeout(800);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [onLine] });
-        await expect(page.getByTestId('track-card')).toBeVisible();
+        await expect(routePage(page)).toBeVisible();
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await page.waitForTimeout(500);
-        await expect(page.getByTestId('track-card')).toBeVisible();
+        await expect(routePage(page)).toBeVisible();
         await expect(page.getByTestId('map-menu')).toHaveCount(0);
         // a long press on the empty map: the menu stays after the finger is released, and the name field that opens
         // from it stays after the compatibility events of the tap

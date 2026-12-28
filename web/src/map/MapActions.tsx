@@ -15,7 +15,7 @@ import type { AppState } from '@/state/store';
 const hasLines = (segments: readonly (readonly unknown[])[]) => segments.some((segment) => segment.length > 1);
 
 // The track of the button: the edited track, if it has lines and its profile is not open. A track at rest opens its
-// profile from its card and from its menu, the ruler has no profile (owner 2026-12-14, design modes-and-ruler)
+// profile on its page and from its menu, the ruler has no profile (owner 2026-12-14, design modes-and-ruler)
 function profileTrackId(state: AppState): string | null {
     if (state.routeEdit?.ruler) {
         return null;
@@ -74,7 +74,7 @@ export function MapActions({ fetch, now = today }: { fetch: typeof window.fetch;
     return (
         <div
             ref={actions}
-            className="map-actions pointer-events-none absolute right-3 bottom-[calc(var(--bottom-inset)+0.75rem)] left-3 z-10"
+            className="map-actions pointer-events-none absolute right-3 bottom-[calc(var(--bottom-inset)+0.75rem)] left-[calc(var(--page-inset)+0.75rem)] z-10"
             data-testid="map-actions"
         >
             {shade && <ShadeControl now={now} />}

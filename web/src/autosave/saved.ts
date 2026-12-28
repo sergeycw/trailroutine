@@ -3,12 +3,14 @@ import {
     type GeoData,
     keptTracks,
     type LatLng,
+    type RouteLink,
     type SavedLink,
     type Track,
     type TrackColor,
     type Waypoint,
 } from '@/tracks/model';
 import { checkedPhotos, type RoutePhoto } from '@/tracks/photos';
+import { isLinkKey } from '@/tracks/short-link';
 
 // The record of the working set in IndexedDB (design add-web-autosave, «Автосохранение: структура в IndexedDB»):
 // exact coordinates without rounding and simplification, so the waypoint indexes of the markup stay correct as they
@@ -33,6 +35,8 @@ export interface SavedTrack {
     description?: string;
     // photos of the route, an empty list too; optional for the same reason
     photos?: RoutePhoto[];
+    // the address of the page; optional for the same reason
+    link?: RouteLink;
 }
 
 export interface SavedSet {
@@ -80,6 +84,7 @@ export function toSaved(tracks: readonly Track[]): SavedSet {
             ...(track.saved ? { saved: { id: track.saved.id, nktk: track.saved.nktk } } : {}),
             ...(track.description ? { description: track.description } : {}),
             ...(track.photos ? { photos: track.photos.map((photo) => ({ ...photo })) } : {}),
+            ...(track.link ? { link: { ...track.link } } : {}),
         })),
     };
 }
@@ -87,6 +92,11 @@ export function toSaved(tracks: readonly Track[]): SavedSet {
 function isSavedLink(value: unknown): value is SavedLink {
     const link = value as Partial<SavedLink> | null | undefined;
     return typeof link?.id === 'string' && typeof link.nktk === 'string';
+}
+
+function isRouteLink(value: unknown): value is RouteLink {
+    const key = (value as Partial<RouteLink> | null | undefined)?.key;
+    return typeof key === 'string' && isLinkKey(key);
 }
 
 function isSavedTrack(value: unknown): value is SavedTrack {
@@ -143,6 +153,7 @@ export function fromSaved(value: unknown): GeoData[] | null {
             ...(isSavedLink(saved.saved) ? { saved: { id: saved.saved.id, nktk: saved.saved.nktk } } : {}),
             ...(typeof saved.description === 'string' && saved.description ? { description: saved.description } : {}),
             ...(Array.isArray(saved.photos) ? { photos: checkedPhotos(saved.photos) } : {}),
+            ...(isRouteLink(saved.link) ? { link: saved.link } : {}),
         });
     }
     return tracks;

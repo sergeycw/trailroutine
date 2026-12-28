@@ -4,7 +4,7 @@ import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
 import { FAKE_CODE, type FakeAccount, fakeAccount } from '@/test/fake-account';
-import { newTrack, P, trackCard } from '@/test/map-events';
+import { backToMap, newTrack, P, pageOf, routePage } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
 import { openTracks, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
@@ -36,7 +36,11 @@ const ROUTES = [
     { name: 'Juta', nktk: line('Juta', EAST) },
 ];
 
+// the storage of the links takes each route: its errors on the page have their own tests (RoutePage.browser.test.tsx)
 const noNetwork: typeof fetch = async (input) => {
+    if (String(input).startsWith(config.tracksStorageServer)) {
+        return new Response('');
+    }
     throw new TypeError(`no network in tests: ${String(input)}`);
 };
 
@@ -57,11 +61,11 @@ function app(
         ...rest,
     });
 }
-const withTrack = { hash: `&nktk=${line('Walk', WEST)}` };
+const withTrack = { hash: `&nktk=${line('Walk', WEST)}`, routePage: true, tracksOpen: false };
 const signedInService = () => fakeAccount({ email: EMAIL, routes: ROUTES });
 
 const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
-const inCard = (name: string) => trackCard().getByRole('button', { name, exact: true });
+const inCard = (name: string) => routePage().getByRole('button', { name, exact: true });
 const bookmark = () => page.getByTestId('save-bookmark');
 const signInWindow = () => page.getByTestId('sign-in');
 const savedPanel = () => page.getByTestId('saved-routes');
@@ -77,10 +81,18 @@ const enterCode = (code: string) => page.getByRole('textbox', { name: 'Code' }).
 
 // from the saved routes back to the tracks of the map
 async function openMapTracks() {
+    if (routePage().query()) {
+        await backToMap();
+    }
     if (savedPanel().query()) {
         await button('Back').click();
     }
     await openTracks();
+}
+async function openPageOf(name: string) {
+    await openMapTracks();
+    await mapRows().getByRole('button', { name, exact: true }).click();
+    await expect.element(pageOf(name)).toBeVisible();
 }
 async function openSaved() {
     await openMapTracks();
@@ -100,7 +112,6 @@ describe('Sign-in is optional', () => {
         await newTrack(map, WEST);
         await button('Done, finish editing').click();
         await expect.element(bookmark()).not.toHaveAttribute('data-saved');
-        await expect.element(trackCard().getByText('Only in this browser')).toBeVisible();
         await cleanup();
         await app(service, { autosave });
         await expect.element(mapRows()).toBeVisible();
@@ -112,9 +123,10 @@ describe('Sign-in is optional', () => {
         const service = fakeAccount();
         service.failures.set('GET /auth/get-session', 'offline');
         await app(service, { ...withTrack, signedIn: true });
-        await expect.element(trackCard()).toBeVisible();
+        await expect.element(routePage()).toBeVisible();
         await expect.poll(() => service.requests).toEqual(['GET /auth/get-session']);
-        expect(page.getByRole('alert').query()).toBeNull();
+        // the profile of the page has its own alert: the test network has no elevation API
+        expect(page.getByRole('alert').filter({ hasText: 'connection' }).query()).toBeNull();
         expect(signInWindow().query()).toBeNull();
     });
 });
@@ -131,7 +143,6 @@ describe('Sign-in window', () => {
         await expect.element(page.getByText('Saved in your account', { exact: true }).first()).toBeVisible();
         await expect.element(bookmark()).toHaveAttribute('data-saved');
         expect(signInWindow().query()).toBeNull();
-        expect(trackCard().getByText('Only in this browser').query()).toBeNull();
         expect(service.routes.map(({ name }) => name)).toEqual(['Walk']);
         expect(JSON.stringify(localStorage)).not.toContain(EMAIL);
     });
@@ -161,7 +172,7 @@ describe('Sign-in window', () => {
         await expect.element(page.getByText('Email codes are not available today. Use Google')).toBeVisible();
         await expect.element(button('Send code')).toBeDisabled();
         await expect.element(button('Continue with Google')).toBeEnabled();
-        // the disabled button lost the focus: Escape closes the window only, not the card of the track under it
+        // the disabled button lost the focus: Escape closes the window only, not the page under it
         await userEvent.keyboard('{Escape}');
         await expect.element(signInWindow()).not.toBeInTheDocument();
         await expect.element(bookmark()).toBeVisible();
@@ -258,9 +269,10 @@ describe('Save of a track', () => {
         await app(service, { signedIn: true });
         await openSaved();
         await savedRow('Gergeti').click();
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Gergeti');
+        await expect.element(pageOf('Gergeti')).toBeVisible();
         await openMapTracks();
         await renameOnMap('Gergeti', 'Sameba');
+        await openPageOf('Sameba');
         await expect.element(page.getByTestId('unsaved-changes')).toBeVisible();
         await inCard('Save').click();
         await expect.element(page.getByTestId('unsaved-changes')).not.toBeInTheDocument();
@@ -272,8 +284,10 @@ describe('Save of a track', () => {
         await app(service, { signedIn: true });
         await openSaved();
         await savedRow('Gergeti').click();
+        await expect.element(pageOf('Gergeti')).toBeVisible();
         await openMapTracks();
         await renameOnMap('Gergeti', 'Sameba');
+        await openPageOf('Sameba');
         await inCard('Save as new').click();
         await expect.poll(() => service.routes.map(({ name }) => name)).toEqual(['Sameba', 'Gergeti', 'Juta']);
         await expect.element(page.getByTestId('unsaved-changes')).not.toBeInTheDocument();
@@ -284,11 +298,11 @@ describe('Save of a track', () => {
         service.failures.set('POST /routes', 'offline');
         await app(service, { ...withTrack, signedIn: true });
         await bookmark().click();
-        await expect.element(trackCard().getByText('Not saved, no connection')).toBeVisible();
+        await expect.element(routePage().getByText('Not saved, no connection')).toBeVisible();
         service.failures.clear();
         await inCard('Try again').click();
         await expect.element(bookmark()).toHaveAttribute('data-saved');
-        expect(trackCard().getByRole('alert').query()).toBeNull();
+        expect(routePage().getByRole('alert').filter({ hasText: 'connection' }).query()).toBeNull();
     });
 
     test('Account is full', async () => {
@@ -296,7 +310,7 @@ describe('Save of a track', () => {
         service.failures.set('POST /routes', { status: 409, code: 'TOO_MANY_ROUTES' });
         await app(service, { ...withTrack, signedIn: true });
         await bookmark().click();
-        await expect.element(trackCard().getByText('Not saved, the account has 500 routes')).toBeVisible();
+        await expect.element(routePage().getByText('Not saved, the account has 500 routes')).toBeVisible();
     });
 });
 
@@ -315,10 +329,11 @@ describe('Saved routes', () => {
         await app(signedInService(), { signedIn: true });
         await openSaved();
         await savedRow('Juta').click();
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Juta');
+        await expect.element(pageOf('Juta')).toBeVisible();
         await expect.element(bookmark()).toHaveAttribute('data-saved');
         await openSaved();
         await savedRow('Juta').click();
+        await expect.element(pageOf('Juta')).toBeVisible();
         await openMapTracks();
         await expect.poll(() => mapRows().elements()).toHaveLength(1);
     });
@@ -345,12 +360,13 @@ describe('Saved routes', () => {
         await app(service, { signedIn: true });
         await openSaved();
         await savedRow('Juta').click();
+        await expect.element(pageOf('Juta')).toBeVisible();
         await openSaved();
         await routeMenu('Juta', 'Rename');
         await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Juta pass');
         await userEvent.keyboard('{Enter}');
         await expect.element(savedRow('Juta pass')).toBeVisible();
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Juta pass');
+        await openPageOf('Juta pass');
         expect(page.getByTestId('unsaved-changes').query()).toBeNull();
         expect(service.routes[1].name).toBe('Juta pass');
     });
@@ -378,15 +394,12 @@ describe('Saved routes', () => {
             },
         });
         await openSaved();
-        await routeMenu('Juta', 'Share route…');
-        const dialog = page.getByRole('dialog', { name: 'Share route' });
-        await expect.element(dialog).toBeVisible();
-        await expect.poll(() => photoSearches.length).toBeGreaterThan(0);
-        expect(copied).toEqual([]);
-        await dialog.getByRole('button', { name: 'Copy link', exact: true }).click();
-        await expect.poll(() => copied).toHaveLength(1);
+        await routeMenu('Juta', 'Share');
+        await expect.poll(() => copied, { timeout: 8000 }).toHaveLength(1);
+        // the link is the one of the page of this route: no photos that the author did not choose
+        expect(photoSearches).toEqual([]);
         expect(copied[0]).toMatch(/\/r\/[\w-]{22}$/u);
-        expect(trackCard().query()).toBeNull();
+        expect(routePage().query()).toBeNull();
         await expect.element(savedRow('Juta')).toBeInTheDocument();
     });
 
@@ -395,9 +408,9 @@ describe('Saved routes', () => {
         await app(service, { signedIn: true });
         await openSaved();
         service.failures.set(`GET /routes/${service.routes[1].id}`, 'offline');
-        await routeMenu('Juta', 'Share route…');
+        await routeMenu('Juta', 'Share');
         await expect.element(page.getByText('Route not loaded', { exact: false })).toBeVisible();
-        expect(page.getByRole('dialog', { name: 'Share route' }).query()).toBeNull();
+        expect(page.getByText('Link copied').query()).toBeNull();
     });
 
     test('Undo a deletion', async () => {
@@ -405,15 +418,17 @@ describe('Saved routes', () => {
         await app(service, { signedIn: true });
         await openSaved();
         await savedRow('Juta').click();
-        await expect.element(trackCard()).toBeVisible();
+        await expect.element(routePage()).toBeVisible();
         await openSaved();
         await routeMenu('Juta', 'Delete from account');
         await expect.element(page.getByText('Deleted from account')).toBeVisible();
         await expect.element(savedRow('Juta')).not.toBeInTheDocument();
+        await openPageOf('Juta');
         await expect.element(bookmark()).not.toHaveAttribute('data-saved');
         await button('Undo').click();
-        await expect.element(savedRow('Juta')).toBeVisible();
         await expect.element(bookmark()).toHaveAttribute('data-saved');
+        await openSaved();
+        await expect.element(savedRow('Juta')).toBeVisible();
         expect(service.requests.filter((request) => request.startsWith('DELETE'))).toEqual([]);
     });
 });
@@ -433,8 +448,9 @@ describe('Account menu', () => {
         await expect.element(bookmark()).toHaveAttribute('data-saved');
         await openMenu('Sign out');
         await expect.element(page.getByText('Signed out')).toBeVisible();
+        await openPageOf('Walk');
         await expect.element(bookmark()).not.toHaveAttribute('data-saved');
-        await openTracks();
+        await openMapTracks();
         await expect.element(page.getByTestId('account-row').getByRole('button', { name: 'Sign in' })).toBeVisible();
         await expect.poll(() => mapRows().elements()).toHaveLength(1);
     });
@@ -450,7 +466,8 @@ describe('Account menu', () => {
         expect(dialog.element().textContent).not.toMatch(/erase|forever|permanent/i);
         await dialog.getByRole('button', { name: 'Delete account' }).click();
         await expect.element(page.getByText('Account closed')).toBeVisible();
-        await expect.element(trackCard()).toBeVisible();
+        await openMapTracks();
+        await expect.poll(() => mapRows().elements()).toHaveLength(1);
         expect(service.routes).toHaveLength(2);
         expect(service.closed.has(EMAIL)).toBe(true);
     });
@@ -473,5 +490,5 @@ async function renameOnMap(from: string, to: string) {
     await page.getByRole('menuitem', { name: 'Rename' }).click();
     await page.getByRole('dialog').getByRole('textbox').fill(to);
     await userEvent.keyboard('{Enter}');
-    await expect.element(trackCard()).toHaveAttribute('data-track', to);
+    await expect.element(button(`Actions for ${to}`)).toBeVisible();
 }

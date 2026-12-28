@@ -116,9 +116,9 @@ describe('card of a link', () => {
         await expect(cards.attach('KEY', TRACK)).resolves.toBeUndefined();
     });
 
-    test('the prepared picture serves the copy, a failed one is drawn again', async () => {
+    test('a new text of the same line takes the ready picture, a failed one is drawn again', async () => {
         const { cards, drawing } = setup();
-        cards.prepare(TRACK);
+        await cards.attach('OLD KEY', TRACK);
         await cards.attach('KEY', { ...TRACK, description: 'another text' });
         expect(drawing).toHaveBeenCalledTimes(1);
 

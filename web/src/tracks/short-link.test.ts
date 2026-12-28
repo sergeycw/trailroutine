@@ -16,8 +16,9 @@ describe('short link of a route', () => {
         expect(shortLinkKey(new URL(link).pathname)).toBe(KEY);
     });
 
-    test('Open a short link', () => {
-        expect(open(`https://trailroutine.com/r/${KEY}`)).toEqual([`/#nktl=${KEY}`]);
+    // the old address of the site turns it into the link that its move takes along (spec clone-hosting)
+    test('Short link on the old address', () => {
+        expect(open(`https://nakarte-routing.pages.dev/r/${KEY}`)).toEqual([`/#nktl=${KEY}`]);
         expect(open(`https://trailroutine.com/r/${KEY}/?fbclid=1#m=10/41/44`)).toEqual([
             `/?fbclid=1#m=10/41/44&nktl=${KEY}`,
         ]);

@@ -1,12 +1,13 @@
 import type { Page } from '@playwright/test';
 import {
-    closeSharedRoute,
+    backToMap,
     copiedLink,
     expect,
     linkCopied,
     type MapOffset,
     mapPoint,
     openTracks,
+    routePage,
     test,
 } from './fixtures.ts';
 
@@ -117,14 +118,14 @@ async function drawRouted(page: Page) {
 // A routed segment is routed again with its own activity: routing in the menu is off, but a drag of the end still
 // goes to the engine (a polyline without markup would not need it) and gives a route, not a straight line
 async function expectRerouted(page: Page, engineLoadsBefore: number, network: { engineLoads: number }) {
-    // a click on the line selects the track, «Edit» of its card starts the edit; the click is caught from the drawn
+    // a click on the line opens the page of the track, «Edit» of its page starts the edit; the click is caught from the drawn
     // frame: right after the track loads, the frame can be missing
     await expect(async () => {
-        // on a slow runner the panel opens after the 1 s wait of the previous try: the card is gone then, and a new
+        // on a slow runner the panel opens after the 1 s wait of the previous try: the page is gone then, and a new
         // search for its «Edit» would never end
         if ((await page.getByTestId('edit-panel').count()) === 0) {
             await clickMap(page, START);
-            await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
+            await routePage(page).getByRole('button', { name: 'Edit', exact: true }).click({ timeout: 1000 });
         }
         await expect(page.getByTestId('edit-panel')).toBeVisible({ timeout: 1000 });
     }).toPass();
@@ -151,7 +152,7 @@ test('Ссылка при сохранённом списке', async ({ page, n
     // a new document, not a hash change: about:blank between the navigations
     await page.goto('about:blank');
     await page.goto('./#l=O&nktl=narikalanarikalanarik1');
-    await closeSharedRoute(page);
+    await backToMap(page);
     await expect(await trackNames(page)).toHaveCount(2);
     expect(
         await (await trackNames(page)).evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label'))),
@@ -270,7 +271,7 @@ test('Открытие ссылки', async ({ page, context, browser, browserNa
         // the link has no view of its own, and START and FINISH are places of VIEW
         const view = new URL(VIEW, page.url()).hash.slice(1);
         await second.goto(`${link}#${view}`);
-        await closeSharedRoute(second);
+        await backToMap(second);
         await expect(await trackNames(second)).toHaveCount(1);
         await expect.poll(() => kilometers(second)).toBeGreaterThan(2);
         await expectRerouted(second, network.engineLoads, network);

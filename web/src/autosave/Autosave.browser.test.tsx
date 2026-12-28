@@ -21,7 +21,7 @@ import {
     waypoints,
 } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
-import { AUTO_ACTIONS, renderApp } from '@/test/render-app';
+import { AUTO_ACTIONS, openTracks, renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { type LatLng, TRACK_COLORS } from '@/tracks/model';
 import { ARC_UNIT, saveNktk } from '@/tracks/nktk';
@@ -188,6 +188,7 @@ describe('Разметка маршрута переживает перезаг�
         const db = database();
         const first = await start(db);
         await drawABC(first.map);
+        await openTracks();
         await trackMenu(AUTO_ACTIONS, 'Reverse');
         const { map } = await reload(db);
         await expectRoutedABC(map);
@@ -315,6 +316,7 @@ describe('Треки переживают перезагрузку', () => {
         await newTrack(map, [A, C]);
         pressEscape();
         pressEscape();
+        await openTracks();
         await expect.element(rows()).toHaveLength(1);
         await cleanup();
         await renderApp(tiles, VIEW, { autosave: denied });

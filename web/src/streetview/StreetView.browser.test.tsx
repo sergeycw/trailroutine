@@ -12,7 +12,7 @@ import {
     P,
     pressEscape,
     rightClick,
-    trackCard,
+    routePage,
     waypoints,
 } from '@/test/map-events';
 import { mapLayerIds, renderApp } from '@/test/render-app';
@@ -139,14 +139,10 @@ describe('Панорама по клику', () => {
     test('Click on a track line', async () => {
         const nktk = saveNktk({ name: 'Walk', segments: [[P(41.69, 44.776), ROAD, P(41.692, 44.784)]], points: [] });
         const { map } = await render(`&nktk=${nktk}`, { fetch: elevations });
-        // a track from the address is selected from the start
-        await expect.element(trackCard()).toBeVisible();
-        await click(map, P(41.688, 44.782));
-        await expect.element(trackCard()).not.toBeInTheDocument();
         await button().click();
         await click(map, ROAD);
         await expect.element(panel()).toBeVisible();
-        expect(trackCard().elements()).toHaveLength(0);
+        expect(routePage().elements()).toHaveLength(0);
         expect(page.getByTestId('map-menu').elements()).toHaveLength(0);
     });
 

@@ -3,15 +3,15 @@ import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
-import { editTrack, P, trackCard } from '@/test/map-events';
+import { P, routePage } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles, TILE_FIXTURE_URL } from '@/test/tiles';
 import type { TrackData } from '@/tracks/model';
 import { parseNktk, saveNktk } from '@/tracks/nktk';
 import type { RoutePhoto } from '@/tracks/photos';
 
-// Photos of a shared route: the choice in the dialog «Share route» and the row of the route panel (spec tracks:
-// «Choice of photos for a shared route», «Photos of a shared route»). Test names are scenarios of the spec.
+// Photos on the page of a route: the search, the choice of the author and the view (spec route-page, «Photos on the
+// page»). Test names are scenarios of the spec.
 
 // An <img> goes past the stubs of the network, so each photo is the tile of the fixture. The addresses themselves are
 // checked in tracks/photos.test.ts.
@@ -107,133 +107,112 @@ const found = (photos: RoutePhoto[]) =>
             })),
         },
     });
-const dialog = () => page.getByRole('dialog');
 const names = (photos: readonly RoutePhoto[] | undefined) => photos?.map(({ file }) => file.slice(5, -4));
+const row = () => routePage().getByRole('list', { name: 'Photos nearby' });
+const viewer = () => page.getByRole('dialog');
+const viewerButton = (name: string) => viewer().getByRole('button', { name });
 
-async function openDialog({ fetch }: ReturnType<typeof backend>, track: TrackData = ROUTE) {
-    let clipboard = '';
-    await renderApp(tiles, `#l=O&nktk=${saveNktk(track)}`, {
-        fetch,
-        tracksOpen: false,
-        writeClipboard: async (text) => {
-            clipboard = await text;
-        },
-    });
-    await shareRoute();
-    return () => clipboard.slice(-22);
+// the page of an own route
+const openOwn = ({ fetch }: ReturnType<typeof backend>, track: TrackData = ROUTE) =>
+    renderApp(tiles, `#l=O&nktk=${saveNktk(track)}`, { fetch, tracksOpen: false, routePage: true });
+
+// the page of a link that somebody else made
+async function openLink(track: TrackData, service = found([])) {
+    service.stored.set(KEY, saveNktk(track));
+    await renderApp(tiles, '#l=O', { fetch: service.fetch, path: `/r/${KEY}`, tracksOpen: false, routePage: true });
+    await expect.element(routePage().getByRole('heading', { name: track.name })).toBeVisible();
+    return service;
 }
 
-async function shareRoute() {
-    await trackCard().getByRole('button', { name: 'Share' }).click();
-    await page.getByRole('menuitem', { name: 'Share route…' }).click();
-    await expect.element(page.getByRole('textbox', { name: 'Description' })).toBeVisible();
+const pathKey = () => location.pathname.slice('/r/'.length);
+
+// The photos that a reader of the link in the address bar gets
+async function photosOfLink({ stored }: ReturnType<typeof backend>) {
+    await expect.poll(() => stored.has(pathKey()), { timeout: 5000 }).toBe(true);
+    return names(parseNktk(stored.get(pathKey()) ?? '')[0].photos);
 }
 
-// The photos that a reader of the copied link gets
-async function photosOfLink({ stored }: ReturnType<typeof backend>, key: () => string) {
-    await dialog().getByRole('button', { name: 'Copy link' }).click();
-    await expect.poll(() => stored.has(key())).toBe(true);
-    return names(parseNktk(stored.get(key()) ?? '')[0].photos);
-}
-
-describe('One way to a link of a track', () => {
-    test('Share from the track list', async () => {
-        const service = found(PHOTOS);
-        let clipboard = '';
-        const other = saveNktk({ ...ROUTE, name: 'Other' });
-        await renderApp(tiles, `#l=O&nktk=${saveNktk(ROUTE)}/${other}`, {
-            fetch: service.fetch,
-            writeClipboard: async (text) => {
-                clipboard = await text;
-            },
-        });
-        await page.getByRole('button', { name: 'Actions for Omalo → Dartlo' }).click();
-        await page.getByRole('menuitem', { name: 'Share route…' }).click();
-        await expect.element(dialog().getByRole('list', { name: 'Photos nearby' })).toBeVisible();
-        expect(await photosOfLink(service, () => clipboard.slice(-22))).toEqual(NAMES);
-        expect(parseNktk(service.stored.get(clipboard.slice(-22)) ?? '')).toHaveLength(1);
-        await expect.element(page.getByTestId('track-list')).toBeVisible();
-    });
-
-    test('Share from the editor', async () => {
-        const service = found(PHOTOS);
-        let clipboard = '';
-        const { map } = await renderApp(tiles, `#l=O&nktk=${saveNktk(ROUTE)}`, {
-            fetch: service.fetch,
-            writeClipboard: async (text) => {
-                clipboard = await text;
-            },
-        });
-        await editTrack(map, LINE[1]);
-        await page.getByRole('button', { name: 'Share track' }).click();
-        await page.getByRole('menuitem', { name: 'Share route…' }).click();
-        await expect.element(dialog().getByRole('list', { name: 'Photos nearby' })).toBeVisible();
-        expect(await photosOfLink(service, () => clipboard.slice(-22))).toEqual(NAMES);
-        await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
-    });
-});
-
-describe('Choice of photos for a shared route', () => {
+describe('Choice of photos', () => {
     test('Author removes a photo', async () => {
         const service = found(PHOTOS);
-        const key = await openDialog(service);
-        const photos = dialog().getByRole('list', { name: 'Photos nearby' });
-        await expect.element(photos).toBeVisible();
-        expect(photos.getByRole('listitem').all()).toHaveLength(4);
-        await photos.getByRole('button', { name: 'Remove Bridge' }).click();
-        await expect.poll(() => photos.getByRole('listitem').all()).toHaveLength(3);
-        expect(await photosOfLink(service, key)).toEqual(['Omalo', 'Tower', 'Dartlo']);
+        await openOwn(service);
+        await expect.element(row()).toBeVisible();
+        expect(row().getByRole('button').all()).toHaveLength(4);
+        // the found photos are not in the link
+        expect(await photosOfLink(service)).toBeUndefined();
+        const before = pathKey();
+        await row().getByRole('button').nth(NAMES.indexOf('Bridge')).click();
+        await viewerButton('Remove photo').click();
+        await expect.element(viewer().getByText('2 / 3')).toBeVisible();
+        await viewerButton('Close').click();
+        expect(row().getByRole('button').all()).toHaveLength(3);
+        await expect.poll(pathKey).not.toBe(before);
+        expect(await photosOfLink(service)).toEqual(NAMES.filter((name) => name !== 'Bridge'));
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect.poll(() => row().getByRole('button').all()).toHaveLength(4);
+    });
+
+    test('Author removes all photos', async () => {
+        const service = found(PHOTOS.slice(0, 3));
+        await openOwn(service);
+        await expect.element(row()).toBeVisible();
+        await row().getByRole('button').first().click();
+        for (let left = 3; left > 0; left -= 1) {
+            await expect.element(viewer().getByText(`1 / ${left}`)).toBeVisible();
+            await viewerButton('Remove photo').click();
+        }
+        // the toast with Undo is a dialog too
+        await expect.element(viewerButton('Remove photo')).not.toBeInTheDocument();
+        await expect.element(row()).not.toBeInTheDocument();
+        await expect.poll(() => photosOfLink(service), { timeout: 5000 }).toEqual([]);
+        const body = service.stored.get(pathKey()) ?? '';
+        await cleanup();
+        const reader = await openLink(parseNktk(body)[0], found(PHOTOS));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(row().query()).toBeNull();
+        expect(reader.searches).toEqual([]);
     });
 
     test('Fewer than three photos', async () => {
         const service = found(PHOTOS.slice(0, 2));
-        const key = await openDialog(service);
-        // the second request goes out after the first answer is in the dialog
+        await openOwn(service);
+        // the second request goes out after the first answer is on the page
         await expect.poll(() => service.searches.length, { timeout: 5000 }).toBeGreaterThan(1);
-        expect(dialog().getByRole('list', { name: 'Photos nearby' }).query()).toBeNull();
-        expect(await photosOfLink(service, key)).toBeUndefined();
+        await expect.poll(() => page.getByTestId('photos-searching').query(), { timeout: 5000 }).toBeNull();
+        expect(row().query()).toBeNull();
     });
 
     test('Commons does not answer', async () => {
         const service = backend(null);
-        const key = await openDialog(service);
+        await openOwn(service);
         await expect.poll(() => service.searches.length).toBe(1);
-        await expect.poll(() => dialog().getByRole('status').query()).toBeNull();
+        await expect.poll(() => page.getByTestId('photos-searching').query()).toBeNull();
+        expect(row().query()).toBeNull();
         expect(page.getByRole('alert').query()).toBeNull();
-        expect(await photosOfLink(service, key)).toBeUndefined();
     });
 
     test('Photos were chosen before', async () => {
         const service = found([]);
-        const key = await openDialog(service, { ...ROUTE, photos: PHOTOS.slice(1) });
-        const photos = dialog().getByRole('list', { name: 'Photos nearby' });
-        await expect.element(photos.getByRole('button', { name: 'Remove Tower' })).toBeVisible();
-        expect(await photosOfLink(service, key)).toEqual(['Bridge', 'Tower', 'Dartlo']);
+        await openOwn(service, { ...ROUTE, photos: PHOTOS.slice(1) });
+        await expect.element(row()).toBeVisible();
+        expect(await photosOfLink(service)).toEqual(names(PHOTOS.slice(1)));
         expect(service.searches).toEqual([]);
     });
 
     test('Line changed after the choice', async () => {
         const service = found([]);
-        await openDialog(service, { ...ROUTE, photos: PHOTOS });
-        await userEvent.keyboard('{Escape}');
-        await expect.poll(() => dialog().query()).toBeNull();
-        await trackCard().getByRole('button', { name: 'More' }).click();
+        await openOwn(service, { ...ROUTE, photos: PHOTOS });
+        await expect.element(row()).toBeVisible();
+        await routePage().getByRole('button', { name: 'More' }).click();
         await page.getByRole('menuitem', { name: 'Reverse' }).click();
-        await shareRoute();
         await expect.poll(() => service.searches.length).toBeGreaterThan(0);
-        expect(dialog().getByRole('list', { name: 'Photos nearby' }).query()).toBeNull();
+        await expect.element(row()).not.toBeInTheDocument();
     });
 });
 
-describe('Photos of a shared route', () => {
-    const panel = () => page.getByRole('complementary', { name: 'Shared route' });
-    const row = () => panel().getByRole('list', { name: 'Photos nearby' });
-    const viewer = () => page.getByRole('dialog');
-
+describe('Photos of a received route', () => {
     beforeEach(async () => {
-        const service = found([]);
-        service.stored.set(KEY, saveNktk({ ...ROUTE, photos: PHOTOS }));
-        await renderApp(tiles, `#l=O&nktl=${KEY}`, { fetch: service.fetch, tracksOpen: false });
+        await openLink({ ...ROUTE, photos: PHOTOS });
         await expect.element(row()).toBeVisible();
     });
 
@@ -246,21 +225,27 @@ describe('Photos of a shared route', () => {
         await expect.element(viewer().getByText('Author 2')).toBeVisible();
         await expect.element(viewer().getByText('2 / 4')).toBeVisible();
         await expect.element(viewer().getByRole('link', { name: 'CC BY-SA 4.0' })).toBeVisible();
+        // the dialog takes the focus after a frame; a key before that goes to the page
+        await expect.poll(() => viewer().element().contains(document.activeElement)).toBe(true);
         await userEvent.keyboard('{ArrowRight}');
         await expect.element(viewer().getByText('3 / 4')).toBeVisible();
         await userEvent.keyboard('{ArrowLeft}');
         await userEvent.keyboard('{ArrowLeft}');
         await expect.element(viewer().getByText('1 / 4')).toBeVisible();
-        await viewer().getByRole('button', { name: 'Close' }).click();
+        // only the author takes photos away
+        expect(viewerButton('Remove photo').query()).toBeNull();
+        await viewerButton('Close').click();
         await expect.poll(() => viewer().query()).toBeNull();
     });
 
     test('Place of a photo', async () => {
         const dot = page.getByTestId('photo-point');
         expect(dot.query()).toBeNull();
+        // the figures of the heights move the photos down, away from the mouse
+        await expect.element(routePage().getByText('Highest')).toBeVisible();
         await row().getByRole('button').nth(1).hover();
         await expect.element(dot).toBeVisible();
-        await userEvent.hover(panel().getByRole('heading').first());
+        await userEvent.hover(routePage().getByRole('heading').first());
         await expect.poll(() => dot.query()).toBeNull();
     });
 });
