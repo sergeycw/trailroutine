@@ -592,7 +592,8 @@ describe('Ссылка на треки после ответа хранилищ�
             fetch: storage.fetchStub,
             writeClipboard: () => Promise.reject(new Error('denied')),
         });
-        await trackMenu('A', 'Copy link for track');
+        await trackMenu('A', 'Share route…');
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
         const input = page.getByRole('textbox', { name: 'Link to tracks' });
         await expect.element(input).toBeVisible();
         expect((input.element() as HTMLInputElement).value).toMatch(/\/r\/[\w-]{22}$/u);

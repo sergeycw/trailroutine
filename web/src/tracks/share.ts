@@ -12,7 +12,7 @@ import type { TrackSources } from './sources';
 // storage response; here only after 200 (system design audit, item 2; design add-web-tracks, «Ссылка — после ответа
 // хранилища»).
 
-// forceVisible is the visibility in the link: «Copy link for track» writes the track as visible
+// forceVisible is the visibility in the link: the link for one track writes the track as visible
 // (trackToString(track, forceVisible)). A segment with route markup is simplified, its waypoints stay, and the markup
 // goes into the link (design add-web-autosave).
 export function shareBody(tracks: readonly Track[], forceVisible = false): string {

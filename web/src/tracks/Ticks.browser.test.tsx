@@ -91,7 +91,8 @@ describe('Отметки расстояния', () => {
         await drawTrack(map, [A, B]);
         await trackMenu(AUTO_ACTIONS, 'Show distance marks');
         await page.getByRole('button', { name: AUTO_ACTIONS }).click();
-        await page.getByRole('menuitem', { name: 'Copy link for track', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Share route…' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
         await expect.poll(() => stored).toHaveLength(1);
         expect(parseNktkSequence(stored[0])[0].measureTicksShown).toBe(true);
     });
