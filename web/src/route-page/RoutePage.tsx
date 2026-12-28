@@ -275,7 +275,6 @@ function usePagePhotos(track: Track) {
     if (track.photos) {
         return { photos: track.photos, searching: false };
     }
-    // one or two photos say little about a route (design add-route-photos)
     const enough = found !== null && found.photos.length >= PHOTOS_MIN;
     return { photos: enough ? found.photos : [], searching: found?.searching === true && !enough };
 }

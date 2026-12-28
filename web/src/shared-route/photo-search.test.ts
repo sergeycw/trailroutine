@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { distance } from '@/tracks/geometry';
 import { photoTitle, photoUrl, type RoutePhoto } from '@/tracks/photos';
+import saved from './fixtures/commons-files.json';
 import { findPhotos, PHOTOS_SHOWN, plainText } from './photo-search';
 
 const START = { lat: 42, lng: 44 };
@@ -15,10 +16,13 @@ interface Options {
     author?: string;
     assessed?: boolean;
     file?: string;
+    categories?: string;
 }
 
 function page(name: string, place: { lat: number; lng: number }, options: Options = {}) {
     const { width = 4000, height = 3000, mime = 'image/jpeg', author = 'Ann', assessed, file = name } = options;
+    // most of the tests are not about the subject of a photo
+    const { categories = 'Views of the valley' } = options;
     const path = `a/ab/${file}.jpg`;
     return {
         title: `File:${file}.${mime === 'image/jpeg' ? 'jpg' : 'svg'}`,
@@ -33,6 +37,7 @@ function page(name: string, place: { lat: number; lng: number }, options: Option
                 extmetadata: {
                     Artist: { value: author },
                     LicenseShortName: { value: 'CC BY-SA 4.0' },
+                    Categories: { value: categories },
                     ...(assessed ? { Assessments: { value: 'quality' } } : {}),
                 },
             },
@@ -42,6 +47,17 @@ function page(name: string, place: { lat: number; lng: number }, options: Option
 
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 type Page = ReturnType<typeof page>;
+
+/** A file of a real answer of Commons at a place of the test line. */
+function savedPage({ title, categories, ...image }: (typeof saved.place)[number], at: { lat: number; lng: number }) {
+    const extmetadata = {
+        Artist: { value: 'Ann' },
+        LicenseShortName: { value: 'CC BY-SA 4.0' },
+        Categories: { value: categories },
+    };
+    return { title, coordinates: [{ lat: at.lat, lon: at.lng }], imageinfo: [{ ...image, extmetadata }] };
+}
+const titles = (files: typeof saved.place) => files.map(({ title }) => title.replace(/^File:|\.\w+$/g, ''));
 
 /** Commons with these files: a search gives names and places from the nearest one, a request by `pageids` the rest. */
 function commons(...pages: Page[]) {
@@ -177,7 +193,11 @@ describe('photos near a route', () => {
     });
 
     test('many photos: the limit of the strip and of one request', async () => {
-        const server = commons(...Array.from({ length: 200 }, (_, index) => page(`P${index}`, north(index * 0.05))));
+        const server = commons(
+            ...Array.from({ length: 200 }, (_, index) =>
+                page(`P${index}`, north(index * 0.05), { author: `Author ${index}` }),
+            ),
+        );
         const { names } = await search(10, server.fetch);
         expect(names).toHaveLength(PHOTOS_SHOWN);
         expect(server.details()).toEqual([50]);
@@ -213,6 +233,60 @@ describe('photos near a route', () => {
         });
         expect((await search(6, fetch, controller.signal)).lists).toEqual([]);
         expect(fetch).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('relevance of route photos', () => {
+    test('Photo of another subject', async () => {
+        const server = commons(
+            ...saved.other.map((file, index) => savedPage(file, north(index * 0.3))),
+            savedPage(saved.place[0], north(5)),
+        );
+        expect((await search(6, server.fetch)).names).toEqual(titles(saved.place.slice(0, 1)));
+        // the name alone excludes a part of the files: the search does not ask for their details
+        expect(server.details()[0]).toBeLessThan(saved.other.length);
+    });
+
+    test('Photo of a place on the route', async () => {
+        for (const [index, file] of saved.place.entries()) {
+            const { names } = await search(6, commons(savedPage(file, north(3))).fetch);
+            expect(names).toEqual(titles([saved.place[index]]));
+        }
+    });
+
+    test('Photo with words that do not say its subject', async () => {
+        const { names } = await search(6, commons(page('DSC_0042', north(3), { categories: '2018 in Tbilisi' })).fetch);
+        expect(names).toEqual([]);
+    });
+
+    test('Photo far from the line', async () => {
+        const { names } = await search(6, commons(page('Near', north(3, 0.002)), page('Far', north(5, 0.003))).fetch);
+        expect(names).toEqual(['Near']);
+    });
+
+    test('Very narrow picture', async () => {
+        const { names } = await search(
+            6,
+            commons(
+                page('Band', north(1), { width: 9000, height: 3000 }),
+                page('Wide', north(5), { width: 7000, height: 3000 }),
+            ).fetch,
+        );
+        expect(names).toEqual(['Wide']);
+    });
+
+    test('Near duplicates', async () => {
+        const { names } = await search(
+            12,
+            commons(
+                page('Alp 01', north(3)),
+                page('Alp 02', north(3.4, 0.0005)),
+                page('Pass', north(3.6)),
+                page('Alp 03', north(9)),
+                page('Alp 04', north(9.2), { author: 'Ben' }),
+            ).fetch,
+        );
+        expect(names).toEqual(['Alp 01', 'Pass', 'Alp 03', 'Alp 04']);
     });
 });
 

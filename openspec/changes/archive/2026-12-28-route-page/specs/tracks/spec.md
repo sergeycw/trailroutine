@@ -277,6 +277,11 @@ The header of the elevation profile panel SHALL show the track name, the numbers
 **Reason**: The dialog «Share route» goes away; the page finds the photos and the author removes the wrong ones there.
 **Migration**: «Photos on the page» in `route-page`.
 
+### Requirement: Relevance of route photos
+
+**Reason**: The page finds the photos, not the dialog «Share route».
+**Migration**: «Relevance of route photos» in `route-page`.
+
 ### Requirement: Photos of a shared route
 
 **Reason**: The page of a route takes the place of the panel of a link.
