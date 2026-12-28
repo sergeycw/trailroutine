@@ -11,6 +11,7 @@ import { COVERAGE_CODE, COVERAGE_TILES } from '../src/streetview/coverage.ts';
 import { type FakeAccount, fakeAccount } from '../src/test/fake-account.ts';
 
 const TILE_FIXTURE = fileURLToPath(new URL('../src/test/tile.png', import.meta.url));
+const HILL_FIXTURE = fileURLToPath(new URL('../src/test/hill.png', import.meta.url));
 // the default vector basemap OpenFreeMap Outdoor (Of): the tile description (TileJSON) is our own answer with a tile
 // URL as in the real one (with a build version), the tiles are the browser test fixture, a real z12 tile
 // (src/test/tiles.ts)
@@ -204,6 +205,8 @@ interface Network {
     tilesOf(code: string): string[];
     // answer the tiles of a layer with error 503
     failTiles(code: string): void;
+    // the relief inside Of and of the 3D views is a hill of 1000 m in each tile; by default it is flat
+    hills(): void;
     // the server of the custom layer answers without CORS (as many private tile servers do)
     customWithoutCors(): void;
     // track storage (POST/GET /track/{key}) in memory: key → body
@@ -391,6 +394,7 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
             const failing = new Set<string>();
             let customCors = true;
             let externalAllowed = false;
+            let hills = false;
             // the test body is over: the context closes next
             let ended = false;
             const siteHosts = new Set<string>();
@@ -423,6 +427,9 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                 tilesOf: (code) => network.tiles.filter((tile) => tile.code === code).map((tile) => tile.url),
                 failTiles: (code) => {
                     failing.add(code);
+                },
+                hills: () => {
+                    hills = true;
                 },
                 customWithoutCors: () => {
                     customCors = false;
@@ -659,7 +666,8 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                     if (failing.has(code)) {
                         return route.fulfill({ status: 503, body: 'unavailable', headers: cors });
                     }
-                    return route.fulfill({ path: TILE_FIXTURE, contentType: 'image/png', headers: cors });
+                    const path = code === TERRAIN_CODE && hills ? HILL_FIXTURE : TILE_FIXTURE;
+                    return route.fulfill({ path, contentType: 'image/png', headers: cors });
                 });
             }
             await intercept(context);

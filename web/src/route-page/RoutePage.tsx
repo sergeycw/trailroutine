@@ -18,6 +18,7 @@ import { useElevationProfile } from '@/elevation/context';
 import { ProfileBody } from '@/elevation/ElevationProfile';
 import { meters } from '@/elevation/format';
 import { profileStats } from '@/elevation/profile';
+import { RouteView3d } from '@/route-3d/RouteView3d';
 import { getActivity } from '@/routing/brouter';
 import { useRouteEditing } from '@/routing/editing-context';
 import { formatDuration } from '@/routing/format';
@@ -28,7 +29,7 @@ import type { LinkPage, ProfileData } from '@/state/store';
 import { trackBounds } from '@/tracks/actions';
 import { useTrackActions } from '@/tracks/actions-context';
 import { formatLength, tracksLength } from '@/tracks/geometry';
-import { type LatLng, TRACK_COLORS, type Track, type Waypoint } from '@/tracks/model';
+import { type LatLng, TRACK_COLORS, type Track, trackColor, type Waypoint } from '@/tracks/model';
 import { RenameTrackDialog } from '@/tracks/TrackDialogs';
 import { DeleteItem, DistanceMarksItem, TrackEditItems } from '@/tracks/TrackMenuItems';
 import { useRoutePage } from './context';
@@ -270,13 +271,22 @@ function Actions({ track, hasLines }: { track: Track; hasLines: boolean }) {
     );
 }
 
+// One or two photos show single places, not the route: a 3D view follows them. Not PHOTOS_MIN, which decides if the found
+// photos are good enough to show (design route-3d-view)
+const PHOTOS_ENOUGH = 3;
+
+// few: the search is over, and the page has a place for a 3D view
 function usePagePhotos(track: Track) {
     const found = useAppStore((state) => (state.foundPhotos?.trackId === track.id ? state.foundPhotos : null));
     if (track.photos) {
-        return { photos: track.photos, searching: false };
+        return { photos: track.photos, searching: false, few: track.photos.length < PHOTOS_ENOUGH };
     }
     const enough = found !== null && found.photos.length >= PHOTOS_MIN;
-    return { photos: enough ? found.photos : [], searching: found?.searching === true && !enough };
+    return {
+        photos: enough ? found.photos : [],
+        searching: found?.searching === true && !enough,
+        few: found?.searching === false && found.photos.length < PHOTOS_ENOUGH,
+    };
 }
 
 function Content({
@@ -290,7 +300,7 @@ function Content({
 }) {
     const page = useRoutePage();
     const data = useAppStore((state) => (state.profile?.trackId === track.id ? state.profileData : null));
-    const { photos, searching } = usePagePhotos(track);
+    const { photos, searching, few } = usePagePhotos(track);
     const hasLines = track.segments.some((points) => points.length > 1);
     const received = isReceived(track);
     const heading = useRef<HTMLHeadingElement>(null);
@@ -323,6 +333,15 @@ function Content({
                 onShowPoint={onShowPoint}
                 onRemove={received ? undefined : (photo) => page.removePhoto(track, photo)}
             />
+            {hasLines && few && (
+                <RouteView3d
+                    key={track.id}
+                    segments={track.segments}
+                    color={trackColor(track.color)}
+                    name={track.name}
+                    className={sheet ? 'h-50' : 'aspect-2/1'}
+                />
+            )}
             <Description track={track} editable={!received} />
             {hasLines && (
                 <div className="flex h-52 shrink-0 flex-col">

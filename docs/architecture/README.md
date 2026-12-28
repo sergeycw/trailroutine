@@ -237,7 +237,7 @@ Each component and each connection, with the file that confirms it. All diagrams
 | `nakarte-cors-proxy` → Strava | `GET www.strava.com/maps/global-heatmap`, tiles `content-*.strava.com`, `heatmap-external-{a,b,c}.strava.com` | [strava.js](../../workers/cors-proxy/src/strava.js) |
 | browser → tile providers | `GET` of tiles directly (most layers) | [catalog.ts](../../web/src/layers/catalog.ts) |
 | browser → OpenFreeMap | `GET /planet` (TileJSON), then the vector tiles `/planet/<build>/{z}/{x}/{y}.pbf` of the basemap `Of`; no fonts and no sprites | [catalog.ts](../../web/src/layers/catalog.ts) (`OPENFREEMAP_TILEJSON`), [outdoor.ts](../../web/src/layers/outdoor.ts) |
-| browser → Mapterhorn (`tiles.mapterhorn.com`) | `GET /{z}/{x}/{y}.webp`, Terrarium relief tiles up to zoom 12 for the quiet relief and contour lines of the basemap `Of` | [outdoor-tiles.ts](../../web/src/layers/outdoor-tiles.ts) |
+| browser → Mapterhorn (`tiles.mapterhorn.com`) | `GET /{z}/{x}/{y}.webp`, Terrarium relief tiles up to zoom 12 for the quiet relief and contour lines of the basemap `Of` and for the 3D view of a route | [outdoor-tiles.ts](../../web/src/layers/outdoor-tiles.ts), [plan.ts](../../web/src/route-3d/plan.ts) |
 | browser → NASA CMR (`cmr.earthdata.nasa.gov`) | `GET /search/granules.json` for the dates with HLS imagery above the map center (dated imagery `Hls`) | [dated.ts](../../web/src/layers/dated.ts) |
 | browser → photon.komoot.io | `GET /api/` of the search (fallback for mapy.cz) | [photon.ts](../../web/src/search/photon.ts) |
 | browser → commons.wikimedia.org, upload.wikimedia.org | search of photos near the route on its page; the pictures | [photo-search.ts](../../web/src/shared-route/photo-search.ts) |

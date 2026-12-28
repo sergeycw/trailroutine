@@ -20,6 +20,7 @@ flowchart LR
     autosave["autosave/<br/>IndexedDB"]
     account["account/<br/>sign-in, saved routes"]
     page["route-page/<br/>page of a route, /r/key"]
+    route3d["route-3d/<br/>3D view of a route"]
     elevation["elevation/<br/>elevation profile"]
     search["search/<br/>search, placemark r="]
     streetview["streetview/<br/>Street View"]
@@ -34,6 +35,8 @@ flowchart LR
     app --> page
     page --- tracks
     page --> elevation
+    page --> route3d
+    route3d --> layers
     map --> layers
     map --> tracks
     map --> routing
@@ -59,6 +62,7 @@ flowchart LR
 | `autosave/` | IndexedDB `nakarte-web`; reads `sessions` of the old nakarte client one time | archives `add-web-autosave`, `switch-to-web-app` |
 | `account/` | `accountUrl`, only in a browser that had a sign-in; the link of a track to its saved route is in the autosave record | spec [account-interface](../../openspec/specs/account-interface/spec.md), archive `add-saved-routes-interface` |
 | `route-page/` | `tracksStorageServer` (route and card, when the page opens), Wikimedia Commons (photos, [photo-search.ts](../../web/src/shared-route/photo-search.ts)) | the page of one route and the browser history; [track-storage.md](track-storage.md), spec [route-page](../../openspec/specs/route-page/spec.md) |
+| `route-3d/` | Mapterhorn (relief) and EOX (Sentinel-2 imagery), directly, only for a page with fewer than three photos | one still 3D picture of a route from a hidden second map, which is removed after the drawing; spec [route-page](../../openspec/specs/route-page/spec.md) |
 | `elevation/` | `elevationsServer` (profile, GPX with elevations) | [elevation.md](elevation.md) |
 | `search/` | mapy.cz and short links through `corsProxyUrl`, photon.komoot.io directly | spec [map-search](../../openspec/specs/map-search/spec.md) |
 | `streetview/` | Google Maps JavaScript API, coverage tiles | spec [street-view](../../openspec/specs/street-view/spec.md) |

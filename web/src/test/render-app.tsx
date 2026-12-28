@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-react';
 import { App } from '@/App';
 import { PROFILE_LAYERS } from '@/elevation/style';
 import { maplibre, registerTileProtocols } from '@/map/maplibre';
+import { type PlanRouteView, PlanRouteViewContext } from '@/route-3d/context';
 import { EDIT_LAYERS } from '@/routing/edit-style';
 import { TRACK_LAYERS } from '@/tracks/style';
 import { fixtureBytes } from './bytes';
@@ -57,6 +58,8 @@ interface RenderOptions {
     path?: string;
     // the share sheet of the system; by default none, as in Chromium on a desktop
     shareSheet?: ComponentProps<typeof App>['shareSheet'];
+    // the 3D view on the page of a route; by default none, as for a flat route
+    planRouteView?: PlanRouteView;
     // the date of the app; by default NAME_DATE, out of the New Year season (no snow)
     now?: Date;
 }
@@ -126,22 +129,24 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
     await fixtureTerrain(tiles, options.placesFile, options.trailsFile);
     const mapRef = createRef<MapRef>();
     const screen = await render(
-        <App
-            transformRequest={tiles.transformRequest}
-            mapRef={mapRef}
-            fetch={options.fetch ?? NO_NETWORK}
-            writeClipboard={options.writeClipboard}
-            router={options.router}
-            drawCard={options.drawCard ?? (async () => new Blob(['card'], { type: 'image/jpeg' }))}
-            autosave={options.autosave === undefined ? memoryAutosave() : options.autosave}
-            streetView={options.streetView ?? fakeStreetView([]).api}
-            notice={options.notice}
-            signInReturn={options.signInReturn}
-            openPage={options.openPage}
-            shareSheet={options.shareSheet ?? null}
-            places={options.places === 'map' ? undefined : (options.places ?? (() => []))}
-            now={() => options.now ?? NAME_DATE}
-        />,
+        <PlanRouteViewContext value={options.planRouteView ?? (async () => null)}>
+            <App
+                transformRequest={tiles.transformRequest}
+                mapRef={mapRef}
+                fetch={options.fetch ?? NO_NETWORK}
+                writeClipboard={options.writeClipboard}
+                router={options.router}
+                drawCard={options.drawCard ?? (async () => new Blob(['card'], { type: 'image/jpeg' }))}
+                autosave={options.autosave === undefined ? memoryAutosave() : options.autosave}
+                streetView={options.streetView ?? fakeStreetView([]).api}
+                notice={options.notice}
+                signInReturn={options.signInReturn}
+                openPage={options.openPage}
+                shareSheet={options.shareSheet ?? null}
+                places={options.places === 'map' ? undefined : (options.places ?? (() => []))}
+                now={() => options.now ?? NAME_DATE}
+            />
+        </PlanRouteViewContext>,
     );
     await expect.poll(() => mapRef.current?.getMap().loaded(), { timeout: 10_000 }).toBe(true);
     const back = page.getByRole('button', { name: 'Back to the map' });
