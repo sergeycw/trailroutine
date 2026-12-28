@@ -17,8 +17,7 @@ on:
       - 'scripts/check-no-author-hosts.mjs'
       - '.github/workflows/check-web.yml'
 
-# Three parallel jobs, and `test` collects their results. Only WebKit needs macOS: everything in Chromium runs on Ubuntu,
-# as in the deploy
+# Three parallel jobs, and `test` collects their results. All of them run on Ubuntu, as the deploy
 jobs:
   unit:
     runs-on: ubuntu-latest
@@ -64,13 +63,11 @@ jobs:
       - run: npm run e2e -- --project=chromium
 
   e2e-webkit:
-    # macOS: the WebKit of Playwright on macOS is the engine of Safari, and the project ipad-webkit passes there as on
-    # the Mac of the owner. The Linux WebKit (WPE/GTK) with the iPad user agent does not open the Base UI menus at all
-    # (2026-11-07, PR 210): a difference of that build, not of Safari. macOS runners are free for a public repository
-    # Intel, not `macos-latest` (arm64): on 2026-12-28 GitHub had no free arm64 runner and cancelled each run after
-    # 15 minutes with no step started. The Intel runners have their own queue, but they are slow: the browser tests of
-    # Vitest ran out of time there (33 failures of 1912), so only the e2e in WebKit run on them
-    runs-on: macos-26-intel
+    # Ubuntu, not macOS, although the macOS WebKit is nearer to Safari. On 2026-12-28 GitHub had no free arm64 macOS
+    # machine for hours (each job was cancelled after 15 minutes with no step started), and on the Intel ones the map
+    # was too slow for the tests. Until 2026-11-07 the Linux WebKit did not open the Base UI menus (PR 210); with the
+    # current Playwright all the tests pass there. If only this job fails, run the project on a Mac before the fix
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
