@@ -18,7 +18,7 @@ export function RulerPanel() {
     }
     return (
         <div
-            className="glass pointer-events-auto flex min-h-13 w-full items-center gap-1 rounded-xl px-2 max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1 animate-in fade-in-0 animation-duration-150 motion-reduce:animate-none"
+            className="glass pointer-events-auto flex min-h-13 w-full items-center gap-1 rounded-lg px-2 max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1 animate-in fade-in-0 animation-duration-150 motion-reduce:animate-none"
             data-top-row
             data-testid="ruler-panel"
             data-drawing={edit.drawing || undefined}

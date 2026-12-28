@@ -79,7 +79,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
     const pending = track.routes?.some(routePending) ?? false;
     return (
         <div
-            className="glass pointer-events-auto flex w-full flex-col gap-1.5 rounded-xl px-3 py-2 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
+            className="glass pointer-events-auto flex w-full flex-col gap-2 rounded-lg px-4 pt-3.5 pb-3 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
             data-testid="track-card"
             data-track={track.name}
         >

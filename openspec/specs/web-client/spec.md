@@ -462,3 +462,12 @@ The interface SHALL use the colors, the fonts and the corner radius of the owner
 
 - **WHEN** the user opens the app and selects a track
 - **THEN** the name of the track in its card is in Jost and the other text of the card is in Golos Text, and no font request goes to another host
+
+### Requirement: Corners of the route zone panels
+
+The panels of the route zone SHALL have the base corner radius of the owner's UI kit: the track card, the track list, the saved routes, the search results, the first visit card, the rows of the editor, of the ruler and of the points, and the name field of a point.
+
+#### Scenario: Corners of the panels
+
+- **WHEN** the user selects a track and opens the track list
+- **THEN** the card of the track and the list have the same corner radius, the base radius of the kit

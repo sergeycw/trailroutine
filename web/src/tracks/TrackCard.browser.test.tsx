@@ -242,6 +242,15 @@ describe('Colors and fonts of the UI kit', () => {
             expect(await document.fonts.load(`16px "${name}"`)).not.toHaveLength(0);
         }
     });
+
+    test('Corners of the panels', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('Climb', [WEST])}`, { fetch: elevations });
+        await expect.element(trackCard()).toBeVisible();
+        const radius = (element: Element) => getComputedStyle(element).borderTopLeftRadius;
+        expect(radius(trackCard().element())).toBe('20px');
+        await openTracks();
+        expect(radius(page.getByTestId('track-list').element())).toBe('20px');
+    });
 });
 
 describe('Only in this browser', () => {

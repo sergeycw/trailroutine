@@ -61,7 +61,7 @@ export function EditPanel() {
         >
             <div
                 data-top-row
-                className="glass pointer-events-auto flex min-h-13 w-full items-center gap-1 rounded-xl px-2 max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1"
+                className="glass pointer-events-auto flex min-h-13 w-full items-center gap-1 rounded-lg px-2 max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1"
             >
                 <ColorPicker track={track} />
                 {/* the name above its numbers, as in the track card: in one line with the ascent and the time the

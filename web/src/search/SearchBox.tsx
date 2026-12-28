@@ -266,7 +266,7 @@ export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onO
                 left-3 and 100vw − --button-column): wider, it covers the column of the map buttons on a phone. More opaque than
                 the other glass: inside the glass of the capsule the map is not blurred */}
             {open && (
-                <div className="glass absolute top-full left-0 z-20 mt-2 flex max-h-72 w-[min(30rem,calc(100vw-var(--button-column)))] flex-col gap-1 overflow-y-auto rounded-xl p-2 text-sm [--glass:oklch(1_0_0/0.95)]">
+                <div className="glass absolute top-full left-0 z-20 mt-2 flex max-h-72 w-[min(30rem,calc(100vw-var(--button-column)))] flex-col gap-1 overflow-y-auto rounded-lg p-2 text-sm [--glass:oklch(1_0_0/0.95)]">
                     {hint && (
                         <SearchHint
                             onOpenFile={() => {
