@@ -14,6 +14,8 @@ import { RouteView3d } from './RouteView3d';
 // on the page of a route is in route-page/RoutePhotos.browser.test.tsx.
 
 const SEGMENTS = [[P(42.36, 45.63), P(42.38, 45.6), P(42.4, 45.61), P(42.43, 45.57)]];
+// the software WebGL of a busy machine needs more than the default second
+const SLOW = { timeout: 10_000 };
 const COLOR = '#ff00c8';
 const FRAME = { color: COLOR, width: 480, height: 240, pixelRatio: 1 };
 
@@ -65,7 +67,7 @@ async function expectNoBlock(plan: PlanRouteView) {
             }
         };
     });
-    await expect.poll(() => failed.mock.calls.length, { timeout: 10_000 }).toBe(1);
+    await expect.poll(() => failed.mock.calls.length, SLOW).toBe(1);
     await expect.poll(() => block().query()).toBeNull();
     expect(page.getByTestId('column').element().textContent).toBe('');
 }
@@ -150,13 +152,13 @@ describe('3D view of a route', () => {
         await later();
         expect(plan).not.toHaveBeenCalled();
         page.getByTestId('column').element().scrollTo(0, 2000);
-        await expect.poll(() => plan.mock.calls.length).toBe(1);
+        await expect.poll(() => plan.mock.calls.length, SLOW).toBe(1);
     });
 
     test('Relief is not available', async () => {
         const { plan, requested } = reliefTiles(async () => new Response(null, { status: 503 }));
         await show(plan);
-        await expect.poll(() => requested.length).toBeGreaterThan(0);
+        await expect.poll(() => requested.length, SLOW).toBeGreaterThan(0);
         await later();
         expect(block().query()).toBeNull();
     });
@@ -180,10 +182,10 @@ describe('3D view of a route', () => {
     test('Page closes before the picture is ready', async () => {
         const release = tiles.hold(/s2cloudless/);
         const screen = await show(reliefTiles().plan);
-        await expect.poll(() => tiles.requested.length).toBeGreaterThan(0);
+        await expect.poll(() => tiles.requested.length, SLOW).toBeGreaterThan(0);
         expect(document.querySelectorAll('.maplibregl-map')).toHaveLength(1);
         await screen.unmount();
-        await expect.poll(() => document.querySelectorAll('.maplibregl-map').length).toBe(0);
+        await expect.poll(() => document.querySelectorAll('.maplibregl-map').length, SLOW).toBe(0);
         release();
     });
 });
