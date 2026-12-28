@@ -140,7 +140,7 @@ export function CustomLayerDialog({ code, onClose }: CustomLayerDialogProps) {
                         <textarea
                             id={`${id}-url`}
                             aria-describedby={`${id}-url-hint`}
-                            className="min-h-16 rounded-lg border border-input px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                            className="min-h-16 rounded-sm border border-input px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                             placeholder="https://tile.example.com/{z}/{x}/{y}.png"
                             value={fields.url}
                             onChange={(event) => update({ url: event.target.value })}
@@ -191,7 +191,7 @@ export function CustomLayerDialog({ code, onClose }: CustomLayerDialogProps) {
                             Max zoom
                             <select
                                 id={`${id}-zoom`}
-                                className="h-7 rounded-lg border border-input px-1"
+                                className="h-7 rounded-sm border border-input px-1"
                                 value={fields.maxZoom}
                                 onChange={(event) => update({ maxZoom: Number(event.target.value) })}
                             >

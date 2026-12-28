@@ -114,7 +114,7 @@ function ShadeTimeControl({ shade, lat, lng }: { shade: ShadeTime; lat: number; 
                     <span className="sr-only">Date of the shade</span>
                     {dayLabel(date)}
                 </PopoverTrigger>
-                <PopoverContent side="top" className="w-auto p-2">
+                <PopoverContent side="top" className="w-auto">
                     {/* on Enter and on blur, not on input: Chromium sends input for each part of the date */}
                     <Input
                         key={date}

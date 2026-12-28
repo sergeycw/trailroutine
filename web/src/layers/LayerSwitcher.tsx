@@ -366,7 +366,7 @@ export function LayerSwitcher({ notify }: { notify?: (title: string) => void } =
                         <PopoverContent
                             side="left"
                             align="start"
-                            className="max-h-(--available-height) w-[min(18.5rem,calc(100vw-var(--button-column)))] gap-1 p-1.5"
+                            className="max-h-(--available-height) w-[min(18.75rem,calc(100vw-var(--button-column)))] gap-1"
                             data-testid="layer-switcher"
                         >
                             <LayerSearch value={query} onChange={setQuery} />

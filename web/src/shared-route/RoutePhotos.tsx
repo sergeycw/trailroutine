@@ -49,7 +49,7 @@ export function RoutePhotos({
                     <li key={photo.file} className="shrink-0">
                         <button
                             type="button"
-                            className="block overflow-hidden rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                            className="block overflow-hidden rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                             onClick={() => setOpen(photo.file)}
                             onPointerEnter={(event) => event.pointerType === 'mouse' && setPhotoPoint(photo)}
                             onPointerLeave={(event) => event.pointerType === 'mouse' && setPhotoPoint(null)}

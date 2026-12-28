@@ -17,12 +17,10 @@ on:
       - 'scripts/check-no-author-hosts.mjs'
       - '.github/workflows/check-web.yml'
 
+# Three parallel jobs, and `test` collects their results. All of them run on Ubuntu, as the deploy
 jobs:
-  test:
-    # macOS: the WebKit of Playwright on macOS is the engine of Safari, and the project ipad-webkit passes there as on
-    # the Mac of the owner. The Linux WebKit (WPE/GTK) with the iPad user agent does not open the Base UI menus at all
-    # (2026-11-07, PR 210): a difference of that build, not of Safari. macOS runners are free for a public repository
-    runs-on: macos-latest
+  unit:
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
@@ -37,14 +35,65 @@ jobs:
       # known vulnerabilities of the production dependencies fail the check (security audit, P3)
       - run: npm audit --omit=dev
       # the Playwright browsers are not cached: its documentation recommends this (playwright.dev/docs/ci)
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps chromium
       - run: npx biome ci
       - run: npm run typecheck
       - run: npm test
+
+  e2e-chromium:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       # fake DSN (the DSN format, not a secret): the e2e of the error tracker run only on a build with a DSN, a stub
       # replaces the Sentry intake (e2e/clone-monitoring.spec.ts)
       - run: npm run build
         env:
           VITE_SENTRY_DSN: https://public@o0.ingest.sentry.io/0
       - run: node ../scripts/check-no-author-hosts.mjs ../build
-      - run: npm run e2e
+      - run: npm run e2e -- --project=chromium
+
+  e2e-webkit:
+    # Ubuntu, not macOS, although the macOS WebKit is nearer to Safari. On 2026-12-28 GitHub had no free arm64 macOS
+    # machine for hours (each job was cancelled after 15 minutes with no step started), and on the Intel ones the map
+    # was too slow for the tests. Until 2026-11-07 the Linux WebKit did not open the Base UI menus (PR 210); with the
+    # current Playwright all the tests pass there. If only this job fails, run the project on a Mac before the fix
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      # fake DSN (the DSN format, not a secret): the e2e of the error tracker run only on a build with a DSN, a stub
+      # replaces the Sentry intake (e2e/clone-monitoring.spec.ts)
+      - run: npm run build
+        env:
+          VITE_SENTRY_DSN: https://public@o0.ingest.sentry.io/0
+      - run: npm run e2e -- --project=ipad-webkit
+
+  test:
+    # The ruleset `master checks` requires a check with this name. `always()`: without it a failed job above skips this
+    # one, and GitHub counts a skipped required check as passed
+    if: always()
+    needs: [unit, e2e-chromium, e2e-webkit]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULTS" = 'success success success'
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}

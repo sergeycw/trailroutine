@@ -182,20 +182,20 @@ function DateButton({ fetch }: { fetch: typeof window.fetch }) {
             {/* upward: the button is at the bottom, the map is above it */}
             <PopoverContent
                 side="top"
-                className="max-h-[min(var(--available-height),24rem)] w-max max-w-[calc(100vw-1.5rem)] gap-1 overflow-y-auto overscroll-contain p-1.5"
+                className="max-h-[min(var(--available-height),24rem)] w-max max-w-[calc(100vw-1.5rem)] gap-1 overflow-y-auto overscroll-contain"
                 data-testid="imagery-dates"
             >
-                <div className="px-1.5 pt-0.5 font-medium text-muted-foreground text-xs">
+                <div className="px-2 pt-0.5 font-medium text-muted-foreground text-xs">
                     Satellite passes near the map center, last 90 days
                 </div>
                 {dates?.status === 'loading' && (
-                    <div role="status" className="flex items-center gap-2 px-1.5 py-1 text-muted-foreground">
+                    <div role="status" className="flex items-center gap-2 px-2 py-1 text-muted-foreground">
                         <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
                         Loading dates…
                     </div>
                 )}
                 {dates?.status === 'error' && (
-                    <div role="status" className="flex items-center gap-2 px-1.5 py-1">
+                    <div role="status" className="flex items-center gap-2 px-2 py-1">
                         <span className="text-muted-foreground">Dates unavailable</span>
                         <Button variant="outline" size="xs" onClick={load}>
                             Retry
@@ -215,7 +215,7 @@ function DateButton({ fetch }: { fetch: typeof window.fetch }) {
                                         data-date={item.date}
                                         onClick={() => choose(item.date)}
                                         className={cn(
-                                            'flex min-h-6 touch:min-h-11 w-full items-center gap-3 rounded-md px-1.5 text-left tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50',
+                                            'flex min-h-6 touch:min-h-11 w-full items-center gap-3 rounded-sm px-2 text-left tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50',
                                             selected && 'font-medium',
                                         )}
                                     >
@@ -240,7 +240,7 @@ function DateButton({ fetch }: { fetch: typeof window.fetch }) {
                 )}
                 <label
                     htmlFor={otherId}
-                    className="flex items-center gap-2 border-border border-t px-1.5 pt-1.5 text-muted-foreground text-xs"
+                    className="flex items-center gap-2 border-border border-t px-2 pt-1.5 text-muted-foreground text-xs"
                 >
                     Other date
                     {/* key: after a choice from the list, the field shows the new date, not the date typed before */}

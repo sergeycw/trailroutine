@@ -109,7 +109,7 @@ function PointNameForm({ dialog }: { dialog: PointDialog }) {
                 ref={form}
                 role="dialog"
                 aria-label="Point name"
-                className="glass fixed top-0 left-0 z-40 flex w-60 flex-col gap-1.5 rounded-lg p-1.5"
+                className="glass fixed top-0 left-0 z-40 flex w-60 flex-col gap-1.5 rounded-lg p-2"
                 data-testid="point-name"
                 onKeyDown={onKeyDown}
                 onSubmit={(event) => {
