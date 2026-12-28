@@ -240,7 +240,7 @@ Each component and each connection, with the file that confirms it. All diagrams
 | browser → Mapterhorn (`tiles.mapterhorn.com`) | `GET /{z}/{x}/{y}.webp`, Terrarium relief tiles up to zoom 12 for the quiet relief and contour lines of the basemap `Of` | [outdoor-tiles.ts](../../web/src/layers/outdoor-tiles.ts) |
 | browser → NASA CMR (`cmr.earthdata.nasa.gov`) | `GET /search/granules.json` for the dates with HLS imagery above the map center (dated imagery `Hls`) | [dated.ts](../../web/src/layers/dated.ts) |
 | browser → photon.komoot.io | `GET /api/` of the search (fallback for mapy.cz) | [photon.ts](../../web/src/search/photon.ts) |
-| browser → commons.wikimedia.org, upload.wikimedia.org | search of photos near the route in "Share route"; pictures of a shared route | [photo-search.ts](../../web/src/shared-route/photo-search.ts) |
+| browser → commons.wikimedia.org, upload.wikimedia.org | search of photos near the route on its page; the pictures | [photo-search.ts](../../web/src/shared-route/photo-search.ts) |
 | browser → Google | Maps JavaScript API for Street View, coverage tiles | [google.ts](../../web/src/streetview/google.ts), [coverage.ts](../../web/src/streetview/coverage.ts) |
 | dev server 8769 → `wrangler dev` of tiles 8788 | proxy for `/tiles/` | [vite.config.ts](../../web/vite.config.ts) (`server.proxy`) |
 | GitHub Actions → Cloudflare | `wrangler pages deploy`, `wrangler deploy`, `wrangler d1 migrations apply`, Pages API (deletion of old deploys), R2 S3 API (BRouter tiles and elevations) | [ci-cd.md](ci-cd.md) |

@@ -149,7 +149,7 @@ The panel under the search bar (the hint, the results, the messages) SHALL end a
 
 #### Scenario: Copy link без метки
 
-- **WHEN** на карте метка, и пользователь делает «Copy link» для трека
+- **WHEN** на карте метка, и пользователь копирует ссылку на странице трека
 - **THEN** в скопированной ссылке нет `r=`
 
 ### Requirement: Ссылки на треки в поиске

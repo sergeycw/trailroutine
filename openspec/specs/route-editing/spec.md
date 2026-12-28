@@ -188,27 +188,27 @@ Cmd/Ctrl+Z SHALL отменять, а Cmd/Ctrl+Shift+Z и Ctrl+Y SHALL повт�
 
 ### Requirement: Начало и конец редактирования
 
-Редактирование отрезка трека SHALL начинаться только кнопкой «Edit» карточки трека или пунктом «Edit» меню трека в списке. Клик по линии трека вне редактирования SHALL выбирать трек, а не начинать редактирование. Клик по карте мимо линии, Escape без рисования или кнопка-галочка «Finish editing» SHALL заканчивать редактирование; трек остаётся выбранным. Отрезок, в котором после редактирования меньше двух точек, SHALL удаляться, а трек без отрезков и точек — вместе с ним.
+Редактирование отрезка трека SHALL начинаться только кнопкой «Edit» страницы трека (capability `route-page`) или пунктом «Edit» меню трека в списке. Клик по линии вне редактирования SHALL открывать страницу трека. Клик по карте мимо линии, Escape без рисования или кнопка-галочка «Finish editing» SHALL заканчивать редактирование и открывать страницу трека. Отрезок, в котором после редактирования меньше двух точек, SHALL удаляться, а трек без отрезков и точек — вместе с ним.
 
 #### Scenario: Начать редактирование
 
-- **WHEN** трек выбран и пользователь нажимает «Edit» в его карточке
-- **THEN** у линии видны опорные точки и панель редактирования с кнопками Undo, Redo и «Finish editing», карточки нет
+- **WHEN** страница трека открыта и пользователь нажимает «Edit»
+- **THEN** у линии видны опорные точки и панель редактирования с кнопками Undo, Redo и «Finish editing», страницы нет
 
 #### Scenario: Клик по линии не начинает редактирование
 
 - **WHEN** пользователь кликает по линии трека, которая не редактируется
-- **THEN** открыта карточка этого трека, опорных точек и панели редактирования нет
+- **THEN** открыта страница этого трека, опорных точек и панели редактирования нет
 
 #### Scenario: Закончить редактирование
 
 - **WHEN** линия редактируется и пользователь кликает по карте мимо неё
-- **THEN** опорные точки и панель редактирования исчезают, линия остаётся, открыта карточка этого трека
+- **THEN** опорные точки и панель редактирования исчезают, линия остаётся, открыта страница этого трека
 
 #### Scenario: Клик по линии другого трека
 
 - **WHEN** линия трека A редактируется и пользователь кликает по линии трека B
-- **THEN** редактирование A закончено, открыта карточка трека B
+- **THEN** редактирование A закончено, открыта страница трека B
 
 #### Scenario: Пустой новый трек
 
@@ -246,7 +246,7 @@ Cmd/Ctrl+Z SHALL отменять, а Cmd/Ctrl+Shift+Z и Ctrl+Y SHALL повт�
 #### Scenario: Меню линии вне редактирования
 
 - **WHEN** пользователь кликает правой кнопкой по линии трека, который не редактируется
-- **THEN** открыта карточка этого трека, меню и панели редактирования нет
+- **THEN** открыта страница этого трека, меню и панели редактирования нет
 
 #### Scenario: Меню другого отрезка редактируемого трека
 
@@ -377,16 +377,16 @@ Delete segment SHALL удалять редактируемый отрезок и
 
 #### Scenario: Ссылка после склейки
 
-- **WHEN** две проложенные линии склеены и трек открыт по ссылке «Copy link»
+- **WHEN** две проложенные линии склеены и трек открыт по ссылке на его страницу
 - **THEN** склеенная линия размечена так же, как до ссылки
 
 ### Requirement: Разметка маршрута в ссылке, в файлах — только геометрия
 
-Ссылка «Copy link» SHALL нести разметку маршрута вместе с геометрией: трек по ссылке размечен так же, как исходный, а опорные точки размеченного отрезка SHALL NOT пропадать при упрощении линии. Трек без разметки SHALL давать ту же строку трека, что давал старый клиент, а разметка — необязательное поле, которое разборщики `nktk` без него пропускают. Экспорт в файлы SHALL содержать только геометрию линии.
+Ссылка на трек SHALL нести разметку маршрута вместе с геометрией: трек по ссылке размечен так же, как исходный, а опорные точки размеченного отрезка SHALL NOT пропадать при упрощении линии. Трек без разметки SHALL давать ту же строку трека, что давал старый клиент, а разметка — необязательное поле, которое разборщики `nktk` без него пропускают. Экспорт в файлы SHALL содержать только геометрию линии.
 
 #### Scenario: Открытие ссылки
 
-- **WHEN** трек с проложенными отрезками открыт по ссылке «Copy link»
+- **WHEN** трек с проложенными отрезками открыт по ссылке на его страницу
 - **THEN** видны только опорные точки, точки маршрута скрыты, а перетаскивание опорной точки перестраивает её отрезки с их активностями
 
 #### Scenario: Ссылка без маршрута
@@ -439,7 +439,7 @@ Delete segment SHALL удалять редактируемый отрезок и
 
 ### Requirement: Ожидание прокладки в верхней строке
 
-Пока у любого трека есть отрезок, который считается, верхняя строка SHALL показывать ожидание: в строке редактора — кнопка прокладки, после конца правки линии — кнопка `Tracks`; в панели точек трека ожидания нет. Подсказка кнопки прокладки SHALL говорить, что маршрут считается, если роутер доступен и движок не загружается: их подсказки важнее. С ответом роутера и с ошибкой прокладки ожидание SHALL исчезать.
+Пока у любого трека есть отрезок, который считается, верхняя строка SHALL показывать ожидание: в строке редактора — кнопка прокладки, после конца правки линии и возврата на карту — кнопка `Tracks`; в панели точек трека ожидания нет. Подсказка кнопки прокладки SHALL говорить, что маршрут считается, если роутер доступен и движок не загружается: их подсказки важнее. С ответом роутера и с ошибкой прокладки ожидание SHALL исчезать.
 
 #### Scenario: Ожидание в строке редактора
 
@@ -458,12 +458,12 @@ Delete segment SHALL удалять редактируемый отрезок и
 
 #### Scenario: Ожидание после конца правки
 
-- **WHEN** пользователь нажал `Finish editing`, а ответа ещё нет
+- **WHEN** пользователь нажал `Finish editing` и вернулся со страницы маршрута на карту, а ответа ещё нет
 - **THEN** кнопка `Tracks` показывает ожидание
 
 #### Scenario: Ответ снимает ожидание
 
-- **WHEN** роутер ответил после `Finish editing`
+- **WHEN** роутер ответил после `Finish editing` и возврата на карту
 - **THEN** кнопка `Tracks` больше не показывает ожидание
 
 #### Scenario: Ошибка снимает ожидание
@@ -605,17 +605,17 @@ While each leg of the edited track is routed and has the numbers of the router, 
 
 ### Requirement: Route numbers in the markup
 
-The numbers of a routed leg SHALL stay in the route markup: they SHALL survive a page reload and the link «Copy link». A link of a track without route numbers SHALL be the same string as before. An operation that splits or reverses a routed leg without a new request SHALL remove the numbers of that leg.
+The numbers of a routed leg SHALL stay in the route markup: they SHALL survive a page reload and the link of the route. A link of a track without route numbers SHALL be the same string as before. An operation that splits or reverses a routed leg without a new request SHALL remove the numbers of that leg.
 
 #### Scenario: Numbers after a reload
 
 - **WHEN** a routed track with numbers is saved and the page reloads
-- **THEN** the track card shows the same ascent, descent and time
+- **THEN** the page of the track shows the same ascent, descent and time
 
 #### Scenario: Numbers in a link
 
-- **WHEN** a routed track with numbers is opened by its link «Copy link»
-- **THEN** the track card shows the same ascent, descent and time
+- **WHEN** a routed track with numbers is opened by its link
+- **THEN** the page of the track shows the same ascent, descent and time
 
 #### Scenario: Link without numbers
 
@@ -648,7 +648,7 @@ During the first edit of a track from «New track», the editor row SHALL have t
 
 ### Requirement: Editor row on a narrow screen
 
-On a screen narrower than 640 px, the editor row SHALL have two lines: the color, the track name with its numbers and the check mark; and under them the routing button with the activity name, Undo, Redo, «Share track» and «Discard track». The ruler SHALL have the length, the cross and the check mark, and under them Undo and Redo. A long activity name SHALL be cut before a button goes to a third line.
+On a screen narrower than 640 px, the editor row SHALL have two lines: the color, the track name with its numbers and the check mark; and under them the routing button with the activity name, Undo, Redo, «Save track» and «Discard track». The ruler SHALL have the length, the cross and the check mark, and under them Undo and Redo. A long activity name SHALL be cut before a button goes to a third line.
 
 #### Scenario: Name and numbers on a phone
 

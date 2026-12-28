@@ -1,0 +1,345 @@
+# route-page Specification
+
+## Purpose
+The page of one route: its content and actions, its address, the upload of the route on the open of the page, the share button, and the compatibility with old links.
+
+## Requirements
+
+### Requirement: Page of a route
+
+The app SHALL show one route on one page, for its author and for a person with its link. The page SHALL open:
+
+- on a click on the line of a track that is not in editing, and on a click on a track name in the list;
+- after the load of a file or of an address that gives one track;
+- after a link to one route;
+- after the end of an edit.
+
+#### Scenario: Page from the map
+
+- **WHEN** the map has the tracks A and B and the user clicks the line of B
+- **THEN** the page of B shows and the line of B is highlighted
+
+#### Scenario: Page from the list
+
+- **WHEN** the user clicks the name of a track in the list
+- **THEN** the page of that track shows, and the map shows the full line
+
+#### Scenario: Page of one file
+
+- **WHEN** the user opens one GPX file with one track
+- **THEN** the page of that track shows
+
+#### Scenario: Page after an edit
+
+- **WHEN** the user draws a new track and presses «Finish editing»
+- **THEN** the page of that track shows with its length
+
+### Requirement: Map without a page
+
+A load that gives several tracks SHALL NOT open the page; the tracks SHALL show on the map, and the track list SHALL open. The page SHALL NOT show while a line is in editing or track points are added. Tracks that the app restores from the last session SHALL NOT open the page.
+
+#### Scenario: Several files
+
+- **WHEN** the user opens two files in one load
+- **THEN** no page shows, the two tracks are on the map, and the track list is open
+
+#### Scenario: Restored tracks
+
+- **WHEN** the user comes back to the app that has saved tracks, with a plain address
+- **THEN** the tracks are on the map and no page shows
+
+### Requirement: Content of the page
+
+The page SHALL show the name, the length, the ascent, the descent and the highest point, the photos, the description, the elevation profile and the points of the route. The point of the profile under the pointer SHALL show on the map.
+
+#### Scenario: Point of the route
+
+- **WHEN** the person presses a point of the list on the page
+- **THEN** the map goes to that point
+
+### Requirement: Numbers on the page
+
+The numbers SHALL come from the elevation profile; until the profile has data, the ascent and the descent of the router SHALL show. A route whose every leg has the numbers of the router SHALL also show the travel time with the activity. A number that is not known SHALL NOT show. While a leg waits for the router, the length SHALL have the sign «≈».
+
+#### Scenario: Numbers of the page
+
+- **WHEN** the route is 1 km long and climbs 90 m without a descent
+- **THEN** the page shows the length `1.00 km`, the ascent `90 m` and the descent `0 m`
+
+#### Scenario: Numbers of a routed track
+
+- **WHEN** each leg is routed as Hiking, with 600 m of ascent, 431 m of descent and 12104 s of time in total
+- **THEN** the page shows `~3 h 20 min` with `Hiking`
+
+#### Scenario: No elevation data
+
+- **WHEN** the elevation service does not respond
+- **THEN** the page shows the length, no ascent, and `Retry` in the place of the profile
+
+### Requirement: Actions of the page
+
+The page of an own route SHALL have the buttons `Edit`, `GPX`, `Share`, the bookmark of the account and the menu `More`. The page of a received route SHALL have the bookmark `Save` in the place of `Edit`, and its menu SHALL have `Edit a copy`, which starts the edit of the line. After an edit, a change of the name or a save in the account, the route SHALL be an own route. `Delete` SHALL be the last item of the menu; it SHALL remove the track, return to the map and show the notice with «Undo».
+
+#### Scenario: Received route
+
+- **WHEN** a person opens a link to one route
+- **THEN** the page has `Save` and no `Edit`, and the description has no field
+
+#### Scenario: Edit a copy
+
+- **WHEN** the person selects `Edit a copy` and moves a point of the line
+- **THEN** the page after «Finish editing» has `Edit` and a new address, and the first link opens the first line
+
+#### Scenario: Delete from the page
+
+- **WHEN** the user selects `Delete` on the page and then presses «Undo»
+- **THEN** the map shows without the page, and the track is on the map again
+
+### Requirement: Description on the page
+
+The author SHALL write the description on the page: a press of «Add a description» or of the text SHALL open a field with `Cancel` and `Save` (2000 characters at most). `Cancel` and Escape SHALL keep the previous text. When the author leaves the page with an open field, the app SHALL save the text. The description SHALL show as plain text with its line breaks. The track SHALL keep it after a page reload.
+
+#### Scenario: Write a description
+
+- **WHEN** the author presses «Add a description», writes a text and presses `Save`
+- **THEN** the page shows the text, and the address changes
+
+#### Scenario: Cancel a description
+
+- **WHEN** the author changes the text and presses `Cancel`
+- **THEN** the page shows the previous text, and the address stays
+
+#### Scenario: Open field on leave
+
+- **WHEN** the author writes a text and presses the back arrow without `Save`
+- **THEN** the track keeps the text
+
+#### Scenario: HTML in a description
+
+- **WHEN** the description has the text `<b>steep</b>`
+- **THEN** the page shows this text as it is
+
+### Requirement: Photos on the page
+
+The page SHALL look for photos of Wikimedia Commons 300 m or nearer to the line, and SHALL show them when there are three or more, eight at most. Photos of different parts of the line SHALL go first. The app SHALL load pictures only from Wikimedia hosts, whatever the link contains. Without photos the page SHALL have no empty block, and a failure of the search SHALL NOT show an error.
+
+#### Scenario: Fewer than three photos
+
+- **WHEN** the search finds two photos
+- **THEN** the page has no photo block
+
+#### Scenario: Photo in full size
+
+- **WHEN** the person presses a photo
+- **THEN** it opens in full size with its author, its licence and its number, and the arrow keys go to the next and the previous photo
+
+#### Scenario: Place of a photo
+
+- **WHEN** the mouse is over a photo of the page
+- **THEN** a dot on the map shows its place
+
+#### Scenario: Wrong photo data in a link
+
+- **WHEN** a link has a photo with a wrong file name or coordinates
+- **THEN** the app drops this photo and opens the route with the other photos
+
+### Requirement: Choice of photos on the page
+
+The photos that the app found SHALL NOT be in the link and SHALL NOT change the address. The author SHALL remove a photo in the photo viewer; after this, the link SHALL hold the photos that are left, and the notice «Photo removed» SHALL have `Undo`. When the author removed all photos, the page SHALL have no photo block, also for the receiver. A change of the line SHALL delete the choice of the author.
+
+#### Scenario: Found photos do not change the link
+
+- **WHEN** the page finds five photos
+- **THEN** the page shows them, and the address and the stored route have no change
+
+#### Scenario: Author removes a photo
+
+- **WHEN** the author removes one of five photos
+- **THEN** the address changes, and the new link shows the four other photos
+
+#### Scenario: Author removes all photos
+
+- **WHEN** the author removes each photo and a person opens the new link
+- **THEN** the page has no photo block, and the app sends no request to Wikimedia Commons
+
+#### Scenario: Line changed after the choice
+
+- **WHEN** the author changes the line of a route with chosen photos
+- **THEN** the page looks for photos again
+
+### Requirement: Address of the page
+
+While the page is open, the address SHALL be `/r/<key>`, where the key belongs to the present state of the route. A change of the line, of the points, of the name, of the color, of the description or of the photo choice SHALL replace the address when the change ends, and the previous link SHALL keep the previous state. The app SHALL NOT change the address for each step of an edit. The search field SHALL recognise `/r/<key>` as a link to a track.
+
+#### Scenario: Address of an own route
+
+- **WHEN** the user opens the page of a track
+- **THEN** the address is `/r/<key>` before the storage answers
+
+#### Scenario: New name
+
+- **WHEN** the author renames the route on its page
+- **THEN** the address has another key, the previous link opens the previous name, and one Back returns to the map
+
+#### Scenario: Short link in the search
+
+- **WHEN** the user pastes `https://trailroutine.com/r/<key>` in the search field
+- **THEN** the list offers the import of this track
+
+### Requirement: Way back to the map
+
+The back arrow of the page, Escape and Back of the browser SHALL return to the map with the position that it had before the page. Forward SHALL open the page again. When the app started on the page, the back arrow SHALL show the map with the route. A layer that the person selected on the page SHALL stay.
+
+#### Scenario: Back to the map
+
+- **WHEN** the user opens the page of a track from the map and presses Back of the browser
+- **THEN** the map has its previous position, and no page shows
+
+#### Scenario: Forward to the page
+
+- **WHEN** the user presses Forward after that
+- **THEN** the page of the same track shows, and the list has no second copy
+
+#### Scenario: Back arrow after a link
+
+- **WHEN** a person opens a link to a route and presses the back arrow
+- **THEN** the map shows with the route, the address has `m=` and no `/r/`
+
+#### Scenario: Escape closes the page
+
+- **WHEN** the page shows, no menu and no dialog is open, and the person presses Escape
+- **THEN** the map shows without the page
+
+### Requirement: Page after a reload
+
+The address `/r/<key>` of a route that is in the track list SHALL open that track and SHALL NOT add a copy.
+
+#### Scenario: Reload of an own page
+
+- **WHEN** the author reloads the page of a route
+- **THEN** the page has `Edit`, and the track list has one track
+
+#### Scenario: Link opened two times
+
+- **WHEN** a person opens the same link to one route two times
+- **THEN** the track list has this route one time
+
+### Requirement: Upload of the route
+
+The app SHALL store the route when its page opens and after a change of the route, without a press of «Share». The app SHALL NOT store the same state again. While the storage does not have the route, the page SHALL say «The link does not work yet» with `Try again`. Without a connection the upload SHALL start when the connection returns. A route larger than the limit of the storage SHALL show «The route is too big for a link».
+
+#### Scenario: Upload on open
+
+- **WHEN** the user opens the page of a track, and the storage answers `200`
+- **THEN** the storage has the route, and the page shows no message about the link
+
+#### Scenario: Page opened again
+
+- **WHEN** the user opens the page of the same track again, also after a page reload
+- **THEN** the app sends no second upload
+
+#### Scenario: Storage does not answer
+
+- **WHEN** the storage answers with an error, and the user presses `Try again` after the storage works
+- **THEN** the page shows «The link does not work yet», and after the press the message goes away
+
+#### Scenario: Connection returns
+
+- **WHEN** the page opens without a connection and the connection returns
+- **THEN** the app stores the route without a press
+
+#### Scenario: Route is too big
+
+- **WHEN** the storage answers `413`
+- **THEN** the page shows «The route is too big for a link» without `Try again`
+
+### Requirement: Share button
+
+«Share» SHALL be the only way to send the link of one route. It SHALL open the share sheet of the system when the browser has one. Otherwise it SHALL copy the address of the page and show «Link copied». The link SHALL get out only after the storage has the route. When the clipboard is not available, a dialog SHALL show the link. A failure of the storage SHALL show `Error making link: …`.
+
+#### Scenario: Copy the link
+
+- **WHEN** the browser has no share sheet and the user presses «Share»
+- **THEN** the clipboard has `<origin>/r/<key>`, and the notice «Link copied» shows
+
+#### Scenario: Share sheet
+
+- **WHEN** the browser has a share sheet and the user presses «Share»
+- **THEN** the sheet opens with the name of the route and `<origin>/r/<key>`, and a closed sheet shows no error
+
+#### Scenario: Storage error on Share
+
+- **WHEN** the storage does not work and the user presses «Share»
+- **THEN** `Error making link: …` shows, and nothing is copied
+
+### Requirement: Link to a route that is not there
+
+The address `/r/<key>` of a key that the storage does not have SHALL show «Route not found» with a button to the map. When the storage does not answer, the page SHALL show «The route did not load» with `Try again`.
+
+#### Scenario: Unknown key
+
+- **WHEN** a person opens `/r/<key>` and the storage answers `404`
+- **THEN** the page shows «Route not found», and `Open the map` shows the map
+
+#### Scenario: Storage is down
+
+- **WHEN** a person opens `/r/<key>`, the storage does not answer, and the person presses `Try again` later
+- **THEN** the page shows «The route did not load», and after the press the route opens
+
+### Requirement: Old links stay valid
+
+Each link that a previous version of the app or the old client made SHALL open the same tracks: the same lines, names, descriptions, points and chosen photos. This includes `/r/<key>`, `#nktl=` with one or several keys, with one or several tracks, `nktk=`, `nktu=`, `nktp=` and `nktj=`. A route without new content SHALL give the same stored string as the previous version, so the same key. New content SHALL use only new optional fields of the string.
+
+#### Scenario: Stored route of the previous version
+
+- **WHEN** a person opens `/r/<key>` or `#nktl=<key>` of a stored string with a description and photos that the previous version wrote
+- **THEN** the page shows this name, line, description and these photos, and the address is `/r/<key>`
+
+#### Scenario: Stored string with several tracks
+
+- **WHEN** a person opens `/r/<key>` or `#nktl=<key>` of a string with two tracks
+- **THEN** the two tracks are on the map, no page shows, and the address has no `/r/`
+
+#### Scenario: Several keys in one old link
+
+- **WHEN** a person opens `#nktl=<key>/<key>` of two stored strings
+- **THEN** the tracks of the two strings are on the map, and no page shows
+
+#### Scenario: Old link with a key that is not the md5 of the string
+
+- **WHEN** a person opens `#nktl=<key>` with a key of the old client, which is not the md5 of the string
+- **THEN** the page of the route shows, the address is `/r/<md5 of the string>`, and the app stores the string under this key
+
+#### Scenario: Same key as before
+
+- **WHEN** the app stores a route that the previous version stored
+- **THEN** the string and the key are the same
+
+#### Scenario: New string in the previous version
+
+- **WHEN** a reader that does not know the new field reads the string of a route without photos
+- **THEN** it reads the name, the line and the description without an error
+
+#### Scenario: Page of a track that the previous version saved
+
+- **WHEN** the autosave has tracks that the previous version wrote
+- **THEN** the tracks open as before, and a track gets its address when its page opens
+
+### Requirement: Place of the page
+
+On a wide window the page SHALL stand on the left over the full height, about 40 % of the window, and the map with its controls SHALL stay on the right. On a phone the page SHALL be a sheet under the map, and a button SHALL show the map in the full window with the profile; the same place SHALL have the button that returns the page. The map SHALL show the full route in the part that the page does not cover. The attribution and the scale of the map SHALL stay visible.
+
+#### Scenario: Route next to the page
+
+- **WHEN** the page opens on a wide window
+- **THEN** the full line is on the map to the right of the page, and the scale and the attribution are to the right of the page
+
+#### Scenario: Page on a phone
+
+- **WHEN** the page opens on a phone
+- **THEN** the map with the line is above the page, and the content of the page scrolls
+
+#### Scenario: Full map on a phone
+
+- **WHEN** the user presses `Full-screen map` and then `Close the full-screen map`
+- **THEN** the map covers the window with the profile at the bottom, and then the page shows again
