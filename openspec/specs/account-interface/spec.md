@@ -60,7 +60,7 @@ The app SHALL offer Google and a six-digit email code in one window with a link 
 
 ### Requirement: Save a track in the account
 
-The card of the selected track SHALL have a bookmark: empty for a track that is not in the account and filled for a saved one. A press on the empty bookmark SHALL save the track with its waypoints and without a simplification of the line. Only an explicit press SHALL save a track.
+The page of a track (capability `route-page`) SHALL have a bookmark: empty for a track that is not in the account and filled for a saved one. A press on the empty bookmark SHALL save the track with its waypoints and without a simplification of the line. Only an explicit press SHALL save a track.
 
 #### Scenario: Save
 
@@ -84,7 +84,7 @@ The card of the selected track SHALL have a bookmark: empty for a track that is 
 
 ### Requirement: Unsaved changes
 
-After an edit of a saved track the card SHALL show «Unsaved changes» with `Save` and `Save as new`. `Save` SHALL replace the saved route. `Save as new` SHALL make a second route and SHALL NOT change the first one. The last save wins.
+After an edit of a saved track the page of the track SHALL show «Unsaved changes» with `Save` and `Save as new`. `Save` SHALL replace the saved route. `Save as new` SHALL make a second route and SHALL NOT change the first one. The last save wins.
 
 #### Scenario: Save the changes
 
@@ -99,7 +99,7 @@ After an edit of a saved track the card SHALL show «Unsaved changes» with `Sav
 #### Scenario: Undo of an edit
 
 - **WHEN** the user edits a saved track and undoes the edit
-- **THEN** the card has no text about unsaved changes
+- **THEN** the page has no text about unsaved changes
 
 #### Scenario: Route was deleted on another device
 
@@ -108,12 +108,12 @@ After an edit of a saved track the card SHALL show «Unsaved changes» with `Sav
 
 ### Requirement: Failed save
 
-When a save fails, the card SHALL show the reason and `Try again`. The track SHALL stay on the map and in the browser.
+When a save fails, the page of the track SHALL show the reason and `Try again`. The track SHALL stay on the map and in the browser.
 
 #### Scenario: No connection
 
 - **WHEN** a save does not reach the service
-- **THEN** the card shows «Not saved, no connection» and `Try again`, which saves the track
+- **THEN** the page shows «Not saved, no connection» and `Try again`, which saves the track
 
 #### Scenario: Lost answer
 
@@ -123,7 +123,7 @@ When a save fails, the card SHALL show the reason and `Try again`. The track SHA
 #### Scenario: Account is full
 
 - **WHEN** the service answers that the account has too many routes
-- **THEN** the card shows this reason, and the track stays on the map
+- **THEN** the page shows this reason, and the track stays on the map
 
 ### Requirement: List of the saved routes
 
@@ -156,22 +156,22 @@ The `Tracks` panel SHALL show the tracks under the label «On the map» and the 
 
 ### Requirement: Actions with a saved route
 
-A route of the list SHALL have a menu with `Rename`, `Share route…` and `Delete from account`. `Share route…` SHALL load the saved route and open the same dialog as for a track of the map. The link SHALL carry the description and the photos of the dialog and SHALL give a copy that later changes do not touch. The item SHALL NOT put the route on the map and SHALL NOT change the route in the account.
+A route of the list SHALL have a menu with `Rename`, `Share` and `Delete from account`. `Share` SHALL load the saved route and give the link to its page: through the share sheet of the system where the browser has one, else to the clipboard. The link SHALL give a copy that later changes do not touch. The item SHALL NOT put the route on the map and SHALL NOT change the route in the account.
 
 #### Scenario: Rename
 
 - **WHEN** the user renames a route that is on the map
-- **THEN** the list and the track have the new name, and the card has no text about unsaved changes
+- **THEN** the list and the track have the new name, and the page has no text about unsaved changes
 
 #### Scenario: Share a saved route
 
-- **WHEN** the user presses `Share route…` of a route
-- **THEN** the dialog opens and searches for photos, and nothing is copied until `Copy link` of the dialog; after it the clipboard has the short link `/r/<key>`, and the route does not appear on the map
+- **WHEN** the user presses `Share` of a route, and the browser has no share sheet
+- **THEN** the clipboard has the short link `/r/<key>`, and the route does not appear on the map
 
 #### Scenario: A saved route does not load for sharing
 
-- **WHEN** the user presses `Share route…` of a route and there is no connection
-- **THEN** a message says that the route is not loaded, and the dialog does not open
+- **WHEN** the user presses `Share` of a route and there is no connection
+- **THEN** a message says that the route is not loaded, and nothing is copied
 
 #### Scenario: Delete a route
 
@@ -190,7 +190,7 @@ The header of the list SHALL have a button with the first letter of the email. I
 #### Scenario: Sign out
 
 - **WHEN** the user presses `Sign out`
-- **THEN** the notice «Signed out» shows, the tracks stay on the map, and the card and the panel look as before a sign-in
+- **THEN** the notice «Signed out» shows, the tracks stay on the map, and the page of a track and the panel look as before a sign-in
 
 #### Scenario: Session ended
 
@@ -218,7 +218,7 @@ The header of the list SHALL have a button with the first letter of the email. I
 
 ### Requirement: Privacy page
 
-The site SHALL have a Privacy page at `/privacy`. The page SHALL name what the account stores: the email, the saved routes, the country at sign-up, the day of the last visit, the number of routes and the dates of their saves. The page SHALL say what is not stored and that a closed account keeps its data and can be restored.
+The site SHALL have a Privacy page at `/privacy`. The page SHALL name what the account stores: the email, the saved routes, the country at sign-up, the day of the last visit, the number of routes and the dates of their saves. The page SHALL say that the app stores a copy of a route when the page of the route opens, also when nobody shares it, and that a person with the link can read it. The page SHALL say what is not stored and that a closed account keeps its data and can be restored.
 
 #### Scenario: Privacy page from the sign-in window
 

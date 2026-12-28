@@ -26,11 +26,13 @@ import { LayerSwitcher } from '@/layers/LayerSwitcher';
 import { isImagery } from '@/layers/quick-layers';
 import { BASEMAP_FALLBACKS } from '@/layers/selection';
 import { TERRAIN_CODE } from '@/layers/terrain';
+import { RoutePageContext } from '@/route-page/context';
+import { createRoutePage, type ShareSheet, systemShareSheet } from '@/route-page/controller';
+import { RoutePage } from '@/route-page/RoutePage';
 import { createRouteEditing } from '@/routing/editing';
 import { RouteEditingContext } from '@/routing/editing-context';
 import { MapMenu } from '@/routing/MapMenu';
 import { createRouter, type Router } from '@/routing/router';
-import { SharedRoute } from '@/shared-route/SharedRoute';
 import { AppStoreContext, useAppStore } from '@/state/context';
 import { parseHash, parseView } from '@/state/hash';
 import type { AppStore } from '@/state/store';
@@ -41,10 +43,11 @@ import { createStreetView } from '@/streetview/controller';
 import { COVERAGE_CODE, COVERAGE_TITLE } from '@/streetview/coverage';
 import { googleStreetView } from '@/streetview/google';
 import { StreetViewPanel } from '@/streetview/StreetViewPanel';
-import { createTrackActions, type NoticeAction, type TrackActionsDeps } from '@/tracks/actions';
+import { createTrackActions, type NoticeAction, type TrackActionsDeps, writeClipboardItem } from '@/tracks/actions';
 import { TrackActionsContext } from '@/tracks/actions-context';
 import type { Place } from '@/tracks/auto-name';
 import { isTrackParam } from '@/tracks/links';
+import { shortLinkKey } from '@/tracks/short-link';
 import { CopyFallbackDialog } from '@/tracks/TrackDialogs';
 import { isNewBrowser, showsFirstVisitCard } from './first-visit';
 import { BaseMap } from './map/BaseMap';
@@ -66,14 +69,18 @@ export function localStorageOrNull(): Storage | null {
 
 // A visit without a view and without tracks in the address starts at the last position of the user
 // (moveMapToCurrentLocation of the old client)
-function startsAtPosition(hash: string): boolean {
+function startsAtPosition({ pathname, hash }: Location): boolean {
+    // the map of a page of a route goes to the route
+    if (shortLinkKey(pathname) !== null) {
+        return false;
+    }
     const params = parseHash(hash);
     return !parseView(params.get('m')) && ![...params.keys()].some(isTrackParam);
 }
 
 function startStore(): AppStore {
     const [lat, lng] = config.defaultLocation;
-    const position = startsAtPosition(window.location.hash) ? loadPosition(localStorageOrNull()) : null;
+    const position = startsAtPosition(window.location) ? loadPosition(localStorageOrNull()) : null;
     return startAppStore({
         catalog: buildCatalog({
             pixelRatio: window.devicePixelRatio,
@@ -117,12 +124,14 @@ interface AppProps {
     openPage?: (url: string) => void;
     // the picture of a shared route for messengers; tests give a fake one, because the real one is a second map
     drawCard?: TrackActionsDeps['drawCard'];
+    // the share sheet of the system: by default, the one of the browser; null means there is none
+    shareSheet?: ShareSheet | null;
 }
 
 // The height of the bottom panels is in CSS variables on <html>: a panorama above the elevation profile starts at
 // --profile-inset; the profile button, the map attribution and the toasts go above both (--bottom-inset), and the top
 // bar with the editor panels (TopBar.tsx) limits its height by it. The variables are on <html>, because Base UI renders
-// the toasts into a portal outside <main>. --sheet-inset is the sheet of a shared route on a phone (SharedRoute.tsx)
+// the toasts into a portal outside <main>. --sheet-inset is the sheet of the page of a route on a phone (PageSheet.tsx)
 function BottomInset() {
     const { profile, panorama, sideBySide, profileHeight, panoramaHeight } = useBottomPanels();
     useEffect(() => {
@@ -210,6 +219,7 @@ export function App({
     signInReturn = null,
     openPage = leaveForPage,
     drawCard,
+    shareSheet,
 }: AppProps) {
     // the map for the code outside of React (the places of a new track); the reference of the caller gets it too
     const map = useRef<MapRef | null>(null);
@@ -234,9 +244,9 @@ export function App({
     }, [notice]);
     // before the store: its start writes the first settings
     const [newBrowser] = useState(() => isNewBrowser(localStorageOrNull()));
-    const [firstVisit] = useState(() => showsFirstVisitCard(localStorageOrNull(), window.location.hash));
+    const [firstVisit] = useState(() => showsFirstVisitCard(localStorageOrNull(), window.location));
     const [store] = useState(startStore);
-    const [atPosition] = useState(() => startsAtPosition(window.location.hash));
+    const [atPosition] = useState(() => startsAtPosition(window.location));
     // whether to fall back from a basemap on an error of its source (layers/basemap-fallback.ts): it remembers which
     // basemaps already showed tiles
     const [failureGate] = useState(() => createFailureGate());
@@ -251,15 +261,18 @@ export function App({
         autosave === undefined ? { ...indexedDbStorage(), legacy: legacySessionSource() } : autosave,
     );
     const [restored] = useState(deferred);
+    const [sources] = useState(() => ({
+        fetch,
+        corsProxyUrl: config.corsProxyUrl,
+        tracksStorageServer: config.tracksStorageServer,
+        elevationsServer: config.elevationsServer,
+    }));
     const [trackActions] = useState(() =>
         createTrackActions({
             store,
-            sources: {
-                fetch,
-                corsProxyUrl: config.corsProxyUrl,
-                tracksStorageServer: config.tracksStorageServer,
-                elevationsServer: config.elevationsServer,
-            },
+            sources,
+            // the page uses these actions, so it comes after them
+            openPage: (trackId, fit, inPlace) => routePage.open(trackId, fit, inPlace),
             notify,
             location: () => window.location,
             writeClipboard,
@@ -270,6 +283,20 @@ export function App({
                     const { createDrawCard } = await import('@/share-card/draw');
                     return createDrawCard(transformRequest)(track, profile, signal);
                 }),
+        }),
+    );
+    const [routePage] = useState(() =>
+        createRoutePage({
+            store,
+            sources,
+            storeRoute: trackActions.storeRoute,
+            findPhotos: trackActions.findPhotos,
+            notify,
+            window,
+            origin: () => window.location.origin,
+            writeClipboard: writeClipboard ?? writeClipboardItem,
+            shareSheet: shareSheet === undefined ? systemShareSheet() : shareSheet,
+            restored: restored.promise,
         }),
     );
     // Autosave is in an effect, not in an initializer: Strict Mode calls the effect two times, and the first instance
@@ -321,6 +348,7 @@ export function App({
             storage: localStorageOrNull(),
             places: places ?? (() => loadedPlaces(map.current?.getMap())),
             now,
+            openPage: (trackId) => routePage.open(trackId),
         }),
     );
     const [streetViewMode] = useState(() =>
@@ -335,7 +363,8 @@ export function App({
             store,
             api: createAccountApi(config.accountUrl, fetch),
             notify,
-            location: () => window.location,
+            mapHash: () => routePage.mapHash(),
+            openRoute: (trackId) => routePage.open(trackId),
             openPage,
             storage: localStorageOrNull(),
             session: sessionStorageOrNull(),
@@ -343,6 +372,8 @@ export function App({
         }),
     );
     useEffect(() => account.start(signInReturn, restored.promise), [account, signInReturn, restored]);
+    // before bindAppStore: the page of a link takes the address before the map writes its parameters there
+    useEffect(() => routePage.start(), [routePage]);
     useEffect(
         () => bindAppStore(store, window, localStorageOrNull(), trackActions.openTrackParams),
         [store, trackActions],
@@ -404,53 +435,55 @@ export function App({
         <AppStoreContext value={store}>
             <TrackActionsContext value={trackActions}>
                 <RouteEditingContext value={routeEditing}>
-                    <ElevationProfileContext value={elevationProfile}>
-                        <AccountContext value={account}>
-                            <StreetViewContext value={streetViewMode}>
-                                <BottomInset />
-                                <GlassOverImagery />
-                                <Toaster>
-                                    <main
-                                        className="fixed inset-0 overflow-hidden"
-                                        // the user can drop track files on the map (onFileDragDrop of the old client)
-                                        onDragOver={(event) => event.preventDefault()}
-                                        onDrop={(event) => {
-                                            event.preventDefault();
-                                            if (event.dataTransfer.files.length) {
-                                                trackActions.openFiles([...event.dataTransfer.files]);
-                                            }
-                                        }}
-                                    >
-                                        <BaseMap
-                                            onTileError={showTileError}
-                                            onTileLoad={failureGate.tileLoaded}
-                                            transformRequest={transformRequest}
-                                            ref={setMap}
+                    <RoutePageContext value={routePage}>
+                        <ElevationProfileContext value={elevationProfile}>
+                            <AccountContext value={account}>
+                                <StreetViewContext value={streetViewMode}>
+                                    <BottomInset />
+                                    <GlassOverImagery />
+                                    <Toaster>
+                                        <main
+                                            className="fixed inset-0 overflow-hidden"
+                                            // the user can drop track files on the map (onFileDragDrop of the old client)
+                                            onDragOver={(event) => event.preventDefault()}
+                                            onDrop={(event) => {
+                                                event.preventDefault();
+                                                if (event.dataTransfer.files.length) {
+                                                    trackActions.openFiles([...event.dataTransfer.files]);
+                                                }
+                                            }}
                                         >
-                                            {/* before MapButtons: the controls on the right go in the mount order
+                                            <BaseMap
+                                                onTileError={showTileError}
+                                                onTileLoad={failureGate.tileLoaded}
+                                                transformRequest={transformRequest}
+                                                ref={setMap}
+                                            >
+                                                {/* before MapButtons: the controls on the right go in the mount order
                                             (control-portal.tsx) */}
-                                            <LayerSwitcher notify={notify} />
-                                            <MapButtons
-                                                notify={notify}
-                                                storage={localStorageOrNull()}
-                                                attributionOpen={newBrowser}
-                                            />
-                                            <NewYearSnow now={now} />
-                                        </BaseMap>
-                                        <TopBar fetch={fetch} firstVisit={firstVisit} />
-                                        <SharedRoute />
-                                        <MapActions fetch={fetch} now={now} />
-                                        <FeedbackButton fetch={fetch} notify={notify} />
-                                        <ElevationProfile />
-                                        <StreetViewPanel />
-                                        <MapMenu />
-                                        <CopyFallbackDialog />
-                                        <AccountDialogs />
-                                    </main>
-                                </Toaster>
-                            </StreetViewContext>
-                        </AccountContext>
-                    </ElevationProfileContext>
+                                                <LayerSwitcher notify={notify} />
+                                                <MapButtons
+                                                    notify={notify}
+                                                    storage={localStorageOrNull()}
+                                                    attributionOpen={newBrowser}
+                                                />
+                                                <NewYearSnow now={now} />
+                                            </BaseMap>
+                                            <TopBar fetch={fetch} firstVisit={firstVisit} />
+                                            <RoutePage />
+                                            <MapActions fetch={fetch} now={now} />
+                                            <FeedbackButton fetch={fetch} notify={notify} />
+                                            <ElevationProfile />
+                                            <StreetViewPanel />
+                                            <MapMenu />
+                                            <CopyFallbackDialog />
+                                            <AccountDialogs />
+                                        </main>
+                                    </Toaster>
+                                </StreetViewContext>
+                            </AccountContext>
+                        </ElevationProfileContext>
+                    </RoutePageContext>
                 </RouteEditingContext>
             </TrackActionsContext>
         </AppStoreContext>

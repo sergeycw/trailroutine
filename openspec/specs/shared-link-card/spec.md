@@ -7,13 +7,13 @@ The short address of a shared route and its preview card in messengers: what the
 
 ### Requirement: Short address of a route
 
-The address `/r/<key>` SHALL open the app with the track of this key, the same as `#nktl=<key>`. The app SHALL replace
-the address with `/` at the start. An address `/r/…` without a correct key SHALL lead to the start page.
+The address `/r/<key>` SHALL open the app with the track of this key, the same as `#nktl=<key>`. The
+address SHALL stay while the page of the route is open (capability `route-page`). An address `/r/…` without a correct key SHALL lead to the start page.
 
 #### Scenario: Open a short link
 
 - **WHEN** a person opens `/r/<key>` of a stored route
-- **THEN** the route panel shows the route, and the address has no `/r/`
+- **THEN** the page of the route shows, and the address stays `/r/<key>`
 
 #### Scenario: Short link on the old address
 
@@ -84,7 +84,8 @@ change the picture. Without elevations the map SHALL take the full picture. The 
 
 ### Requirement: Card does not stop the link
 
-The app SHALL send the card before the link gets into the clipboard and SHALL wait for it not more than 6 seconds. A
+The app SHALL send the card after the storage has the route of an open page, one time for each key. The copy of a link
+SHALL wait for the card not more than 6 seconds; the share sheet of the system SHALL NOT wait. A
 failure of the drawing or of the upload SHALL NOT show an error and SHALL NOT stop the copy.
 
 #### Scenario: Card fails

@@ -216,6 +216,7 @@ interface TrackMessage {
     waypoints: WaypointsMessage | null;
     description: string;
     photos: unknown[];
+    photosRemoved: boolean;
 }
 
 function readMessage<T>(pbf: PbfReader, init: T, read: (tag: number, obj: T, pbf: PbfReader) => void): T {
@@ -283,7 +284,7 @@ function readTrack(tag: number, obj: TrackMessage, pbf: PbfReader) {
     else if (tag === 4 && pbf.type === 2) obj.description = pbf.readString();
     else if (tag === 5 && pbf.type === 2) {
         obj.photos.push(readOptional(pbf, { file: '', lat: 0, lng: 0, author: '', licence: '' }, readPhoto));
-    }
+    } else if (tag === 6 && pbf.type === 0) obj.photosRemoved = pbf.readBoolean();
 }
 
 function readView(tag: number, obj: ViewMessage, pbf: PbfReader) {
@@ -402,7 +403,7 @@ function parseProtobuf(bytes: Uint8Array): GeoData[] {
             else if (tag === 2)
                 track = readMessage(
                     pbf,
-                    { name: '', segments: [], waypoints: null, description: '', photos: [] },
+                    { name: '', segments: [], waypoints: null, description: '', photos: [], photosRemoved: false },
                     readTrack,
                 );
         }, null);
@@ -437,7 +438,7 @@ function parseProtobuf(bytes: Uint8Array): GeoData[] {
         result.description = t.description.slice(0, DESCRIPTION_LIMIT);
     }
     const photos = checkedPhotos(t.photos);
-    if (photos.length) {
+    if (photos.length || t.photosRemoved) {
         result.photos = photos;
     }
     return [result];
@@ -582,6 +583,8 @@ export function saveNktk(track: TrackData): string {
             }
             if (track.description) out.writeStringField(4, track.description);
             for (const photo of track.photos ?? []) out.writeMessage(5, writePhoto, photo);
+            // only here: a string without this case keeps its bytes, so its key (spec route-page)
+            if (track.photos?.length === 0) out.writeBooleanField(6, true);
         },
         null,
     );

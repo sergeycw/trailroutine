@@ -6,6 +6,7 @@ import '@/index.css';
 import { loadedPlaces } from '@/map/places';
 import { bend, type FakeRouter, fakeRouter } from '@/test/fake-router';
 import {
+    backToMap,
     click,
     dblclick,
     drag,
@@ -19,8 +20,9 @@ import {
     near,
     newTrack,
     P,
+    pageOf,
     pressEscape,
-    trackCard,
+    routePage,
     waypoints,
 } from '@/test/map-events';
 import { AUTO_COLOR, AUTO_NAME, openTracks, renderApp, tracksButton } from '@/test/render-app';
@@ -64,35 +66,44 @@ function line(name: string, points: LatLng[]) {
     return saveNktk({ name, segments: [points], points: [] });
 }
 
-async function render(hash: string, router: FakeRouter = fakeRouter({ auto: true }), activity?: string) {
+async function render(
+    hash: string,
+    router: FakeRouter = fakeRouter({ auto: true }),
+    activity?: string,
+    options?: Parameters<typeof renderApp>[2],
+) {
     if (activity) {
         localStorage.setItem('nakarte-web:routing-activity', activity);
     }
-    const app = await renderApp(tiles, hash, { router });
+    const app = await renderApp(tiles, hash, { router, ...options });
     return { ...app, router };
 }
 
 describe('Начало и конец редактирования', () => {
     test('Начать редактирование', async () => {
-        const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}`);
+        const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}`, undefined, undefined, {
+            routePage: true,
+            tracksOpen: false,
+        });
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
-        await trackCard().getByRole('button', { name: 'Edit' }).click();
+        await routePage().getByRole('button', { name: 'Edit', exact: true }).click();
         await expect.element(editPanel()).toBeVisible();
         await expect.element(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
         await expect.element(page.getByRole('button', { name: 'Redo' })).toBeDisabled();
         await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         await expect.poll(() => waypoints(map)).toHaveLength(2);
-        // the card gives its place to the editor row
-        await expect.element(trackCard()).not.toBeInTheDocument();
+        // the page gives its place to the editor row
+        await expect.element(routePage()).not.toBeInTheDocument();
     });
 
     test('Клик по линии не начинает редактирование', async () => {
         const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}`);
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
         await click(map, D);
-        await expect.element(trackCard()).not.toBeInTheDocument();
+        await expect.element(routePage()).not.toBeInTheDocument();
         await click(map, B);
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Walk');
+        // the click opens the page of the route
+        await expect.element(pageOf('Walk')).toBeVisible();
         await expect.element(editPanel()).not.toBeInTheDocument();
         expect(waypoints(map)).toHaveLength(0);
     });
@@ -104,8 +115,20 @@ describe('Начало и конец редактирования', () => {
         await expect.element(editPanel()).not.toBeInTheDocument();
         await expect.poll(() => waypoints(map)).toHaveLength(0);
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
-        // the track stays selected: its card has the numbers and «Share»
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Walk');
+        // the page of the route has the numbers and «Share»
+        await expect.element(pageOf('Walk')).toBeVisible();
+    });
+
+    test('Клик по линии другого трека', async () => {
+        const OTHER = P(41.684, 44.79);
+        const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}/${line('Other', [D, OTHER])}`);
+        await editTrack(map, B);
+        // the page moved the map to its route
+        map.jumpTo({ center: [B.lng, B.lat], zoom: 12 });
+        await click(map, P((D.lat + OTHER.lat) / 2, (D.lng + OTHER.lng) / 2));
+        await expect.element(editPanel()).not.toBeInTheDocument();
+        await expect.element(pageOf('Other')).toBeVisible();
+        await expect.poll(() => waypoints(map)).toHaveLength(0);
     });
 
     test('Пустой новый трек', async () => {
@@ -128,7 +151,7 @@ describe('Discard of a new track', () => {
         await newTrack(map, [A, B, C]);
         await discard().click();
         await expect.element(editPanel()).not.toBeInTheDocument();
-        await expect.element(trackCard()).not.toBeInTheDocument();
+        await expect.element(routePage()).not.toBeInTheDocument();
         await expect.element(tracksButton(0)).toBeVisible();
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(0);
         await expect.element(page.getByText('Track deleted')).toBeVisible();
@@ -150,7 +173,7 @@ describe('Discard of a new track', () => {
         const { map } = await render(VIEW);
         await newTrack(map, [A, C]);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
-        await trackCard().getByRole('button', { name: 'Edit' }).click();
+        await routePage().getByRole('button', { name: 'Edit', exact: true }).click();
         await expect.element(editPanel()).toBeVisible();
         expect(discard().elements()).toHaveLength(0);
     });
@@ -192,7 +215,7 @@ describe('Название трека в панели редактировани
     });
 });
 
-describe('Меню «Share track»', () => {
+describe('Меню «Save track»', () => {
     test('Экспорт из редактора', async () => {
         const saved: string[] = [];
         const blobs: Blob[] = [];
@@ -207,7 +230,7 @@ describe('Меню «Share track»', () => {
         try {
             const { map } = await render(`${VIEW}&nktk=${line('Kazbek', [A, C])}`);
             await editTrack(map, B);
-            await page.getByRole('button', { name: 'Share track' }).click();
+            await page.getByRole('button', { name: 'Save track' }).click();
             await page.getByRole('menuitem', { name: 'Save as GPX', exact: true }).click();
             // the test has no elevation API: the same GPX, no elevations (spec track-files, «GPX с высотами»)
             await expect.poll(() => saved).toEqual(['Kazbek.gpx']);
@@ -221,10 +244,10 @@ describe('Меню «Share track»', () => {
         }
     });
 
-    test('Пункты меню Share track', async () => {
+    test('Пункты меню Save track', async () => {
         const { map } = await render(`${VIEW}&nktk=${line('Kazbek', [A, C])}`);
         await editTrack(map, B);
-        await page.getByRole('button', { name: 'Share track' }).click();
+        await page.getByRole('button', { name: 'Save track' }).click();
         const menu = page.getByRole('menu');
         await expect.element(menu).toBeVisible();
         // GPX comes with elevations without a separate item, «Send to device» is removed (design trim-track-menus)
@@ -233,7 +256,7 @@ describe('Меню «Share track»', () => {
                 .getByRole('menuitem')
                 .elements()
                 .map((item) => item.textContent),
-        ).toEqual(['Share route…', 'Save as GPX', 'Save as KML']);
+        ).toEqual(['Save as GPX', 'Save as KML']);
         await userEvent.keyboard('{Escape}');
         await expect.element(editPanel()).toBeVisible();
     });
@@ -509,6 +532,7 @@ describe('Ожидание прокладки в верхней строке', (
         const { map } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
+        await backToMap();
         await expect.element(tracksButton()).toHaveAttribute('aria-busy', 'true');
         await expect.element(tracksButton()).toHaveAttribute('aria-description', 'Calculating route');
     });
@@ -517,6 +541,7 @@ describe('Ожидание прокладки в верхней строке', (
         const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
+        await backToMap();
         await expect.element(tracksButton()).toHaveAttribute('aria-busy', 'true');
         router.live()[0].resolve([]);
         await expect.element(tracksButton()).not.toHaveAttribute('aria-busy');
@@ -550,8 +575,9 @@ describe('Вид ожидания прокладки', () => {
         await expect.element(thread()).toBeInTheDocument();
         expect(routingButton().element().querySelector('.animate-spin')).toBeNull();
         expect(stroke().animationName).toBe('route-thread');
-        // after the end of the edit, on Tracks
+        // after the end of the edit and the return to the map, on Tracks
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
+        await backToMap();
         await expect.element(tracksButton().getByTestId('route-thread')).toBeInTheDocument();
         router.live()[0].resolve([]);
         await expect.element(tracksButton().getByTestId('route-thread')).not.toBeInTheDocument();
@@ -892,6 +918,7 @@ describe('Действия с треком', () => {
         const { map } = await render(VIEW);
         await newTrack(map, [A, B]);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
+        await backToMap();
         await expect.element(page.getByRole('button', { name: 'New track', exact: true }).last()).toBeVisible();
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
     });
@@ -940,7 +967,7 @@ describe('Route numbers in the editor row', () => {
             expect(line?.scrollWidth).toBeLessThanOrEqual(line?.clientWidth ?? 0);
             const top = (name: string) =>
                 editPanel().getByRole('button', { name }).element().getBoundingClientRect().top;
-            const tools = ['Undo', 'Redo', 'Share track', 'Discard track'].map(top);
+            const tools = ['Undo', 'Redo', 'Save track', 'Discard track'].map(top);
             expect(new Set(tools).size).toBe(1);
             expect(tools[0]).toBeGreaterThanOrEqual(line?.getBoundingClientRect().bottom ?? 0);
         } finally {
@@ -1001,7 +1028,7 @@ describe('Name of a new track', () => {
         await click(map, C);
         await expect.poll(() => nameField().value).toBe('Omalo → Dochu');
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
-        await expect.element(trackCard()).toHaveAttribute('data-track', 'Omalo → Dochu');
+        await expect.element(pageOf('Omalo → Dochu')).toBeVisible();
     });
 
     test('No places', async () => {
@@ -1039,7 +1066,7 @@ describe('Name of a new track', () => {
         await click(map, A);
         await click(map, C);
         await page.getByRole('button', { name: 'Save as track' }).click();
-        await expect.element(page.getByTestId('track-card').getByText('Omalo → Dochu')).toBeVisible();
+        await expect.element(pageOf('Omalo → Dochu')).toBeVisible();
     });
 
     // the vector basemap with the tile fixture: each tile has the peak Kazbegi of the fixture

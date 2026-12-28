@@ -84,7 +84,7 @@ describe('запись в хранилище', () => {
 
     test('413 — track is too big', async () => {
         const { sources } = fakeSources({ [url]: { status: 413, body: '' } });
-        await expect(storeTracks(CLIENT_BODY, sources)).rejects.toThrow(new ShareError('track is too big'));
+        await expect(storeTracks(CLIENT_BODY, sources)).rejects.toThrow(new ShareError('track is too big', 413));
     });
 
     test('сеть упала', async () => {

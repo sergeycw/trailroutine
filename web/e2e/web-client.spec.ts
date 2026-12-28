@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from '@playwright/test';
 import { parseRedirects, resolveRedirect } from '../vite/redirects.ts';
-import { closeSharedRoute, expect, openTracks, test } from './fixtures.ts';
+import { backToMap, expect, openTracks, test } from './fixtures.ts';
 
 // The test titles are the scenarios of the spec web-client (openspec/specs/web-client/spec.md).
 
@@ -18,7 +18,7 @@ function tileOf(lat: number, lng: number, zoom: number) {
 // the vector tiles of the default basemap in the fixture network (e2e/fixtures.ts)
 const OPENFREEMAP_TILES = 'https://tiles.openfreemap.org/planet/fixture/';
 
-const canvas = '.maplibregl-canvas';
+const canvas = 'main .maplibregl-canvas';
 
 test('Открыть приложение', async ({ page, network }) => {
     const scripts: string[] = [];
@@ -135,6 +135,10 @@ test.describe('старые ссылки', () => {
             await page.goto(`/${hash}`);
             await expect(page.locator(canvas), hash).toBeVisible();
             const params = new URLSearchParams(hash.slice(1));
+            if (params.has('nktk')) {
+                // one route opens its page, and the address of the page has no view: go back to the map
+                await openTracks(page);
+            }
             const after = new URLSearchParams(new URL(page.url()).hash.slice(1));
             for (const key of REMOVED_PARAMS) {
                 expect(after.get(key), `${key} в ${hash}`).toBe(params.get(key));
@@ -161,7 +165,7 @@ test.describe('старые ссылки', () => {
             await page.goto('about:blank');
             await page.goto(`/${hash}`);
             if (hash.includes('nktl=')) {
-                await closeSharedRoute(page);
+                await backToMap(page);
             }
             await openTracks(page);
             await expect(

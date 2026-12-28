@@ -46,7 +46,7 @@ test('Ссылка с меткой', async ({ page }) => {
 
 test('Измерить расстояние', async ({ page }) => {
     await page.goto(VIEW);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await page.getByRole('button', { name: 'Measure distance' }).click();
     // ≈ 3.56 m per pixel at z15 near Tbilisi: 340 px ≈ 1.2 km
     await clickMap(page, { dx: -170, dy: 40 });

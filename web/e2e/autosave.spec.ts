@@ -1,14 +1,5 @@
 import type { Page } from '@playwright/test';
-import {
-    closeSharedRoute,
-    copiedLink,
-    expect,
-    linkCopied,
-    type MapOffset,
-    mapPoint,
-    openTracks,
-    test,
-} from './fixtures.ts';
+import { backToMap, copiedLink, expect, linkCopied, type MapOffset, mapPoint, openTracks, test } from './fixtures.ts';
 
 // Autosave with a real page reload and the real Chromium IndexedDB (each test has its own context, so its own
 // database). The test titles are the scenarios of the specs route-editing and tracks. The engine is the CheerpJ stub
@@ -101,7 +92,7 @@ function savedTracks(page: Page) {
 // the menu is off: after a reload the engine does not warm up itself, and only a drag shows its load
 async function drawRouted(page: Page) {
     await page.goto(VIEW);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await chooseActivity(page, 'Hiking');
     await page.getByRole('button', { name: 'New track' }).first().click();
     await clickMap(page, START);
@@ -117,17 +108,11 @@ async function drawRouted(page: Page) {
 // A routed segment is routed again with its own activity: routing in the menu is off, but a drag of the end still
 // goes to the engine (a polyline without markup would not need it) and gives a route, not a straight line
 async function expectRerouted(page: Page, engineLoadsBefore: number, network: { engineLoads: number }) {
-    // a click on the line selects the track, «Edit» of its card starts the edit; the click is caught from the drawn
-    // frame: right after the track loads, the frame can be missing
-    await expect(async () => {
-        // on a slow runner the panel opens after the 1 s wait of the previous try: the card is gone then, and a new
-        // search for its «Edit» would never end
-        if ((await page.getByTestId('edit-panel').count()) === 0) {
-            await clickMap(page, START);
-            await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click({ timeout: 1000 });
-        }
-        await expect(page.getByTestId('edit-panel')).toBeVisible({ timeout: 1000 });
-    }).toPass();
+    // «Edit» of the menu of the list: the page of the track would move the map, and FINISH is a place of VIEW
+    await openTracks(page);
+    await page.getByRole('button', { name: /^Actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await expect(page.getByTestId('edit-panel')).toBeVisible();
     await dragMap(page, FINISH, MOVED);
     await expect.poll(() => network.engineLoads).toBe(engineLoadsBefore + 1);
     await expect.poll(() => kilometers(page)).toBeGreaterThan(2);
@@ -150,8 +135,8 @@ test('Ссылка при сохранённом списке', async ({ page, n
     await expect.poll(() => savedTracks(page)).toBe(1);
     // a new document, not a hash change: about:blank between the navigations
     await page.goto('about:blank');
+    // the page of the route opens, and the fixture `page` goes back to the map and opens the list
     await page.goto('./#l=O&nktl=narikalanarikalanarik1');
-    await closeSharedRoute(page);
     await expect(await trackNames(page)).toHaveCount(2);
     expect(
         await (await trackNames(page)).evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label'))),
@@ -211,7 +196,7 @@ test('Сессия старого клиента', async ({ page }) => {
     // the database sessions is not created (else writeLegacySessions finds version 1 without the object store and
     // does not finish)
     await page.goto(VIEW);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await writeLegacySessions(page, [{ sessionId: 'old', mtime: Date.now(), tracks: MTATSMINDA }]);
     await page.reload();
     await expect(page.getByRole('button', { name: 'Mtatsminda', exact: true })).toBeVisible();
@@ -226,7 +211,7 @@ test('Сессия старого клиента', async ({ page }) => {
 
 test('Свой список уже есть', async ({ page }) => {
     await page.goto(VIEW);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await page.getByRole('button', { name: 'New track' }).first().click();
     await clickMap(page, START);
     await clickMap(page, FINISH);
@@ -241,7 +226,7 @@ test('Свой список уже есть', async ({ page }) => {
 
 test('Несколько сессий старого клиента', async ({ page }) => {
     await page.goto(VIEW);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await writeLegacySessions(page, [
         { sessionId: 'later', mtime: Date.now(), tracks: NARIKALA },
         { sessionId: 'earlier', mtime: Date.now() - 60_000, tracks: MTATSMINDA },
@@ -270,7 +255,7 @@ test('Открытие ссылки', async ({ page, context, browser, browserNa
         // the link has no view of its own, and START and FINISH are places of VIEW
         const view = new URL(VIEW, page.url()).hash.slice(1);
         await second.goto(`${link}#${view}`);
-        await closeSharedRoute(second);
+        await backToMap(second);
         await expect(await trackNames(second)).toHaveCount(1);
         await expect.poll(() => kilometers(second)).toBeGreaterThan(2);
         await expectRerouted(second, network.engineLoads, network);

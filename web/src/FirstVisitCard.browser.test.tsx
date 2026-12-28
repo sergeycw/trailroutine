@@ -24,7 +24,8 @@ afterEach(async () => {
 const VIEW = '#m=14/41.695/44.785';
 const GPX = '<gpx><trk><trkseg><trkpt lat="41.69" lon="44.78"/><trkpt lat="41.70" lon="44.79"/></trkseg></trk></gpx>';
 const card = () => page.getByTestId('first-visit-card');
-const visit = (hash = VIEW) => renderApp(tiles, hash, { firstVisit: true, tracksOpen: false });
+const visit = (hash = VIEW, options = {}) =>
+    renderApp(tiles, hash, { firstVisit: true, tracksOpen: false, ...options });
 
 describe('First visit card', () => {
     test('First visit card', async () => {
@@ -53,8 +54,8 @@ describe('First visit card', () => {
 
     test('First visit by a track link', async () => {
         const nktk = saveNktk({ name: 'Walk', segments: [[P(41.69, 44.776), P(41.692, 44.784)]], points: [] });
-        await visit(`${VIEW}&nktk=${nktk}`);
-        await expect.element(page.getByTestId('track-card')).toBeVisible();
+        await visit(`${VIEW}&nktk=${nktk}`, { routePage: true });
+        await expect.element(page.getByTestId('route-page')).toBeVisible();
         expect(card().query()).toBeNull();
     });
 
@@ -69,7 +70,7 @@ describe('First visit card', () => {
         await card().getByRole('button', { name: 'open a file' }).click();
         expect(opened).toBe(1);
         await userEvent.upload(input, new File([GPX], 'walk.gpx'));
-        await expect.element(page.getByTestId('track-card')).toHaveAttribute('data-track', 'walk.gpx');
+        await expect.element(page.getByTestId('route-page').getByRole('heading', { name: 'walk.gpx' })).toBeVisible();
         expect(card().query()).toBeNull();
     });
 });

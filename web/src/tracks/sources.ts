@@ -16,7 +16,7 @@ export function proxied(sources: TrackSources, url: string): string {
 
 // fetch that does not throw: a network error (CORS, a lost connection) gives null, as a rejected xhr-promise does in
 // the old client
-export async function fetchOrNull(sources: TrackSources, url: string): Promise<Response | null> {
+export async function fetchOrNull(sources: Pick<TrackSources, 'fetch'>, url: string): Promise<Response | null> {
     try {
         return await sources.fetch(url);
     } catch {

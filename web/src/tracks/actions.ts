@@ -1,4 +1,6 @@
 import { ElevationError, fetchElevations } from '@/elevation/api';
+import { isPageHidden } from '@/route-page/page';
+import { createStoreRoute } from '@/route-page/upload';
 import { reverseRoute, settledRoute } from '@/routing/line';
 import { createRouteCards, type DrawCard } from '@/share-card/route-card';
 import { findPhotos } from '@/shared-route/photo-search';
@@ -45,6 +47,8 @@ export interface TrackActionsDeps {
     elevationTimeout?: number;
     // draws the picture of a link for messengers; without it a card has only the texts
     drawCard?: DrawCard;
+    // opens the page of one loaded route (route-page/controller.ts); without it the track is only on the map
+    openPage?: (trackId: string, fit: boolean, inPlace: boolean) => void;
 }
 
 // Elevation wait for «Save as GPX» (an agent decision, design trim-track-menus): the API usually responds in a fraction
@@ -97,15 +101,18 @@ export function createTrackActions({
     save: saveToDisk = saveFile,
     elevationTimeout = ELEVATION_TIMEOUT_MS,
     drawCard = () => Promise.reject(new Error('no card drawing')),
+    openPage = (trackId) => store.getState().selectTrack(trackId),
 }: TrackActionsDeps) {
     const cards = createRouteCards({ sources, draw: drawCard });
+    const storeRoute = createStoreRoute({ store, sources, cards });
     const state = () => store.getState();
     // the list operations do not touch the line of the ruler
     const kept = () => keptTracks(state().tracks);
     // tracks whose GPX waits for the elevation API: a second press on «Save as GPX» does not give a second file
     const savingGpx = new Set<string>();
 
-    async function load(data: Promise<GeoData[]>, fitView = false, asPage = false): Promise<Track[]> {
+    // inPlace: `open` in src/route-page/controller.ts
+    async function load(data: Promise<GeoData[]>, fitView = false, inPlace = false): Promise<Track[]> {
         state().changeLoadingTracks(1);
         try {
             const { tracks, messages } = prepareImport(await data);
@@ -114,19 +121,20 @@ export function createTrackActions({
             for (const message of messages) {
                 notify(message, 'error');
             }
-            // before the fit of the map: the map leaves room for the panel
-            if (asPage && added.length === 1 && added[0].visible) {
-                state().setSharedRoute(added[0].id);
+            // one route has its page; several tracks are for the map and the list. An edit and the point tool keep the
+            // map
+            const free = !isPageHidden(state());
+            if (added.length === 1 && added[0].visible && free) {
+                openPage(added[0].id, fitView, inPlace);
+                return added;
             }
             const bounds = fitView ? trackBounds(added) : null;
             if (bounds) {
                 state().requestBounds(bounds);
             }
-            // the user came for the loaded tracks: the first of them is selected and has the card with its numbers
-            // and actions (spec tracks, «Selected track»); several tracks have one card, the others are one click away
-            const first = added.find((track) => track.visible);
-            if (first) {
-                state().selectTrack(first.id);
+            if (added.length > 1 && free) {
+                state().closeRoutePage();
+                state().setTracksPanel('tracks');
             }
             return added;
         } finally {
@@ -134,29 +142,25 @@ export function createTrackActions({
         }
     }
 
-    async function copyLink(tracks: readonly Track[], forceVisible = false) {
-        if (tracks.length === 0) {
-            notify('No tracks to copy', 'error');
-            return;
-        }
-        await copyBody(Promise.resolve(shareBody(tracks, forceVisible)), tracks.length === 1 ? tracks[0] : null);
-    }
-
     // One route has a short address with a card for messengers (share-card/); several tracks keep the link with the
-    // map view: their route is null.
-    async function makeLink(body: string, route: Track | null): Promise<string> {
-        const key = await storeTracks(body, sources);
-        if (route === null) {
-            return shareLink(location(), key);
+    // map view
+    async function makeLink(tracks: readonly Track[]): Promise<string> {
+        if (tracks.length > 1) {
+            return shareLink(location(), await storeTracks(shareBody(tracks), sources));
         }
-        await cards.attach(key, route);
+        const { key, card } = await storeRoute(tracks[0]);
+        await card;
         return shortLink(location().origin, key);
     }
 
     // The link comes after an upload, but the clipboard gets its promise at once: Safari accepts a write only in the
     // task of the press
-    async function copyBody(body: Promise<string>, route: Track | null) {
-        const link = body.then((text) => makeLink(text, route));
+    async function copyLink(tracks: readonly Track[]) {
+        if (tracks.length === 0) {
+            notify('No tracks to copy', 'error');
+            return;
+        }
+        const link = makeLink(tracks);
         let clipboard: Promise<void>;
         try {
             clipboard = writeClipboard(link);
@@ -307,8 +311,7 @@ export function createTrackActions({
                     loaded.flat(),
                 ),
                 fitView,
-                // only a shared link opens the route panel: nktk= and nktu= are the old ways to pass a track
-                params.every(([key]) => key === 'nktl'),
+                fitView,
             ),
         // new track from the visible ones: their segments and points, the name of the first visible track (the old
         // client asked for a name; here the user can change it with «Rename»)
@@ -325,14 +328,6 @@ export function createTrackActions({
                     routes: copies.flatMap((copy) => copy.routes ?? []),
                 }),
             ]);
-        },
-        // a click on the name in the list: the track is selected (a hidden one is not) and the map shows it in full
-        showTrack: (track: Track) => {
-            state().selectTrack(track.id);
-            const bounds = trackBounds([track]);
-            if (bounds) {
-                state().requestBounds(bounds);
-            }
         },
         rename: (track: Track, name: string) => {
             if (name.trim()) {
@@ -411,19 +406,10 @@ export function createTrackActions({
             saveToDisk(file);
         },
         saveKml: (track: Track) => save(() => exportTrack(track, 'kml')),
-        copyTrackLink: (track: Track) => copyLink([track], true),
-        // «Copy link» of the dialog «Share route»: the track keeps the text and the photos, so the next link has
-        // them too
-        shareRoute: (track: Track, text: string, photos: readonly RoutePhoto[] | undefined) => {
-            const description = text.trim() || undefined;
-            state().updateTrack(track.id, { description, photos });
-            return copyLink([{ ...track, description, photos }], true);
-        },
-        // photos of Commons near the line for the dialog «Share route»: gives the whole list at each new photo
+        storeRoute,
+        // photos of Commons near the line for the page of the route: gives the whole list at each new photo
         findPhotos: (track: Track, onFound: (photos: RoutePhoto[]) => void, signal: AbortSignal) =>
             findPhotos(track.segments, { fetch: sources.fetch, onFound, signal }),
-        // the dialog «Share route» opens: the picture of the card starts before the press of its button
-        prepareCard: (track: Track) => cards.prepare(track),
         copyAllLink: () => copyLink(kept()),
         copyVisibleLink: () => copyLink(kept().filter((track) => track.visible)),
     };

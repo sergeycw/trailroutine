@@ -2,6 +2,7 @@ import { parseTrackColor } from './color';
 import { loadFromUrl } from './import-url';
 import { type GeoData, geoData, TRACK_COLORS, type TrackColor, type Waypoint } from './model';
 import { decodeBase64Url, parseNktk, parseNktkSequence } from './nktk';
+import { isLinkKey } from './short-link';
 import { fetchOrNull, type TrackSources } from './sources';
 
 // Tracks from the address parameters of the old client (NakarteUrlLoader in services/nakarte/index.js): nktk is track
@@ -24,7 +25,12 @@ async function fromStorage(keys: readonly string[], sources: TrackSources): Prom
         return [geoData('Track from nakarte server', { error: 'NETWORK' })];
     }
     const texts = await Promise.all(responses.map((response) => (response as Response).text()));
-    return texts.flatMap(parseNktkSequence);
+    const tracks = texts.flatMap(parseNktkSequence);
+    // one route: its page keeps the address by which the route came (route-page/address.ts)
+    if (keys.length === 1 && tracks.length === 1 && !tracks[0].error && isLinkKey(keys[0])) {
+        return [{ ...tracks[0], link: { key: keys[0], received: true, stored: true } }];
+    }
+    return tracks;
 }
 
 function point(values: readonly string[]): GeoData[] {

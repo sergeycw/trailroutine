@@ -3,7 +3,7 @@ import { CORS_PROXY_URL, CUSTOM_TILE_HOST, expect, RELIEF, test } from './fixtur
 // The test titles are the scenarios of the spec map-layers (openspec/specs/map-layers/spec.md). The tiles of all layers
 // are a fixture (e2e/fixtures.ts).
 
-const canvas = '.maplibregl-canvas';
+const canvas = 'main .maplibregl-canvas';
 
 // code of a custom layer in the old client format: -cs + URL-safe base64 of the JSON of the form fields
 function customLayerCode(fields: Record<string, unknown>) {

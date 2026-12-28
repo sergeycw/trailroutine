@@ -2,7 +2,8 @@ import { routePending } from '@/routing/line';
 import type { AppState, AppStore, ProfileTarget } from '@/state/store';
 import type { LatLng, Track } from '@/tracks/model';
 import { type ElevationSource, errorReason, fetchElevations } from './api';
-import { type Elevation, type ProfileSamples, profileStats, sampleSegments } from './profile';
+import { profileStats, sampleSegments } from './profile';
+import { sampledElevations } from './sampled';
 
 // The elevation profile without React (design add-web-elevation-profile, «Профиль следует за треком»): for the
 // target from the store (a track or its segment), it builds the samples, requests the elevations and writes the
@@ -13,15 +14,10 @@ import { type Elevation, type ProfileSamples, profileStats, sampleSegments } fro
 
 type Notify = (title: string, type?: 'error' | 'success') => void;
 
-// ascent and descent of a whole track for the track card, m
+// ascent and descent of a whole track for the saved routes, m
 export interface TrackStats {
     ascent: number;
     descent: number;
-}
-
-interface Sampled {
-    samples: ProfileSamples;
-    values: readonly Elevation[];
 }
 
 export interface ElevationProfileDeps {
@@ -58,25 +54,6 @@ export function createElevationProfile({ store, source, notify, delay = 1000 }: 
     let builtFrom: { lines: readonly unknown[]; count: number } | null = null;
     let request: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    // Elevations of whole tracks by the array of segments (the store gives a new array on each geometry edit): the
-    // track card asks for the ascent, and a profile of the same lines opens without a second request (design
-    // selected-track-card, «Ascent in the card»). A failed request is not kept: the next one asks again.
-    const sampled = new WeakMap<readonly (readonly LatLng[])[], Promise<Sampled>>();
-
-    function elevationsOf(lines: readonly (readonly LatLng[])[], samples: ProfileSamples): Promise<Sampled> {
-        const kept = sampled.get(lines);
-        if (kept) {
-            return kept;
-        }
-        const loading = fetchElevations(samples.points, source).then((values) => ({ samples, values }));
-        sampled.set(lines, loading);
-        loading.catch(() => {
-            if (sampled.get(lines) === loading) {
-                sampled.delete(lines);
-            }
-        });
-        return loading;
-    }
 
     function cancel() {
         request?.abort();
@@ -116,10 +93,10 @@ export function createElevationProfile({ store, source, notify, delay = 1000 }: 
         });
         const controller = new AbortController();
         request = controller;
-        // a whole track shares the request with the track card; a request for a segment stops with the profile
+        // a whole track shares the request with the save in the account; a request for a segment stops with the profile
         const loading =
             target.segment === null
-                ? elevationsOf(track.segments, samples).then((kept) => kept.values)
+                ? sampledElevations(track.segments, source, samples).then((kept) => kept.values)
                 : fetchElevations(samples.points, source, controller.signal);
         loading.then(
             (values) => {
@@ -206,15 +183,15 @@ export function createElevationProfile({ store, source, notify, delay = 1000 }: 
             }
         },
         close,
-        // Ascent and descent of the lines of a whole track for the track card; null: no lines, no data or an API
-        // error (the card then shows the length only)
+        // Ascent and descent of the lines of a whole track for the account; null: no lines, no data or an API
+        // error (the saved route then has the length only)
         async stats(segments: readonly (readonly LatLng[])[]): Promise<TrackStats | null> {
             const samples = sampleSegments(segments);
             if (samples.points.length < 2) {
                 return null;
             }
             try {
-                const kept = await elevationsOf(segments, samples);
+                const kept = await sampledElevations(segments, source, samples);
                 const stats = profileStats(kept.samples, kept.values);
                 return stats.noData ? null : { ascent: stats.ascent, descent: stats.descent };
             } catch {

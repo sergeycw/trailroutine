@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
-import { P, trackCard } from '@/test/map-events';
+import { P, routePage } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles } from '@/test/tiles';
 import { saveNktk } from '@/tracks/nktk';
@@ -51,8 +51,8 @@ describe('Corners inside menus, popovers and dialogs', () => {
 
     test('Item in a menu', async () => {
         const track = saveNktk({ name: 'Climb', segments: [[P(41.69, 44.775), P(41.699, 44.775)]], points: [] });
-        await renderApp(tiles, `#m=14/41.695/44.785&l=O&nktk=${track}`);
-        await trackCard().getByRole('button', { name: 'More' }).click();
+        await renderApp(tiles, `#m=14/41.695/44.785&l=O&nktk=${track}`, { routePage: true, tracksOpen: false });
+        await routePage().getByRole('button', { name: 'More' }).click();
         const item = page.getByRole('menuitem', { name: 'Rename' });
         await expect.element(item).toBeVisible();
         const menu = closest(item.element(), '[data-slot="dropdown-menu-content"]');

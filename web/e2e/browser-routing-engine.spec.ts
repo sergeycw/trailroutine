@@ -12,7 +12,7 @@ test('Прокладка выключена', async ({ page, network }) => {
         }
     });
     await page.goto('./');
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await expect.poll(() => network.tilesOf('Of').length).toBeGreaterThan(0);
     expect(engineRequests).toEqual([]);
     expect(page.workers().map((worker) => worker.url())).not.toContainEqual(expect.stringContaining('engine.worker'));
@@ -23,7 +23,7 @@ test.describe('активность по умолчанию', () => {
 
     test('Первый визит', async ({ page, network }) => {
         await page.goto('./');
-        await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+        await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
         await expect.poll(() => network.tilesOf('Of').length).toBeGreaterThan(0);
         await openTracks(page);
         // Hiking is on, and the engine waits for the intent to draw
@@ -36,7 +36,7 @@ test.describe('активность по умолчанию', () => {
 
     test('Наведение на «New track»', async ({ page, network }) => {
         await page.goto('./');
-        await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+        await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
         await page.getByRole('button', { name: 'New track' }).hover();
         await expect.poll(() => network.engineLoads).toBe(1);
         // the exact name comes after «… BRouter engine is loading»: the test ends with a started engine, else the engine

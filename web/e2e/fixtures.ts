@@ -255,31 +255,34 @@ export async function openTracks(page: Page) {
         return;
     }
     const button = page.getByRole('button', { name: /^Tracks( \d+)?$/ });
+    const back = page.getByRole('button', { name: 'Back to the map' });
     try {
-        await button.waitFor({ timeout: 5_000 });
+        await button.or(back).first().waitFor({ timeout: 5_000 });
     } catch {
         return;
     }
-    // The panel of a shared route takes the place of the top bar when the track of the link is loaded. This can occur
-    // after the check above and before the click, and a step without its own timeout then waits for the button until the
-    // end of the test. There is no list to open behind the panel: closeSharedRoute, then openTracks, if a test needs it
-    const sharedRoute = page.getByRole('complementary', { name: 'Shared route' });
+    // The page of a route takes the place of the top bar, also some time after the start, when the track of the link is
+    // loaded: go back to the map, then open the list
     await expect(async () => {
-        if (await sharedRoute.count()) {
-            return;
+        if (await back.count()) {
+            await back.click({ timeout: 5_000 });
         }
-        if ((await button.getAttribute('aria-expanded', { timeout: 5_000 })) !== 'true') {
+        if ((await button.getAttribute('aria-expanded', { timeout: 2_000 })) !== 'true') {
             await button.click({ timeout: 5_000 });
         }
+        await expect(back).toHaveCount(0, { timeout: 100 });
     }).toPass({ timeout: 30_000 });
 }
 
-// A link to one route opens the panel of the route in the place of the top bar (src/shared-route): the tests that check
-// the list of tracks close it first
-export async function closeSharedRoute(page: Page) {
-    const panel = page.getByRole('complementary', { name: 'Shared route' });
-    await panel.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(panel).toHaveCount(0);
+export function routePage(page: Page) {
+    return page.getByRole('complementary', { name: 'Route', exact: true });
+}
+
+// One route in the address opens its page in the place of the top bar (src/route-page): the tests that check the list
+// or the map wait for the page and go back first
+export async function backToMap(page: Page) {
+    await page.getByRole('button', { name: 'Back to the map' }).click();
+    await expect(routePage(page)).toHaveCount(0);
 }
 
 // An offset in screen pixels from the center of the map canvas. The tests give their map points as offsets: with the
@@ -290,31 +293,31 @@ export interface MapOffset {
     dy: number;
 }
 
+// `main`: the card for messengers draws its own hidden map outside of it (src/share-card/draw.ts)
 export async function mapPoint(page: Page, { dx, dy }: MapOffset) {
-    const box = await page.locator('.maplibregl-canvas').boundingBox();
+    const box = await page.locator('main .maplibregl-canvas').boundingBox();
     if (!box) {
         throw new Error('нет холста карты');
     }
     return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
 }
 
-// «Copy link» waits for the card up to 6 s (CARD_LIMITS in src/share-card/route-card.ts), and the drawing without a GPU
+// The copy of a link waits for the card up to 6 s (CARD_LIMITS in src/share-card/route-card.ts), and the drawing without a GPU
 // is slow
 export async function linkCopied(page: Page) {
     await expect(page.getByText('Link copied')).toBeVisible({ timeout: 15_000 });
 }
 
-// The link of «Copy link» after «Link copied» for one track: the short address with the key that the app stored in the
-// track storage stub (shortLink in src/tracks/short-link.ts). The tests do not read the link from the clipboard: Playwright
-// gives the clipboard permissions only in Chromium, and WebKit refuses navigator.clipboard.readText(). In Chromium the
-// clipboard must have the same link.
+// The link that the app copied last; the track storage stub must have its key. The init script of `network` records the
+// link: Playwright gives the clipboard permissions only in Chromium, and WebKit refuses navigator.clipboard.readText()
 export async function copiedLink(page: Page, network: Network) {
-    const keys = [...network.storage.keys()];
-    expect(keys, 'одна запись в хранилище после «Copy link»').toHaveLength(1);
-    const link = `${new URL(page.url()).origin}/r/${keys[0]}`;
-    if (page.context().browser()?.browserType().name() === 'chromium') {
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-    }
+    const copied = () => page.evaluate(() => (window as Window & { copiedText?: string }).copiedText ?? '');
+    await expect.poll(copied).not.toBe('');
+    const link = await copied();
+    const url = new URL(link);
+    expect(url.origin).toBe(new URL(page.url()).origin);
+    expect(url.pathname).toMatch(/^\/r\/[\w-]{22}$/);
+    expect([...network.storage.keys()]).toContain(url.pathname.slice('/r/'.length));
     return link;
 }
 
@@ -353,6 +356,27 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
     // `async ({ page }) =>`)
     network: [
         async ({ context, firstVisit }, use) => {
+            await context.addInitScript(() => {
+                // the button Share copies the link where the browser has no Share sheet: a test cannot close the sheet
+                Object.defineProperty(Navigator.prototype, 'share', { value: undefined, configurable: true });
+                // the app gives the clipboard a promise of the link (writeClipboard in src/tracks/actions.ts)
+                const Item = window.ClipboardItem;
+                if (Item) {
+                    window.ClipboardItem = class extends Item {
+                        constructor(data: Record<string, string | Blob | PromiseLike<string | Blob>>) {
+                            super(data);
+                            Promise.resolve(data['text/plain'])
+                                .then((value) => (typeof value === 'string' ? value : value.text()))
+                                .then(
+                                    (text) => {
+                                        (window as Window & { copiedText?: string }).copiedText = text;
+                                    },
+                                    () => {},
+                                );
+                        }
+                    };
+                }
+            });
             if (!firstVisit) {
                 await context.addInitScript(() => {
                     try {

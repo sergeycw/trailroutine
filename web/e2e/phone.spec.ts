@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, mapPoint, openTracks, test } from './fixtures.ts';
+import { expect, mapPoint, openTracks, routePage, test } from './fixtures.ts';
 
 // The layout for a finger (spec web-client, «Sizes for a finger» and «Buttons of a phone»; design phone-pass). It is in
 // e2e and not in the browser tests: the rules are under (pointer: coarse), and only a context with hasTouch has it. The
@@ -60,7 +60,7 @@ test.describe('phone', () => {
         await drawTrack(page);
         await expect.poll(() => lowButtons(page)).toEqual([]);
         await page.getByRole('button', { name: 'Finish editing' }).tap();
-        await expect(page.getByTestId('track-card')).toBeVisible();
+        await expect(routePage(page)).toBeVisible();
         await openTracks(page);
         await page.getByRole('button', { name: /^Actions for/ }).tap();
         await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
@@ -85,20 +85,20 @@ test.describe('phone', () => {
     });
 });
 
-test.describe('shared route on a phone', () => {
+test.describe('route page on a phone', () => {
     test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, tracksOpen: false });
 
-    test('Sheet on a phone', async ({ page, network }) => {
+    test('Page on a phone', async ({ page, network }) => {
         network.storage.set(STORED_KEY, MTATSMINDA);
         await page.goto(`./#l=O&nktl=${STORED_KEY}`);
-        const sheet = page.getByRole('complementary', { name: 'Shared route' });
+        const sheet = routePage(page);
         await expect(sheet).toHaveAttribute('data-position', 'half');
         await expect.poll(() => lowButtons(page)).toEqual([]);
         await button(page, 'Resize the panel').tap();
         await expect(sheet).toHaveAttribute('data-position', 'full');
-        await button(page, 'Close').tap();
+        await button(page, 'Back to the map').tap();
         await expect(sheet).toHaveCount(0);
-        await expect(button(page, 'Share').first()).toBeVisible();
+        await expect(button(page, 'New track')).toBeVisible();
     });
 });
 

@@ -4,6 +4,7 @@ import type { SegmentRoute } from '@/routing/line';
 import oldLinksText from '@/state/fixtures/old-links.txt?raw';
 import { parseHash } from '@/state/hash';
 import reference from './fixtures/nktk-old.json';
+import storedRoutes from './fixtures/stored-routes.json';
 import { DESCRIPTION_LIMIT, type GeoData } from './model';
 import {
     ARC_UNIT,
@@ -407,9 +408,44 @@ describe('photos of a route', () => {
         expect(restored.lng).toBeCloseTo(photo.lng, 4);
     });
 
-    test('no photos: the string is the same as before the field', () => {
-        expect(saveNktk({ ...route, photos: [] })).toBe(saveNktk(route));
+    // the string of the version before the page of a route: the keys of old links stay
+    test('Same key as before', () => {
+        expect(saveNktk(route)).toBe('RAoCEAESGAoFT21hbG8aDwiCne0BEK7u_gEaAxoBQQ==');
         expect(parseNktk(saveNktk(route))[0].photos).toBeUndefined();
+        // routes that the previous version stored: with numbers of the router, a description and photos, and without
+        for (const text of Object.values(storedRoutes)) {
+            expect(saveNktk(parseNktk(text)[0])).toBe(text);
+        }
+    });
+
+    test('Author removes all photos', () => {
+        const text = saveNktk({ ...route, photos: [] });
+        expect(text).not.toBe(saveNktk(route));
+        expect(parseNktk(text)[0].photos).toEqual([]);
+    });
+
+    // the reader of the previous version, reduced to its fields: version 4, the message of the track is field 2
+    test('New string in the previous version', () => {
+        const line = [
+            { lat: 41.7, lng: 44.8 },
+            { lat: 41.71, lng: 44.82 },
+        ];
+        const text = saveNktk({ ...route, segments: [line], description: 'By the lake', photos: [] });
+        const bytes = decodeBase64Url(text) as Uint8Array;
+        const read = { name: '', segments: 0, description: '' };
+        new PbfReader(bytes.subarray(1)).readFields((tag, _, pbf) => {
+            if (tag !== 2) return;
+            pbf.readFields(
+                (field) => {
+                    if (field === 1) read.name = pbf.readString();
+                    else if (field === 2) read.segments += 1;
+                    else if (field === 4) read.description = pbf.readString();
+                },
+                null,
+                pbf.readVarint() + pbf.pos,
+            );
+        }, null);
+        expect(read).toEqual({ name: 'Omalo', segments: 1, description: 'By the lake' });
     });
 
     test('Wrong photo data in a link', () => {

@@ -12,7 +12,7 @@ import { useMemo, useRef, useState } from 'react';
 import { AccountRow } from '@/account/AccountRow';
 import { useAccountState } from '@/account/context';
 import { isInAccount } from '@/account/controller';
-import { useInAccount } from '@/account/SaveInCard';
+import { useInAccount } from '@/account/SaveOnPage';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -26,33 +26,28 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { useRoutePage } from '@/route-page/context';
 import { tracksRouting } from '@/routing/line';
 import { RouteThread } from '@/routing/RouteThread';
 import { RoutingButton } from '@/routing/RoutingButton';
-import { ShareRouteDialog } from '@/shared-route/ShareRouteDialog';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from './actions-context';
 import { ColorPicker } from './ColorPicker';
 import { formatLength, tracksLength } from './geometry';
 import { keptTracks, type Track } from './model';
-import { SAVED_HINT, SAVED_TEXT } from './TrackCard';
 import { RenameTrackDialog } from './TrackDialogs';
 import { TrackMenuItems } from './TrackMenuItems';
+
+const SAVED_TEXT = 'Only in this browser';
+const SAVED_HINT = 'Tracks stay in this browser. To take a track to another device, share a link or save a file';
 
 // Track list (design add-web-tracks, «Список треков»; layout: mock-up 4a, design polish-web-ui): a header with the
 // list menu, track rows with the track menu; a track link goes into the search box (design search-track-links). The
 // menu texts are from the old client. Actions: createTrackActions (actions.ts).
 
-function TrackRow({
-    track,
-    onRename,
-    onShare,
-}: {
-    track: Track;
-    onRename: (track: Track) => void;
-    onShare: (track: Track) => void;
-}) {
+function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) => void }) {
     const actions = useTrackActions();
+    const page = useRoutePage();
     const edited = useAppStore((state) => state.routeEdit?.trackId === track.id);
     const selected = useAppStore((state) => state.selected?.trackId === track.id);
     const inAccount = useInAccount(track);
@@ -76,7 +71,7 @@ function TrackRow({
                 type="button"
                 className="min-w-0 flex-1 self-stretch truncate text-left hover:underline"
                 title={track.name}
-                onClick={() => actions.showTrack(track)}
+                onClick={() => page.open(track.id)}
             >
                 {track.name}
             </button>
@@ -96,7 +91,7 @@ function TrackRow({
                     <EllipsisVerticalIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto">
-                    <TrackMenuItems track={track} onRename={onRename} onShare={onShare} />
+                    <TrackMenuItems track={track} onRename={onRename} />
                 </DropdownMenuContent>
             </DropdownMenu>
         </li>
@@ -158,7 +153,6 @@ export function TrackList() {
     const allInAccount = useAccountState((state) => tracks.every((track) => isInAccount(track, state)));
     const saved = inBrowser && !(tracks.length > 0 && allInAccount);
     const [renaming, setRenaming] = useState<Track | null>(null);
-    const [sharing, setSharing] = useState<Track | null>(null);
     // follows the checkboxes, not the last press of the eye button: one checkbox can change at any time
     const anyVisible = tracks.some((track) => track.visible);
     const visibilityLabel = anyVisible ? 'Hide all tracks' : 'Show all tracks';
@@ -244,7 +238,7 @@ export function TrackList() {
                     aria-label="Tracks"
                 >
                     {tracks.map((track) => (
-                        <TrackRow key={track.id} track={track} onRename={setRenaming} onShare={setSharing} />
+                        <TrackRow key={track.id} track={track} onRename={setRenaming} />
                     ))}
                 </ul>
             ) : (
@@ -265,7 +259,6 @@ export function TrackList() {
             )}
             <AccountRow />
             {renaming && <RenameTrackDialog track={renaming} onClose={() => setRenaming(null)} />}
-            {sharing && <ShareRouteDialog track={sharing} onClose={() => setSharing(null)} />}
         </Card>
     );
 }

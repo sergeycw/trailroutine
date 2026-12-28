@@ -1,0 +1,49 @@
+import { useEffect, useSyncExternalStore } from 'react';
+
+// Up to this width the page is a sheet under the map. A phone on its side has no height for a sheet: it gets the
+// column on the left.
+const SHEET = '(max-width: 639px)';
+
+function subscribe(onChange: () => void) {
+    const query = window.matchMedia(SHEET);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+}
+
+export const isSheet = () => window.matchMedia(SHEET).matches;
+
+export const useSheet = () => useSyncExternalStore(subscribe, isSheet);
+
+// the width of the column on the left; pageWidth has the same numbers for the fit of the map
+export const PAGE_WIDTH = 'clamp(360px, 40vw, 640px)';
+const pageWidth = () => Math.min(640, Math.max(360, window.innerWidth * 0.4));
+
+// the part of the window under the sheet in its usual position, also in SHEET_HEIGHTS of PageSheet.tsx
+export const HALF_SHEET = 0.62;
+
+// The room that a fit of the map keeps free: the line must be in the part of the map that the page does not cover. On
+// the right is the column of the map buttons, on a phone only the round button of the full map. MapLibre does not fit
+// into a negative room, so a narrow window has smaller margins.
+export function fitPadding(page: 'none' | 'page' | 'full-map') {
+    if (page === 'none') {
+        return 40;
+    }
+    if (isSheet()) {
+        return page === 'full-map'
+            ? { top: 72, left: 32, right: 72, bottom: 240 }
+            : { top: 56, left: 48, right: 48, bottom: window.innerHeight * HALF_SHEET + 28 };
+    }
+    const height = Math.min(60, window.innerHeight / 8);
+    return { top: height, left: pageWidth() + 40, right: 84, bottom: height };
+}
+
+// a CSS variable of the document while the component is on the screen: the map controls read it (index.css)
+export function useRootVariable(name: string, value: string) {
+    useEffect(() => {
+        const root = document.documentElement;
+        root.style.setProperty(name, value);
+        return () => {
+            root.style.removeProperty(name);
+        };
+    }, [name, value]);
+}

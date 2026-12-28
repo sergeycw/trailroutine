@@ -1,11 +1,12 @@
-import { fetchElevations } from '@/elevation/api';
-import { type Elevation, type ProfileSamples, profileStats, sampleSegments } from '@/elevation/profile';
+import { type Elevation, type ProfileSamples, profileStats } from '@/elevation/profile';
+import { sampledElevations } from '@/elevation/sampled';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import type { TrackData } from '@/tracks/model';
 import type { TrackSources } from '@/tracks/sources';
 
 // Card of a shared route in a messenger (change add-messenger-card, spec shared-link-card): the browser of the author
-// draws the picture and sends it with the texts to the track storage, before the link gets into the clipboard. A
+// draws the picture and sends it with the texts to the track storage after the upload of the route; a copy of the
+// link waits for it. A
 // messenger reads the page of the link once, at the first paste, and keeps the preview: a card that comes later does
 // not get into it. No failure here reaches the user, the link works without a card.
 
@@ -13,7 +14,7 @@ export type CardTrack = Pick<TrackData, 'name' | 'segments' | 'color' | 'descrip
 
 export interface CardProfile {
     samples: ProfileSamples;
-    values: Elevation[];
+    values: readonly Elevation[];
 }
 
 export type DrawCard = (track: CardTrack, profile: CardProfile | null, signal: AbortSignal) => Promise<Blob>;
@@ -57,8 +58,6 @@ interface Prepared {
 }
 
 export interface RouteCards {
-    // starts the drawing before the press of «Copy link»: the dialog «Share route» gives this time
-    prepare: (track: CardTrack) => void;
     // sends the card of the link; never rejects and does not last longer than limits.total
     attach: (key: string, track: CardTrack) => Promise<void>;
 }
@@ -77,16 +76,14 @@ export function createRouteCards(deps: {
 }): RouteCards {
     const { sources, draw } = deps;
     const limits = deps.limits ?? CARD_LIMITS;
-    // only the last route: the dialog prepares the route that its button then copies
+    // only the last route: a new name or description of the same line gives a new key and takes the same picture
     let last: Prepared | null = null;
 
     async function loadProfile(track: CardTrack): Promise<CardProfile | null> {
-        const samples = sampleSegments(track.segments);
-        const values = await fetchElevations(
-            samples.points,
-            { fetch: sources.fetch, url: sources.elevationsServer },
-            AbortSignal.timeout(limits.elevations),
-        );
+        const { samples, values } = await sampledElevations(track.segments, {
+            fetch: sources.fetch,
+            url: sources.elevationsServer,
+        });
         return values.some((value) => value !== null) ? { samples, values } : null;
     }
 
@@ -133,11 +130,6 @@ export function createRouteCards(deps: {
     }
 
     return {
-        prepare: (track) => {
-            if (track.segments.length > 0) {
-                prepared(track);
-            }
-        },
         attach: async (key, track) => {
             if (track.segments.length > 0) {
                 await within(upload(key, track), limits.total);

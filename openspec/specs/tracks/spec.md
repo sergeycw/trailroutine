@@ -45,7 +45,7 @@
 
 ### Requirement: Действия с треком
 
-Для каждого трека SHALL быть доступны: переименовать, дублировать (копия с тем же названием, отрезками и точками), развернуть (каждый отрезок в обратном порядке точек), удалить, добавить отрезок (новый пустой отрезок, в котором сразу начинается рисование линии), сохранить в GPX и KML (capability `track-files`), поделиться ссылкой («Share route…»). Разворот и дублирование SHALL сохранять разметку маршрута: какие отрезки между опорными точками проложены и с какой активностью.
+Для каждого трека SHALL быть доступны: переименовать, дублировать (копия с тем же названием, отрезками и точками), развернуть (каждый отрезок в обратном порядке точек), удалить, добавить отрезок (новый пустой, рисование линии начинается сразу), сохранить в GPX и KML (capability `track-files`). Ссылку на трек даёт страница маршрута (capability `route-page`). Разворот и дублирование SHALL сохранять разметку маршрута: какие отрезки между опорными точками проложены и с какой активностью.
 
 #### Scenario: Переименовать
 
@@ -98,7 +98,7 @@
 #### Scenario: Ссылка на хранилище
 
 - **WHEN** приложение открыто по адресу `#nktl={key}`, и хранилище отвечает `200` со строкой треков
-- **THEN** треки появляются в списке и на карте, `nktl=` уходит из адреса
+- **THEN** треки появляются в списке и на карте, `nktl=` уходит из адреса; если трек один, открыта его страница (capability `route-page`)
 
 #### Scenario: Трек в адресе
 
@@ -117,11 +117,11 @@
 
 ### Requirement: Параметр трека уходит из адреса
 
-После загрузки параметр трека SHALL уходить из адреса, остальные параметры — оставаться на местах, как в старом клиенте. Если в адресе нет годного `m=`, карта SHALL показать загруженные треки целиком. Параметр трека, добавленный в адрес без перезагрузки, SHALL открываться так же.
+После загрузки параметр трека SHALL уходить из адреса, остальные параметры — оставаться на местах, как в старом клиенте. Если в адресе нет годного `m=`, карта SHALL показать загруженные треки целиком. Если загружен один трек, открывается его страница (capability `route-page`), и `m=` в адресе появляется после возврата к карте. Параметр трека, добавленный в адрес без перезагрузки, SHALL открываться так же.
 
 #### Scenario: Ссылка без вида
 
-- **WHEN** приложение открыто по адресу `#nktk=…&l=O` без `m=`
+- **WHEN** приложение открыто по адресу `#nktk=…&l=O` без `m=`, и пользователь закрывает страницу трека
 - **THEN** карта показывает трек целиком, в адресе остаются `l=O` и новый `m=`, `nktk=` нет
 
 #### Scenario: Ссылка вставлена в адрес
@@ -131,7 +131,7 @@
 
 ### Requirement: Ссылка на треки после ответа хранилища
 
-«Copy link» SHALL сначала сохранять треки в хранилище клона (`POST /track/{key}`, ключ — base64url от md5 тела, тело — строки `nktk` версии 4 через `/`) и SHALL отдавать ссылку только после ответа `200`. Ссылка на несколько треков SHALL содержать адрес приложения без `q=` и `r=` и с `nktl={key}`, на один трек — «Short link to one route». Ошибка хранилища SHALL давать `Error making link: …` без ссылки. Без треков SHALL показываться `No tracks to copy`.
+Перед ссылкой на треки приложение SHALL сохранять их в хранилище клона (`POST /track/{key}`, ключ — base64url от md5 тела, тело — строки `nktk` версии 4 через `/`) и SHALL отдавать ссылку только после ответа `200`. Ссылка на несколько треков SHALL содержать адрес приложения без `q=` и `r=` и с `nktl={key}`, на один трек — адрес его страницы (capability `route-page`). Ошибка хранилища SHALL давать `Error making link: …` без ссылки. Без треков SHALL показываться `No tracks to copy`.
 
 #### Scenario: Ссылка готова
 
@@ -372,7 +372,7 @@ On a touch screen, a finger move on the profile graph SHALL move the cursor. A p
 
 #### Scenario: Отметки в ссылке
 
-- **WHEN** у трека включены отметки, и пользователь копирует ссылку в «Share route…» и открывает её
+- **WHEN** у трека включены отметки, и пользователь копирует ссылку на странице трека и открывает её
 - **THEN** у открытого трека отметки включены
 
 ### Requirement: Линейка
@@ -411,7 +411,7 @@ The button «Measure distance» at the top left SHALL start a measurement: a tem
 
 ### Requirement: Кнопка профиля высот
 
-Внизу карты по центру SHALL быть кнопка `Elevation profile`, пока редактируется трек с линиями и его профиль закрыт. Кнопка SHALL открывать профиль высот этого трека; пока он открыт, вместо кнопки SHALL быть шапка панели профиля. Чисел на кнопке нет: длина — в строке редактора. Профиль трека без правки открывается из его карточки и меню. У линейки кнопки нет.
+Внизу карты по центру SHALL быть кнопка `Elevation profile`, пока редактируется трек с линиями и его профиль закрыт. Кнопка SHALL открывать профиль высот этого трека; пока он открыт, вместо кнопки SHALL быть шапка панели профиля. Чисел на кнопке нет: длина — в строке редактора. Профиль трека без правки — на его странице, а также по пункту меню трека в списке. У линейки кнопки нет.
 
 #### Scenario: Открыть профиль кнопкой
 
@@ -548,23 +548,9 @@ The button «Measure distance» at the top left SHALL start a measurement: a tem
 - **WHEN** трек-радиалку сохраняют в GPX
 - **THEN** координаты точек — те же, что в треке, без смещения
 
-### Requirement: Меню «Share track»
-
-Пока линия трека редактируется, рядом с «Finish editing» SHALL быть кнопка «Share track» с меню «Share route…», «Save as GPX», «Save as KML». Пункты SHALL делать то же, что одноимённые пункты меню трека в списке, для редактируемого трека и SHALL NOT заканчивать редактирование.
-
-#### Scenario: Экспорт из редактора
-
-- **WHEN** линия трека «Kazbek» редактируется и пользователь выбирает «Save as GPX» в меню «Share track»
-- **THEN** скачивается `Kazbek.gpx` с линией трека, опорные точки линии видны
-
-#### Scenario: Пункты меню Share track
-
-- **WHEN** линия трека «Kazbek» редактируется и пользователь открывает меню «Share track»
-- **THEN** в меню «Share route…», «Save as GPX», «Save as KML»; после закрытия меню линия остаётся в редактировании
-
 ### Requirement: Undo of a track removal
 
-A removal of tracks from the track menu («Delete») or from the list menu («Delete all tracks», «Delete hidden tracks») SHALL show a notice with the button «Undo» for 7 s: «Track deleted» for one track, «N tracks deleted» for more. «Undo» SHALL put the removed tracks back at their places in the list, as they were, and SHALL close the notice. A leg that waited for the router SHALL be unrouted after «Undo». When no track is removed, the app SHALL NOT show the notice.
+A removal of tracks from the track menu or the page of the track («Delete») or from the list menu («Delete all tracks», «Delete hidden tracks») SHALL show a notice with the button «Undo» for 7 s: «Track deleted» for one track, «N tracks deleted» for more. «Undo» SHALL put the removed tracks back at their places in the list, as they were, and SHALL close the notice. A leg that waited for the router SHALL be unrouted after «Undo». When no track is removed, the app SHALL NOT show the notice.
 
 #### Scenario: Undo of one track
 
@@ -602,89 +588,51 @@ A removal of tracks from the track menu («Delete») or from the list menu («De
 
 ### Requirement: Selected track
 
-The app SHALL have at most one selected track. A click on a line of a track that is not in editing, and a click on a track name in the list, SHALL select the track. The map SHALL highlight the lines of the selected track. A click on the map past the track lines, the key Escape and the button «Close» of the track card SHALL clear the selection. A hidden track and a removed track SHALL NOT stay selected.
+The app SHALL have at most one selected track. A click on a line of a track that is not in editing, and a click on a track name in the list, SHALL select the track and open its page (capability `route-page`). The map SHALL highlight the lines of the selected track. A click on the map past the track lines and the key Escape SHALL clear the selection when no page shows. The close of the page SHALL clear it too. A hidden track and a removed track SHALL NOT stay selected.
 
 #### Scenario: Select a track on the map
 
 - **WHEN** the list has the tracks A and B and the user clicks the line of B
-- **THEN** the card of B shows, the line of B is highlighted, and no line is in editing
+- **THEN** the page of B shows, the line of B is highlighted, and no line is in editing
 
 #### Scenario: Clear the selection
 
-- **WHEN** a track is selected and the user clicks the map past the track lines
-- **THEN** no card shows and no line is highlighted
+- **WHEN** a track is selected without its page and the user clicks the map past the track lines
+- **THEN** no line is highlighted
 
 #### Scenario: Escape clears the selection
 
-- **WHEN** a track is selected, no line is in editing and the user presses Escape
-- **THEN** no card shows
+- **WHEN** the page of a track shows and the user presses Escape
+- **THEN** no page shows and no line is highlighted
 
 #### Scenario: Select from the list
 
 - **WHEN** the user clicks the name of a track in the list
-- **THEN** the card of that track shows and the map shows the track
+- **THEN** the page of that track shows and the map shows the track
 
 #### Scenario: Hidden track
 
 - **WHEN** the user clears the visibility box of the selected track
-- **THEN** no card shows
+- **THEN** no page shows
 
 ### Requirement: Loaded track is selected
 
-A track that a link, a file or a search result adds SHALL become the selected track; of several added tracks, the first visible one. Tracks that the app restores from the last session SHALL NOT be selected.
+A track that a link, a file or a search result adds SHALL become the selected track; of several added tracks, the first visible one. The page of the track SHALL open only when the load gives one visible track (capability `route-page`). Tracks that the app restores from the last session SHALL NOT be selected.
 
 #### Scenario: Track from a link
 
 - **WHEN** the user opens a link with the track in the address (`nktk=`)
-- **THEN** the card of that track shows with its name and length
+- **THEN** the page of that track shows with its name and length
 
 #### Scenario: Track from a file
 
 - **WHEN** the user opens a file with a track
-- **THEN** the card of that track shows
+- **THEN** the page of that track shows
 
 #### Scenario: Restored tracks
 
 - **WHEN** the user comes back to the app that has saved tracks, with a plain address
-- **THEN** the tracks are on the map and no card shows
-
-### Requirement: Track card
-
-The app SHALL show the card of the selected track under the top bar: the track name, the bookmark of the account, the length, the ascent and the descent, the number of track points, and the actions «Edit», «Profile», «Share», «More» and «Delete». The card SHALL NOT show while a line is in editing, track points are added or the route panel is open. Without elevation data the card SHALL show the length without the ascent. While a leg waits for the router, the length SHALL have the sign «≈».
-
-#### Scenario: Numbers of the card
-
-- **WHEN** the selected track is 1 km long and climbs 90 m without a descent
-- **THEN** the card shows `1.00 km · ↑ 90 m · ↓ 0 m`
-
-#### Scenario: No elevation data
-
-- **WHEN** the elevation service does not respond
-- **THEN** the card shows the length only and no error
-
-#### Scenario: Actions of the card
-
-- **WHEN** the user opens «Share» of the card
-- **THEN** the menu has «Share route…», «Save as GPX» and «Save as KML»; «Profile» opens the elevation profile of the track, and «Delete» removes the track with the notice «Track deleted»
-
-#### Scenario: Card after the end of an edit
-
-- **WHEN** the user draws a new track and presses «Finish editing»
-- **THEN** the card of that track shows with its length
-
-### Requirement: Saved in this browser
-
-The app SHALL tell the user where the tracks are stored: the text «Only in this browser» in the track card, and in the footer of the track list when no card shows. The text SHALL show only while the autosave stores the tracks. The text SHALL NOT show in the card of a track that is saved in the account, and SHALL NOT show in the footer when each track of the list is saved in the account.
-
-#### Scenario: Text in the card and in the list
-
-- **WHEN** the autosave works and a track is selected
-- **THEN** the card has the text «Only in this browser» once on the screen; after the selection is cleared, the footer of the open track list has it
-
-#### Scenario: Storage does not work
-
-- **WHEN** the browser storage rejects the write of the tracks
-- **THEN** the text «Only in this browser» does not show
+- **THEN** the tracks are on the map and no page shows
 
 ### Requirement: Name of a new track
 
@@ -725,28 +673,9 @@ A track that «New track» makes SHALL get its name from the named places at its
 - **WHEN** the vector basemap has loaded the tiles with a village at the first point of a new track
 - **THEN** the track name starts with the name of that village
 
-### Requirement: Source of the card numbers
-
-For a track whose every leg has the numbers of the router, the ascent and the descent of the track card SHALL come from the router, with the travel time and the activity, and the card SHALL NOT send a request to the elevation API. For another track they SHALL come from the elevation API. While the elevation profile of the full track is open, the card and the editor row SHALL show the ascent of the profile.
-
-#### Scenario: Numbers of a routed track
-
-- **WHEN** each leg of the selected track is routed as Hiking, with 600 m of ascent, 431 m of descent and 12104 s of time in total
-- **THEN** the card shows `↑ 600 m · ↓ 431 m · ~3 h 20 min · Hiking` after the length, and the app sends no request to the elevation API
-
-#### Scenario: Track with a straight leg
-
-- **WHEN** one leg of the selected track is straight
-- **THEN** the card shows the ascent and the descent of the elevation API, without a time
-
-#### Scenario: Open profile
-
-- **WHEN** the user opens the elevation profile of a routed track
-- **THEN** the card shows the ascent and the descent of the profile, and the time of the router
-
 ### Requirement: Header of the profile panel
 
-The header of the elevation profile panel SHALL show the track name, the numbers of the summary and, at its right end, the button `Close elevation profile`. The profile panel, the track list, the track card and the editor row SHALL show one length with the same number of decimals.
+The header of the elevation profile panel SHALL show the track name, the numbers of the summary and, at its right end, the button `Close elevation profile`. The profile panel, the track list, the page of the track and the editor row SHALL show one length with the same number of decimals.
 
 #### Scenario: Close the profile
 
@@ -858,214 +787,25 @@ The header of the track list SHALL have an eye button. While at least one track 
 - **WHEN** all tracks are hidden and the user presses `Show all tracks`
 - **THEN** all checkboxes are checked and the map shows each track
 
-### Requirement: Description of a route in a link
+### Requirement: Only in this browser in the track list
 
-«Share route…» SHALL open a dialog with the field «Description» (2000 characters at most) and the button «Copy link».
-The button SHALL store the description in the track and SHALL give a link that carries it. The dialog SHALL NOT ask for
-a sign-in. The track SHALL keep the description after a page reload.
+The footer of the track list SHALL have the text «Only in this browser» while the autosave stores the tracks. The text SHALL NOT show when each track of the list is saved in the account.
 
-#### Scenario: Link with a description
+#### Scenario: Text in the list
 
-- **WHEN** the user writes a description in «Share route» and presses «Copy link»
-- **THEN** the link opens the route with that description
+- **WHEN** the autosave works and the track list is open
+- **THEN** the footer of the list has the text «Only in this browser»
 
-#### Scenario: Description stays in the track
+#### Scenario: Storage does not work
 
-- **WHEN** the user opens «Share route» of the same track again, also after a page reload
-- **THEN** the field has the description that the user wrote
+- **WHEN** the browser storage rejects the write of the tracks
+- **THEN** the text «Only in this browser» does not show
 
-### Requirement: One way to a link of a track
+### Requirement: Export from the editor row
 
-«Share route…» SHALL be the only menu item that gives a link to one track. The item SHALL be in the menu of the track in
-the track list, in the «Share» menu of the track card and in the «Share track» menu of the editor. The item SHALL open
-the same dialog in each place, and the link SHALL carry the photos that the dialog shows. The item SHALL NOT select the
-track, SHALL NOT close the track list and SHALL NOT end the editing of the line.
+While a line of a track is in editing, the button «Save track» next to «Finish editing» SHALL open a menu with «Save as GPX» and «Save as KML». The items SHALL do the same as the items of the track menu in the list, for the track in editing, and SHALL NOT end the edit.
 
-#### Scenario: Share from the track list
+#### Scenario: Экспорт из редактора
 
-- **WHEN** the list has two tracks and the user copies a link in «Share route…» of the menu of one of them
-- **THEN** the link holds that track only, with its photos, and the track list stays open
-
-#### Scenario: Share from the editor
-
-- **WHEN** the line of a track is in editing and the user copies a link in «Share route…» of the menu «Share track»
-- **THEN** the link holds the track with its photos, and the line stays in editing
-
-### Requirement: Route panel of a link
-
-A link `nktl=` to one visible track SHALL open the route panel in place of the top bar and the card. The panel SHALL show
-the name, the length, the ascent, the time, the highest point, the description, the elevation profile and the waypoints.
-A number that is not known SHALL NOT show. The description SHALL show as plain text with its line breaks. A link to
-several tracks SHALL NOT open the panel.
-
-#### Scenario: Link to one route
-
-- **WHEN** a person opens a link to one track with a description and waypoints
-- **THEN** the panel shows the name, the numbers, the description, the profile and the names of the waypoints
-
-#### Scenario: Link to several tracks
-
-- **WHEN** a person opens a link to two tracks
-- **THEN** no panel shows, and the card of the first track shows
-
-#### Scenario: HTML in a description
-
-- **WHEN** the description has the text `<b>steep</b>`
-- **THEN** the panel shows this text as it is
-
-#### Scenario: Waypoint of the panel
-
-- **WHEN** the person presses a waypoint in the panel
-- **THEN** the map goes to that waypoint
-
-### Requirement: Actions of the route panel
-
-«Edit a copy» SHALL close the panel and start the edit of the line. «GPX» SHALL save the file, and «Copy link» SHALL copy a
-link with the same description. The close button SHALL show the card of the track. The selection of another track SHALL
-close the panel. «Show description» in the «More» menu of the card SHALL open the panel of a track with a description.
-
-#### Scenario: Edit a copy
-
-- **WHEN** the person presses «Edit a copy»
-- **THEN** the panel closes and the line of the track is in editing
-
-#### Scenario: Close and open again
-
-- **WHEN** the person closes the panel of a route with a description
-- **THEN** the card shows, and «Show description» in «More» opens the panel again
-
-### Requirement: Place of the route panel
-
-On a wide window the panel SHALL stand on the left over the map. On a phone it SHALL be a sheet at the bottom with three
-heights: the title, about half of the window, and almost the full window; a drag or a press of its handle SHALL change
-the height. The map SHALL show the full route in the part that the panel does not cover. The attribution of the map SHALL
-stay visible. On a wide window the scale and the attribution SHALL stay at the left edge of the map, below the panel.
-
-#### Scenario: Route next to the panel
-
-- **WHEN** a person opens a link to one track on a wide window
-- **THEN** the full line is on the map to the right of the panel
-
-#### Scenario: Sheet on a phone
-
-- **WHEN** a person opens a link to one track on a phone
-- **THEN** the sheet covers about half of the window with the line above it, and a press of the handle changes its height
-
-#### Scenario: Scale and attribution under a tall panel
-
-- **WHEN** the content of the panel is taller than a wide window
-- **THEN** the panel ends above the scale and the attribution, and both are at the left edge of the map
-
-### Requirement: Short link to one route
-
-«Copy link» of one track, of the dialog «Share route» and of the route panel SHALL give the address `/r/<key>` of the
-site without other parameters. A link to several tracks SHALL stay the address of the app with `nktl=`. The search field
-SHALL recognise `/r/<key>` as a link to a track.
-
-#### Scenario: Link to one route is short
-
-- **WHEN** the user presses «Copy link» of one track, and the storage answers `200`
-- **THEN** the clipboard has `<origin>/r/<key>`
-
-#### Scenario: Short link in the search
-
-- **WHEN** the user pastes `https://trailroutine.com/r/<key>` in the search field
-- **THEN** the list offers the import of this track
-
-### Requirement: Choice of photos for a shared route
-
-The "Share route" dialog SHALL look for photos of Wikimedia Commons 200 m or nearer to the line and SHALL show them, eight at most. The photos SHALL come from different parts of the line; when fewer than eight parts have a photo, other photos near the line SHALL take the free places. Each photo SHALL have a button that removes it. The link SHALL keep the photos that are left. The search SHALL NOT delay "Copy link", and a failure of the search SHALL NOT show an error.
-
-#### Scenario: Author removes a photo
-
-- **WHEN** the dialog shows the found photos, the author removes one and presses "Copy link"
-- **THEN** the link has the other photos and does not have the removed one
-
-#### Scenario: One good photo
-
-- **WHEN** the search finds one photo
-- **THEN** the dialog shows it and the link has it
-
-#### Scenario: No good photo
-
-- **WHEN** no photo near the line passes the choice
-- **THEN** the dialog shows no photos and the link has none
-
-#### Scenario: Photos near one place
-
-- **WHEN** all good photos stand near one place of the line
-- **THEN** the dialog shows them, eight at most, and two photos of one author from one spot count as one
-
-#### Scenario: Commons does not answer
-
-- **WHEN** Wikimedia Commons answers with an error
-- **THEN** the dialog shows no error and "Copy link" gives a link without photos
-
-#### Scenario: Photos were chosen before
-
-- **WHEN** the author opens the dialog again for a track with chosen photos
-- **THEN** the dialog shows these photos and sends no request to Wikimedia Commons
-
-#### Scenario: Line changed after the choice
-
-- **WHEN** the author changes the line of a track with chosen photos
-- **THEN** the track loses the photos
-
-### Requirement: Relevance of route photos
-
-A new search for route photos SHALL take only photos that show a landscape, a trail, nature or a landmark. The app SHALL read the subject from the name of the file and from its categories on Wikimedia Commons, without the categories about the file, its author and its licence. A photo with a word for another subject, or without a word for a suitable one, SHALL be dropped. The free places SHALL stay empty when no more photos pass. Photos in links and saved tracks SHALL stay.
-
-#### Scenario: Photo of another subject
-
-- **WHEN** near the line there are photos of a museum item, a person, a room, an animal and one photo of a mountain
-- **THEN** the dialog shows only the photo of the mountain
-
-#### Scenario: Photo of a place on the route
-
-- **WHEN** the name or the categories of a photo near the line say that it shows a mountain, a trail, a church or a castle
-- **THEN** the dialog shows the photo
-
-#### Scenario: Photo with words that do not say its subject
-
-- **WHEN** the name of a photo is `DSC_0042` and its only category is a year in a city
-- **THEN** the dialog does not show the photo
-
-#### Scenario: Photo far from the line
-
-- **WHEN** a photo of a valley stands more than 200 m from the line
-- **THEN** the dialog does not show the photo
-
-#### Scenario: Very narrow picture
-
-- **WHEN** a panorama is more than 2.5 times wider than high
-- **THEN** the dialog does not show the photo
-
-#### Scenario: Near duplicates
-
-- **WHEN** one author has the photos "Alp 01" and "Alp 02" less than 500 m apart
-- **THEN** the dialog shows only one of them
-
-### Requirement: Photos of a shared route
-
-The route panel SHALL show the photos of the link as a row. A photo under the mouse or in focus SHALL have a dot on the map. A click SHALL open the photo in full size with its author, its licence, a link to its page on Wikimedia Commons and its distance from the start. The app SHALL load pictures only from Wikimedia hosts, whatever the link contains.
-
-#### Scenario: Link with photos
-
-- **WHEN** the user opens a link to a route with photos
-- **THEN** the route panel shows the row "Photos nearby" with these photos
-
-#### Scenario: Photo in full size
-
-- **WHEN** the user clicks a photo of the row
-- **THEN** the photo opens in full size with its author, its licence and its number in the row
-- **AND** the arrow keys go to the next and the previous photo
-
-#### Scenario: Place of a photo
-
-- **WHEN** the user moves the mouse over a photo of the row
-- **THEN** a dot on the map shows the place of the photo until the mouse leaves it
-
-#### Scenario: Wrong photo data in a link
-
-- **WHEN** a link has a photo with a wrong file name or coordinates
-- **THEN** the app drops this photo and opens the route with the other photos
+- **WHEN** a line of the track «Kazbek» is in editing and the user selects «Save as GPX» in the menu «Save track»
+- **THEN** the browser saves `Kazbek.gpx` with the line of the track, and the waypoints of the line stay visible

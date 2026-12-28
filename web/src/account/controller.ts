@@ -1,7 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { routeStats } from '@/routing/line';
 import type { AppStore } from '@/state/store';
-import { type NoticeAction, type Notify, trackBounds } from '@/tracks/actions';
+import type { NoticeAction, Notify } from '@/tracks/actions';
 import { keptTracks, type SavedLink, type Track, type TrackData } from '@/tracks/model';
 import {
     type AccountApi,
@@ -52,12 +52,15 @@ export interface AccountDeps {
     store: AppStore;
     api: AccountApi;
     notify: Notify;
-    location: () => { hash: string };
+    // the parameters of the map for the return from Google: the address of the page of a route has none
+    mapHash: () => string;
+    // opens the page of a track and shows its line on the map
+    openRoute: (trackId: string) => void;
     // goes to the Google page in this tab
     openPage: (url: string) => void;
     storage: Storage | null;
     session: Storage | null;
-    // the ascent of a track without the numbers of the router; the result is shared with the card
+    // the ascent of a track without the numbers of the router; the result is shared with the profile
     stats: (segments: Track['segments']) => Promise<{ ascent: number } | null>;
 }
 
@@ -362,10 +365,7 @@ export function createAccount(deps: AccountDeps) {
         if (!track) {
             return { kind: 'list' };
         }
-        if (!track.visible) {
-            store.getState().updateTrack(track.id, { visible: true });
-        }
-        store.getState().selectTrack(track.id);
+        deps.openRoute(track.id);
         return { kind: 'save', trackId: track.id, asNew: purpose.asNew };
     }
 
@@ -449,18 +449,6 @@ export function createAccount(deps: AccountDeps) {
 
     const commitDeletions = (leaving = false) =>
         Promise.all([...deletions.keys()].map((id) => commitDeletion(id, leaving)));
-
-    function show(track: Track) {
-        const app = store.getState();
-        if (!track.visible) {
-            app.updateTrack(track.id, { visible: true });
-        }
-        app.selectTrack(track.id);
-        const bounds = trackBounds([track]);
-        if (bounds) {
-            app.requestBounds(bounds);
-        }
-    }
 
     // One route at a time; a failure gives a notice and null
     async function loadRoute(route: SavedRoute): Promise<TrackData | null> {
@@ -572,7 +560,7 @@ export function createAccount(deps: AccountDeps) {
                 } else if (purpose.kind === 'close') {
                     kept = purpose;
                 }
-                writeMarker(session, deps.location().hash, kept);
+                writeMarker(session, deps.mapHash(), kept);
                 deps.openPage(url);
                 return null;
             } catch (error) {
@@ -627,13 +615,13 @@ export function createAccount(deps: AccountDeps) {
             const linked = () => keptTracks(store.getState().tracks).find((track) => track.saved?.id === route.id);
             const existing = linked();
             if (existing) {
-                show(existing);
+                deps.openRoute(existing.id);
                 return;
             }
             const data = await loadRoute(route);
             if (data) {
                 const link = { id: route.id, nktk: routeString(data) };
-                show(store.getState().addTracks([{ ...data, saved: link }])[0]);
+                deps.openRoute(store.getState().addTracks([{ ...data, saved: link }])[0].id);
             }
         },
 

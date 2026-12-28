@@ -103,15 +103,31 @@ export function editPanel() {
     return page.getByTestId('edit-panel');
 }
 
-export function trackCard() {
-    return page.getByTestId('track-card');
+// the page of a route (spec route-page)
+export function routePage() {
+    return page.getByTestId('route-page');
 }
 
-// An edit starts by «Edit» of the track card: a click on a line only selects the track and its segment (spec
-// route-editing, «Начало и конец редактирования»)
+// the page of the route with this name
+export const pageOf = (name: string) => routePage().getByRole('heading', { name, exact: true });
+
+export async function backToMap() {
+    // on a phone the button is over the map, not in the sheet
+    await page.getByRole('button', { name: 'Back to the map' }).click();
+    await expect.element(routePage()).not.toBeInTheDocument();
+}
+
+// «Done» of the editor opens the page of the route
+export async function finishEdit() {
+    await editPanel().getByRole('button', { name: /^Done/ }).click();
+    await expect.element(editPanel()).not.toBeInTheDocument();
+}
+
+// An edit starts by «Edit» of the page: a click on a line only opens the page of its track (spec route-editing,
+// «Начало и конец редактирования»)
 export async function editTrack(map: MaplibreMap, at: LatLng) {
     await click(map, at);
-    await trackCard().getByRole('button', { name: 'Edit' }).click();
+    await routePage().getByRole('button', { name: 'Edit', exact: true }).click();
     await expect.element(editPanel()).toBeVisible();
 }
 

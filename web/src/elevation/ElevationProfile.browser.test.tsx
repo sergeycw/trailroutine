@@ -151,9 +151,9 @@ describe('Профиль высот трека и отрезка', () => {
 
     test('Профиль отрезка', async () => {
         const { map, api } = await render(trackLink('Walk', [SOUTH, NORTH]));
-        // the card of the track from the link asked for the elevations of the whole track
+        // the page of the track from the link asked for the elevations of the whole track
         await expect.poll(() => api.requests).toHaveLength(1);
-        // the menu of a line is the menu of the edited track: «Edit» of the card starts the edit of the segment
+        // the menu of a line is the menu of the edited track: «Edit» of the page starts the edit of the segment
         await editTrack(map, P(41.705, 44.79));
         await rightClick(map, P(41.705, 44.79));
         await chooseFromMenu('Show elevation profile for segment');
@@ -190,7 +190,7 @@ describe('Кнопка профиля высот', () => {
     test('Открыть профиль кнопкой', async () => {
         const { map } = await render(trackLink('Walk', [SOUTH]));
         const button = page.getByRole('button', { name: 'Elevation profile', exact: true });
-        // a track at rest has no button: its card and its menu open the profile
+        // a track at rest has no button: its menu in the list opens the profile
         expect(button.query()).toBeNull();
         await editTrack(map, P(41.6845, 44.78));
         await button.click();
@@ -472,7 +472,7 @@ describe('Профиль следует за треком', () => {
 
 describe('Ошибка сервиса высот в профиле', () => {
     test('Сервис недоступен', async () => {
-        // the first request is the one of the track card: the service is down for it and for the profile
+        // the first request is the one of the page of the track: the service is down for it and for the profile
         let down = true;
         const api = elevationApi(() => {
             if (down) {

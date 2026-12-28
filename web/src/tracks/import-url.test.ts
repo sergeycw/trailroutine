@@ -183,7 +183,6 @@ describe('ссылка узнаётся без сети', () => {
         ['https://yandex.ru/maps/?ll=44.8,41.7&rl=44.8%2C41.7~0.01%2C0.02', 'Yandex ruler', false],
         ['track://abc', 'Tracks from link', false],
         ['https://nakarte-routing.pages.dev/#m=5/1/2&nktl=abc', 'Tracks from link', false],
-        ['https://trailroutine.com/r/AAAAAAAAAAAAAAAAAAAAAA', 'Tracks from link', false],
         ['https://trailroutine.com/r/short', 'short', true],
         ['https://www.openstreetmap.org/user/Wladich/traces/3376100', 'OSM track 3376100', false],
         ['https://tracedetrail.fr/en/trace/123', 'Tracedetrail track 123', false],
@@ -192,6 +191,13 @@ describe('ссылка узнаётся без сети', () => {
         ['https://nakarte-routing.pages.dev/#m=5/1/2', 'nakarte-routing.pages.dev', true],
     ])('%s', (url, title, file) => {
         expect(matchTrackLink(url)).toMatchObject({ title, file });
+    });
+
+    test('Short link in the search', () => {
+        expect(matchTrackLink('https://trailroutine.com/r/AAAAAAAAAAAAAAAAAAAAAA')).toMatchObject({
+            title: 'Tracks from link',
+            file: false,
+        });
     });
 
     test('не ссылка', () => {

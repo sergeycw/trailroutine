@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { ELEVATION_SERVER, expect, openTracks, test } from './fixtures.ts';
+import { ELEVATION_SERVER, expect, openTracks, routePage, test } from './fixtures.ts';
 
 // Error tracker on the clone build (spec clone-monitoring, design add-error-tracking): a stub of the fixture network
 // replaces the Sentry intake, the envelopes are in network.sentryEnvelopes. The scenarios run only if the build has a
@@ -45,7 +45,7 @@ test.describe('Ошибки в браузере пользователей', () 
         await expect(page.getByText(email)).toBeVisible();
         await page.keyboard.press('Escape');
         await page.getByTestId('saved-routes').getByRole('button', { name: 'Mtatsminda', exact: true }).click();
-        await expect(page.getByTestId('track-card')).toBeVisible();
+        await expect(routePage(page)).toBeVisible();
         await page.addScriptTag({
             content: `setTimeout(() => { throw new Error('e2e crash at https://account.trailroutine.com/routes/${route.id}'); }, 0);`,
         });

@@ -56,6 +56,8 @@ message Track {
     optional string description = 4;
     // photos of the route from Wikimedia Commons (design add-route-photos). The old client skips the field.
     repeated Photo photos = 5;
+    // the author removed all photos: an empty list has no bytes (design route-page). Previous versions skip the field.
+    optional bool photosRemoved = 6;
 }
 
 message View {

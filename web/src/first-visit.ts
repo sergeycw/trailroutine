@@ -1,5 +1,6 @@
 import { parseHash } from '@/state/hash';
 import { isTrackParam } from '@/tracks/links';
+import { shortLinkKey } from '@/tracks/short-link';
 
 // The first visit of a browser: no key of the app in localStorage (design first-visit-card). The app writes the layer
 // settings at each start, so call these functions before the store starts. The data of the old address are already
@@ -21,10 +22,13 @@ export function isNewBrowser(storage: Storage | null): boolean {
 }
 
 // Does the visitor get the card (spec web-client, «First visit card»)? Without a storage it would show each time
-export function showsFirstVisitCard(storage: Storage | null, hash: string): boolean {
+export function showsFirstVisitCard(
+    storage: Storage | null,
+    { pathname, hash }: Pick<Location, 'pathname' | 'hash'>,
+): boolean {
     if (!storage || !isNewBrowser(storage)) {
         return false;
     }
-    // a visitor with a track link came to see the track: its card is at the same place
-    return ![...parseHash(hash).keys()].some(isTrackParam);
+    // a visitor with a track link came to see the track
+    return shortLinkKey(pathname) === null && ![...parseHash(hash).keys()].some(isTrackParam);
 }

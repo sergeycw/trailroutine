@@ -13,8 +13,9 @@ import {
     type StreetViewHash,
 } from '@/streetview/hash';
 import { isTrackParam, type TrackParam } from '@/tracks/links';
+import { shortLinkKey } from '@/tracks/short-link';
 import { formatHash, formatView, parseHash, parseView, type View, withParam } from './hash';
-import { type AppStore, createAppStore, savedSelection } from './store';
+import { type AppState, type AppStore, createAppStore, savedSelection } from './store';
 
 // The store connection to the address and localStorage (design add-web-map-layers, «Адрес»). At start: address →
 // localStorage → defaults. Then the store writes m= and the panorama to n2= (at most once in 300 ms: moveend and the
@@ -26,7 +27,7 @@ import { type AppStore, createAppStore, savedSelection } from './store';
 
 export interface AddressWindow {
     location: { hash: string; pathname: string; search: string };
-    history: { replaceState(data: unknown, unused: string, url: string): void };
+    history: { readonly state?: unknown; replaceState(data: unknown, unused: string, url: string): void };
     addEventListener(type: 'hashchange', listener: () => void): void;
     removeEventListener(type: 'hashchange', listener: () => void): void;
 }
@@ -83,6 +84,26 @@ export type TrackParams = [key: TrackParam, values: string[]][];
 // fitView: at start, the address had no valid m=: the map shows the loaded tracks in full
 export type TrackParamsHandler = (params: TrackParams, fitView: boolean) => void;
 
+// l= has the user selection, not the fallback basemap (design add-outdoor-basemap): a reload tries the selected basemap
+// again (by default OpenFreeMap Outdoor), and a link from the address bar gives the selection, not a temporary
+// replacement
+const layersParam = (state: AppState) => formatLayersParam(savedSelection(state), state.layers);
+
+// The part of the address after `#` for this state of the map; the parameters that the app does not know stay
+export function mapHash(state: AppState, current: string): string {
+    // d= only while the basemap is dated imagery (design add-dated-imagery): for other basemaps a date means nothing
+    const dated = state.layers.get(savedSelection(state).base)?.dated && state.imageryDate;
+    let params = parseHash(current);
+    params = withParam(params, 'm', formatView(state.view));
+    params = withParam(params, 'l', layersParam(state));
+    params = withParam(params, DATE_PARAM, dated ? [dated] : null);
+    params = withParam(params, PLACEMARK_PARAM, state.placemark ? formatPlacemark(state.placemark) : null);
+    // the old n= is replaced with n2= after the read (hashStateUpgrader of the old client)
+    params = withParam(params, LEGACY_STREET_VIEW_PARAM, null);
+    params = withParam(params, STREET_VIEW_PARAM, formatStreetView(state.streetView));
+    return formatHash(params);
+}
+
 export function bindAppStore(
     store: AppStore,
     win: AddressWindow,
@@ -90,6 +111,12 @@ export function bindAppStore(
     onTrackParams: TrackParamsHandler = () => {},
 ): () => void {
     let viewTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // the state of the history entry belongs to route-page/address.ts
+    function replaceHash(hash: string) {
+        const url = `${win.location.pathname}${win.location.search}#${hash}`;
+        win.history.replaceState(win.history.state ?? null, '', url);
+    }
 
     // track parameters from the address, and immediately out of it; empty ones (`nktk` without `=`) are removed too
     function takeTrackParams(): TrackParams {
@@ -106,41 +133,22 @@ export function bindAppStore(
             }
         }
         if (removed) {
-            win.history.replaceState(null, '', `${win.location.pathname}${win.location.search}#${formatHash(params)}`);
+            replaceHash(formatHash(params));
         }
         return found;
-    }
-
-    // l= has the user selection, not the fallback basemap (design add-outdoor-basemap): a reload tries the selected
-    // basemap again (by default OpenFreeMap Outdoor), and a link from the address bar gives the selection, not a
-    // temporary replacement
-    function layersParam() {
-        const state = store.getState();
-        return formatLayersParam(savedSelection(state), state.layers);
-    }
-
-    // d= only while the basemap is dated imagery (design add-dated-imagery): for other basemaps a date means nothing
-    function dateParam() {
-        const state = store.getState();
-        const base = state.layers.get(savedSelection(state).base);
-        return base?.dated && state.imageryDate ? [state.imageryDate] : null;
     }
 
     function writeAddress() {
         clearTimeout(viewTimer);
         viewTimer = undefined;
-        let params = parseHash(win.location.hash);
-        params = withParam(params, 'm', formatView(store.getState().view));
-        params = withParam(params, 'l', layersParam());
-        params = withParam(params, DATE_PARAM, dateParam());
-        const { placemark } = store.getState();
-        params = withParam(params, PLACEMARK_PARAM, placemark ? formatPlacemark(placemark) : null);
-        // the old n= is replaced with n2= after the read (hashStateUpgrader of the old client)
-        params = withParam(params, LEGACY_STREET_VIEW_PARAM, null);
-        params = withParam(params, STREET_VIEW_PARAM, formatStreetView(store.getState().streetView));
-        const hash = formatHash(params);
+        // the address of the page of a route has no map view, and the return to the map writes it
+        // (route-page/address.ts)
+        if (shortLinkKey(win.location.pathname) !== null) {
+            return;
+        }
+        const hash = mapHash(store.getState(), win.location.hash);
         if (hash !== win.location.hash.replace(/^#/u, '')) {
-            win.history.replaceState(null, '', `${win.location.pathname}${win.location.search}#${hash}`);
+            replaceHash(hash);
         }
     }
 
@@ -158,7 +166,7 @@ export function bindAppStore(
             state.requestView(view);
         }
         const parsed = parseLayersParam(params.get('l'), new Map(state.catalog.map((layer) => [layer.code, layer])));
-        if (parsed && params.get('l')?.join('/') !== layersParam().join('/')) {
+        if (parsed && params.get('l')?.join('/') !== layersParam(state).join('/')) {
             state.applyLayersParam(parsed);
         }
         // an address without d= keeps the current date: writeAddress below puts it back into the address

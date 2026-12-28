@@ -19,6 +19,7 @@ flowchart LR
     engine["engine/<br/>CheerpJ in a Web Worker"]
     autosave["autosave/<br/>IndexedDB"]
     account["account/<br/>sign-in, saved routes"]
+    page["route-page/<br/>page of a route, /r/key"]
     elevation["elevation/<br/>elevation profile"]
     search["search/<br/>search, placemark r="]
     streetview["streetview/<br/>Street View"]
@@ -30,6 +31,9 @@ flowchart LR
     app --> autosave
     app --> account
     account --- tracks
+    app --> page
+    page --- tracks
+    page --> elevation
     map --> layers
     map --> tracks
     map --> routing
@@ -49,11 +53,12 @@ flowchart LR
 |---|---|---|
 | `state/` | `location.hash`, `localStorage` | `hash.ts` parses the address parameters in the nakarte.me format (`m=`, `l=`, `r=`, `n2=` …), `sync.ts` connects store ↔ address ↔ `localStorage`; spec [web-client](../../openspec/specs/web-client/spec.md) |
 | `layers/` | tile providers directly; the vector basemap OpenFreeMap Outdoor (`Of`): TileJSON and tiles from `tiles.openfreemap.org` directly, with its own style and labels ([outdoor.ts](../../web/src/layers/outdoor.ts)), a quiet relief and contour lines from Mapterhorn ([terrain.ts](../../web/src/layers/terrain.ts)), which appear together with the map tile ([outdoor-tiles.ts](../../web/src/layers/outdoor-tiles.ts)), huts, campsites, water and viewpoints on the far zooms from `/tiles/places.pmtiles` ([far-places.ts](../../web/src/layers/far-places.ts)), the main trails there from `/tiles/trails.pmtiles` ([far-trails.ts](../../web/src/layers/far-trails.ts)); ESRI and Bing satellites, enlarged where they have no detailed imagery ([sparse-tiles.ts](../../web/src/layers/sparse-tiles.ts)); the Yandex map in Web Mercator from its server, and Yandex Satellite drawn in Web Mercator from its EPSG:3395 tiles ([yandex-tiles.ts](../../web/src/layers/yandex-tiles.ts)); Strava, Tsvetkov (`Mt`), the basemap Tracestrack Topo (`Tt`, the key is in the proxy) and custom layers with the proxy flag go through `corsProxyUrl`; `maplibre-contour` builds the contour lines (`Ct`) in the browser, in its own Web Worker, from the AWS Terrain Tiles relief tiles; the shade of the mountains (`Sh`) is drawn in the browser too, in a Web Worker, from the same relief tiles and the position of the sun ([shade/](../../web/src/layers/shade/protocol.ts)); dated imagery (`Hls`): HLS NASA GIBS tiles for the date from `d=`, dates with imagery and their cloud cover from the HLS granule list of NASA CMR ([dated.ts](../../web/src/layers/dated.ts)) | spec [map-layers](../../openspec/specs/map-layers/spec.md), [cors-proxy.md](cors-proxy.md) |
-| `tracks/` | `tracksStorageServer` (`nktl=`, "Copy link"), track sites through `corsProxyUrl` | [track-storage.md](track-storage.md), specs [tracks](../../openspec/specs/tracks/spec.md), [track-files](../../openspec/specs/track-files/spec.md) |
+| `tracks/` | `tracksStorageServer` (`nktl=`, the link of the list menu), track sites through `corsProxyUrl` | [track-storage.md](track-storage.md), specs [tracks](../../openspec/specs/tracks/spec.md), [track-files](../../openspec/specs/track-files/spec.md) |
 | `routing/` | the server BRouter (`routingServer`) or `engine/` | [route-editor.md](route-editor.md), [routing.md](routing.md) |
 | `engine/` | the CheerpJ runtime from the Leaning Technologies CDN, `/brouter-wasm/` and `routingTilesPath` of the same origin | [routing.md](routing.md), spec [browser-routing-engine](../../openspec/specs/browser-routing-engine/spec.md) |
 | `autosave/` | IndexedDB `nakarte-web`; reads `sessions` of the old nakarte client one time | archives `add-web-autosave`, `switch-to-web-app` |
 | `account/` | `accountUrl`, only in a browser that had a sign-in; the link of a track to its saved route is in the autosave record | spec [account-interface](../../openspec/specs/account-interface/spec.md), archive `add-saved-routes-interface` |
+| `route-page/` | `tracksStorageServer` (route and card, when the page opens), Wikimedia Commons (photos, [photo-search.ts](../../web/src/shared-route/photo-search.ts)) | the page of one route and the browser history; [track-storage.md](track-storage.md), spec [route-page](../../openspec/specs/route-page/spec.md) |
 | `elevation/` | `elevationsServer` (profile, GPX with elevations) | [elevation.md](elevation.md) |
 | `search/` | mapy.cz and short links through `corsProxyUrl`, photon.komoot.io directly | spec [map-search](../../openspec/specs/map-search/spec.md) |
 | `streetview/` | Google Maps JavaScript API, coverage tiles | spec [street-view](../../openspec/specs/street-view/spec.md) |
