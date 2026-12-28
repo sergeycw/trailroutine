@@ -5,19 +5,24 @@ import { sampleSegments } from '@/elevation/profile';
 import { distance } from '@/tracks/geometry';
 import type { LatLng } from '@/tracks/model';
 import { checkedPhoto, photoUrl, type RoutePhoto } from '@/tracks/photos';
+import { isOffSubject, type PhotoSubject, photoSubject } from './photo-subject';
 
 // Parts of the line, first one photo in each: the photos show the whole route, not one popular place
 export const PHOTOS_SHOWN = 8;
-// Fewer photos do not make a strip: the block is not shown
-export const PHOTOS_MIN = 3;
+// The search drops photos of other subjects, so one photo that is left is a good one. None: the block is not shown.
+export const PHOTOS_MIN = 1;
 
 const API = 'https://commons.wikimedia.org/w/api.php';
-// A photo further from the line does not show what a hiker sees
-const NEAR_ROUTE = 300;
+// A photo further from the line does not show what a hiker sees (measurements — design relevant-route-photos)
+const NEAR_ROUTE = 200;
 // A narrower original looks bad in the large view
 const MIN_WIDTH = 1600;
+// A longer panorama is a thin band in the strip and in the large view
+const MAX_RATIO = 2.5;
 // Two photos of one author from one spot are a series: they show the same view
 const SERIES = 100;
+// The same, when the names of the two files differ only in the number
+const SAME_NAME_SERIES = 500;
 // Views of the Earth from orbit have the coordinates of the ground below them: «ISS024-E-11001 - View of …»
 const FROM_ORBIT = /\/(?:ISS|STS)\d+-/;
 // A search gives only names and places, so one answer covers kilometres of the line. Both numbers are limits of the API.
@@ -74,6 +79,7 @@ interface Place {
 interface Candidate extends Place {
     photo: RoutePhoto;
     assessed: boolean;
+    subject: PhotoSubject;
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -98,13 +104,23 @@ function decodedPath(url: string): string | null {
     }
 }
 
-function photoOf(page: Page): { photo: RoutePhoto; assessed: boolean } | null {
+// «a/ab/River_near_Omalo_02.jpg» and «File:River near Omalo 02.jpg» → «River near Omalo 02»
+const nameOf = (file: string) =>
+    file
+        .replace(/^.*\/|^File:/, '')
+        .replace(/\.\w+$/, '')
+        .replaceAll('_', ' ');
+
+function photoOf(page: Page): Omit<Candidate, keyof Place> | null {
     const info = page.imageinfo?.[0];
     const place = page.coordinates?.[0];
     if (!info?.thumburl || !place) {
         return null;
     }
     if (info.mime !== 'image/jpeg' || info.width < MIN_WIDTH || info.width <= info.height) {
+        return null;
+    }
+    if (info.width > info.height * MAX_RATIO) {
         return null;
     }
     const author = plainText(info.extmetadata?.Artist?.value ?? '');
@@ -118,7 +134,8 @@ function photoOf(page: Page): { photo: RoutePhoto; assessed: boolean } | null {
     if (!photo || decodedPath(photoUrl(photo, 500)) !== decodedPath(info.thumburl)) {
         return null;
     }
-    return { photo, assessed: Boolean(info.extmetadata?.Assessments?.value) };
+    const subject = photoSubject(nameOf(file), info.extmetadata?.Categories?.value.split('|') ?? []);
+    return subject && { photo, subject, assessed: Boolean(info.extmetadata?.Assessments?.value) };
 }
 
 function requestUrl(params: Record<string, string>): string {
@@ -143,7 +160,7 @@ function detailsUrl(files: Found[]): string {
         colimit: '500',
         iiprop: 'url|size|mime|extmetadata',
         iiurlwidth: '500',
-        iiextmetadatafilter: 'Artist|LicenseShortName|Assessments',
+        iiextmetadatafilter: 'Artist|LicenseShortName|Assessments|Categories',
         iiextmetadatalanguage: 'en',
     });
 }
@@ -202,8 +219,13 @@ function nextCentre(covered: boolean[]): number | null {
     return best.count ? best.start + Math.floor(best.count / 2) : null;
 }
 
-const isSeries = (a: RoutePhoto, b: RoutePhoto) => a.author === b.author && distance(a, b) < SERIES;
-const better = (a: Candidate, b: Candidate) => Number(b.assessed) - Number(a.assessed) || a.away - b.away;
+// «Alp Wärgistal 2022-10-02 01» and «Alp Wärgistal 2022-10-02 03» → one name
+const wordsOnly = ({ file }: RoutePhoto) => nameOf(file).replace(/[^\p{L}]+/gu, ' ');
+const isSeries = (a: RoutePhoto, b: RoutePhoto) =>
+    a.author === b.author && distance(a, b) < (wordsOnly(a) === wordsOnly(b) ? SAME_NAME_SERIES : SERIES);
+const isWide = ({ subject }: Candidate) => Number(subject === 'scenery');
+const better = (a: Candidate, b: Candidate) =>
+    Number(b.assessed) - Number(a.assessed) || isWide(b) - isWide(a) || a.away - b.away;
 
 // Ends when the search is over; a failure gives the photos that are already found
 export async function findPhotos(
@@ -255,7 +277,9 @@ export async function findPhotos(
             .sort(better);
         const before = chosen.length;
         for (const candidate of candidates) {
-            const taken = chosen.some((other) => partOf(other) === partOf(candidate));
+            const taken = chosen.some(
+                (other) => partOf(other) === partOf(candidate) || isSeries(other.photo, candidate.photo),
+            );
             (taken ? spare : chosen).push(candidate);
         }
         if (chosen.length > before) {
@@ -329,7 +353,7 @@ export async function findPhotos(
                 for (const file of files) {
                     const place = seen.has(file.pageid) ? null : placeOf({ lat: file.lat, lng: file.lon });
                     seen.add(file.pageid);
-                    if (place && /\.jpe?g$/i.test(file.title)) {
+                    if (place && /\.jpe?g$/i.test(file.title) && !isOffSubject(nameOf(file.title))) {
                         queue.push({ file, place });
                     }
                 }
