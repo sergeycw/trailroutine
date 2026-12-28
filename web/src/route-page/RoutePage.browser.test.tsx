@@ -251,6 +251,8 @@ describe('Own and received routes', () => {
     test('Delete from the page', async () => {
         await openOwn(PLAIN);
         await button('More').click();
+        // elements() does not wait: without this it can read the menu before the menu opens
+        await expect.element(menuItem('Delete')).toBeVisible();
         const items = page.getByRole('menuitem').elements();
         expect(items.at(-1)?.textContent).toBe('Delete');
         await menuItem('Delete').click();
