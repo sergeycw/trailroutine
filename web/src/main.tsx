@@ -8,6 +8,7 @@ import { config } from './config';
 import { rootErrorHandler, startErrorTracking, stopReportingOnLeave } from './errors/tracking';
 import { moveIn } from './move/move-in';
 import { moveOut } from './move/move-out';
+import { openShortLink } from './tracks/short-link';
 import './index.css';
 
 // The tracker starts before the render: the startup errors (empty map, WebGL) are the most important
@@ -19,6 +20,7 @@ const onError = rootErrorHandler();
 // starts»): the old address leaves without rendering, the new domain writes the moved tracks before the autosave
 // restore reads them. On any other host and without `move` in the address both return at once, with no storage access.
 async function start() {
+    openShortLink(window.location, window.history);
     const local = localStorageOrNull();
     const fetch = window.fetch.bind(window);
     const storage = indexedDbStorage();

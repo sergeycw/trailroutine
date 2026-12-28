@@ -577,10 +577,10 @@ describe('Ссылка на треки после ответа хранилищ�
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(clipboardText).toBeNull();
         storage.release();
-        // one track: no view in the link, the page of the route fits the line itself
-        await expect.poll(() => clipboardText).toMatch(/#l=O&nktl=[\w-]{22}$/u);
+        // one track: the short address of the route, with nothing from the page address
+        await expect.poll(() => clipboardText).toMatch(/\/r\/[\w-]{22}$/u);
         const key = storage.posts[0].url.split('/').pop();
-        expect(clipboardText).toContain(`nktl=${key}`);
+        expect(clipboardText).toBe(`${location.origin}/r/${key}`);
         expect(storage.posts[0].url).toBe(`https://nakarte-tracks.nakarte-routing.workers.dev/track/${key}`);
         await expect.element(page.getByText('Link copied')).toBeVisible();
     });
@@ -592,10 +592,11 @@ describe('Ссылка на треки после ответа хранилищ�
             fetch: storage.fetchStub,
             writeClipboard: () => Promise.reject(new Error('denied')),
         });
-        await trackMenu('A', 'Copy link for track');
+        await trackMenu('A', 'Share route…');
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
         const input = page.getByRole('textbox', { name: 'Link to tracks' });
         await expect.element(input).toBeVisible();
-        expect((input.element() as HTMLInputElement).value).toMatch(/nktl=[\w-]{22}$/u);
+        expect((input.element() as HTMLInputElement).value).toMatch(/\/r\/[\w-]{22}$/u);
     });
 
     test('Хранилище недоступно', async () => {

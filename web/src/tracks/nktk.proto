@@ -12,6 +12,17 @@ message Segment {
     SegmentRoute route = 3;
 }
 
+message Photo {
+    // the path of the file in the addresses of Commons, not encoded: «0/01/Knut_Voles_hytte.jpg»
+    string file = 1;
+    // the place in the units of the segments
+    sint32 lat = 2;
+    sint32 lon = 3;
+    string author = 4;
+    // the short name of the licence: «CC BY-SA 4.0»
+    string licence = 5;
+}
+
 message SegmentRoute {
     // steps between waypoint indexes in the segment (≥ 1); the first waypoint is point 0, the last is the last point
     repeated uint32 gaps = 1;
@@ -43,6 +54,8 @@ message Track {
     Waypoints waypoints = 3;
     // the text of the author for the reader of a link (change shared-route-page); the old client skips it
     optional string description = 4;
+    // photos of the route from Wikimedia Commons (design add-route-photos). The old client skips the field.
+    repeated Photo photos = 5;
 }
 
 message View {

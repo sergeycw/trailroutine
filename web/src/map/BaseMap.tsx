@@ -17,6 +17,7 @@ import { PendingLegsOnMap } from '@/routing/PendingLegsOnMap';
 import { RoutingBadgeOnMap } from '@/routing/RoutingBadgeOnMap';
 import { ToolHintOnMap } from '@/routing/ToolHintOnMap';
 import { PlacemarkOnMap } from '@/search/PlacemarkOnMap';
+import { PhotoOnMap } from '@/shared-route/PhotoOnMap';
 import { fitPadding, useSharedTrack } from '@/shared-route/shared';
 import { useAppStore } from '@/state/context';
 import { COVERAGE_LAYER } from '@/streetview/coverage';
@@ -227,6 +228,7 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
                 <ToolHintOnMap />
                 <RoutingBadgeOnMap />
                 <ProfileOnMap />
+                <PhotoOnMap />
                 <PlacemarkOnMap />
                 <StreetViewOnMap />
                 <ShadeOnMap />

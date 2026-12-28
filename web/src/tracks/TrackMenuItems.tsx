@@ -8,16 +8,15 @@ import { TrackExportItems } from './TrackExportItems';
 
 // The items of the track menu, shared by the row of the list and the «More» menu of the track card (design
 // selected-track-card). The texts are from the old client, and the tests find the items by them. card: the card has
-// «Edit», «Profile», «Share» and «Delete» as buttons, so its menu has only the other items.
+// «Edit», «Profile», «Share» and «Delete» as buttons, so its menu has only the other items and needs no onShare.
 export function TrackMenuItems({
     track,
-    card = false,
     onRename,
+    ...place
 }: {
     track: Track;
-    card?: boolean;
     onRename: (track: Track) => void;
-}) {
+} & ({ card: true } | { card?: false; onShare: (track: Track) => void })) {
     const actions = useTrackActions();
     const editing = useRouteEditing();
     const profile = useElevationProfile();
@@ -25,8 +24,8 @@ export function TrackMenuItems({
     return (
         <>
             {/* a click on a line does not start an edit (the owner 2026-12-14): the list needs its own way in */}
-            {!card && <DropdownMenuItem onClick={() => editing.edit(track.id)}>Edit</DropdownMenuItem>}
-            {card && track.description && (
+            {!place.card && <DropdownMenuItem onClick={() => editing.edit(track.id)}>Edit</DropdownMenuItem>}
+            {place.card && track.description && (
                 <DropdownMenuItem onClick={() => setSharedRoute(track.id)}>Show description</DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => editing.addSegment(track.id)}>Add segment</DropdownMenuItem>
@@ -34,7 +33,7 @@ export function TrackMenuItems({
             <DropdownMenuItem onClick={() => onRename(track)}>Rename</DropdownMenuItem>
             <DropdownMenuItem onClick={() => actions.duplicate(track)}>Duplicate</DropdownMenuItem>
             <DropdownMenuItem onClick={() => actions.reverse(track)}>Reverse</DropdownMenuItem>
-            {!card && (
+            {!place.card && (
                 <DropdownMenuItem onClick={() => profile.open(track.id)}>Show elevation profile</DropdownMenuItem>
             )}
             {/* a Base UI checkbox item does not close the menu by itself (as RadioItem) */}
@@ -45,10 +44,10 @@ export function TrackMenuItems({
             >
                 Show distance marks
             </DropdownMenuCheckboxItem>
-            {!card && (
+            {!place.card && (
                 <>
                     <DropdownMenuSeparator />
-                    <TrackExportItems track={track} />
+                    <TrackExportItems track={track} onShare={place.onShare} />
                     {/* the removal is the last item, apart from the others and red (design undo-track-delete): it was
                         between Reverse and the profile, one row from a miss */}
                     <DropdownMenuSeparator />

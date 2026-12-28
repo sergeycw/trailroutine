@@ -95,12 +95,35 @@ describe('Share route', () => {
         await openShareDialog();
         await description().fill('Steep at the start');
         await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
-        await expect.poll(() => clipboard).toMatch(/nktl=[\w-]{22}$/u);
+        await expect.poll(() => clipboard).toMatch(/\/r\/[\w-]{22}$/u);
         const body = stored.get(clipboard.slice(-22)) ?? '';
         expect(parseNktk(body)[0].description).toBe('Steep at the start');
         await cleanup();
-        await renderApp(tiles, new URL(clipboard).hash, { fetch, tracksOpen: false });
+        await renderApp(tiles, `#nktl=${clipboard.slice(-22)}`, { fetch, tracksOpen: false });
         await expect.element(panel().getByText('Steep at the start')).toBeVisible();
+    });
+
+    test('Card fails', async () => {
+        let clipboard = '';
+        const { fetch } = backend();
+        const cards: string[] = [];
+        await renderApp(tiles, `#l=O&nktk=${saveNktk(ROUTE)}`, {
+            fetch: async (input, init) => {
+                if (String(input).startsWith(`${config.tracksStorageServer}/card/`)) {
+                    cards.push(String(input));
+                    return new Response(null, { status: 500 });
+                }
+                return fetch(input, init);
+            },
+            tracksOpen: false,
+            writeClipboard: async (text) => {
+                clipboard = await text;
+            },
+        });
+        await openShareDialog();
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
+        await expect.element(page.getByText('Link copied')).toBeVisible();
+        expect(cards).toEqual([`${config.tracksStorageServer}/card/${clipboard.slice(-22)}`]);
     });
 
     test('Description stays in the track', async () => {
@@ -197,6 +220,18 @@ describe('Place of the route panel', () => {
             expect(x).toBeLessThan(WINDOW[0]);
             expect(y).toBeGreaterThan(0);
             expect(y).toBeLessThan(WINDOW[1]);
+        }
+    });
+
+    test('Scale and attribution under a tall panel', async () => {
+        const [width] = WINDOW;
+        await page.viewport(width, 460);
+        await open([{ ...ROUTE, description: 'A long day.\n'.repeat(60) }]);
+        const { left, bottom } = panel().element().getBoundingClientRect();
+        for (const name of ['.maplibregl-ctrl-scale', '.maplibregl-ctrl-attrib']) {
+            const box = document.querySelector(name)?.getBoundingClientRect();
+            expect(box?.left).toBeLessThan(left + 20);
+            expect(box?.top).toBeGreaterThan(bottom);
         }
     });
 

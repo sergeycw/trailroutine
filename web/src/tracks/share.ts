@@ -12,7 +12,7 @@ import type { TrackSources } from './sources';
 // storage response; here only after 200 (system design audit, item 2; design add-web-tracks, «Ссылка — после ответа
 // хранилища»).
 
-// forceVisible is the visibility in the link: «Copy link for track» writes the track as visible
+// forceVisible is the visibility in the link: the link for one track writes the track as visible
 // (trackToString(track, forceVisible)). A segment with route markup is simplified, its waypoints stay, and the markup
 // goes into the link (design add-web-autosave).
 export function shareBody(tracks: readonly Track[], forceVisible = false): string {
@@ -40,15 +40,10 @@ export function trackKey(body: string): string {
 }
 
 // Link address: the current app address without the search (q, r: keysToExcludeOnCopyLink of the old client) and
-// without the track parameters (nktl takes their place). A link to one route has no m=: the map of the reader fits the
-// route next to the route panel, and the view of the author can be far from it (design shared-route-page)
-export function shareLink(
-    location: { origin: string; pathname: string; hash: string },
-    key: string,
-    withView = true,
-): string {
+// without the track parameters (nktl takes their place). A link to one route is short and has no map view: shortLink
+export function shareLink(location: { origin: string; pathname: string; hash: string }, key: string): string {
     let params = parseHash(location.hash);
-    for (const name of ['q', 'r', ...(withView ? [] : ['m']), ...TRACK_PARAMS]) {
+    for (const name of ['q', 'r', ...TRACK_PARAMS]) {
         params = withParam(params, name, null);
     }
     params = withParam(params, 'nktl', [key]);

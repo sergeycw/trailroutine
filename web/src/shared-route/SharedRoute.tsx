@@ -14,8 +14,10 @@ import { routeStats } from '@/routing/line';
 import { useAppStore } from '@/state/context';
 import type { ProfileData } from '@/state/store';
 import { useTrackActions } from '@/tracks/actions-context';
-import { distance, formatLength, tracksLength } from '@/tracks/geometry';
-import type { Track, Waypoint } from '@/tracks/model';
+import { formatLength, tracksLength } from '@/tracks/geometry';
+import type { LatLng, Track, Waypoint } from '@/tracks/model';
+import { nearestOnLine } from './place';
+import { RoutePhotos } from './RoutePhotos';
 import { useSharedTrack, useSheet } from './shared';
 
 // The panel that a person sees who opens a link to one route (spec tracks, «Panel of a shared route»; design
@@ -61,25 +63,13 @@ function Figure({ label, value }: { label: string; value: string | null }) {
 }
 
 // «4.2 km · 1830 m»: the place of the waypoint on the line, from the nearest point of the profile
-function placeOnLine(point: Waypoint, data: ProfileData | null): string {
-    if (!data?.samples) {
-        return '';
-    }
-    const { points, distances } = data.samples;
-    let nearest = -1;
-    let least = NEAR_LINE;
-    for (let index = 0; index < points.length; index++) {
-        const away = distance(point, points[index]);
-        if (away <= least) {
-            least = away;
-            nearest = index;
-        }
-    }
-    if (nearest < 0) {
+function placeOnLine(point: LatLng, data: ProfileData | null): string {
+    const nearest = nearestOnLine(point, data, NEAR_LINE);
+    if (nearest < 0 || !data?.samples) {
         return '';
     }
     const elevation = data.values?.[nearest] ?? null;
-    const parts = [formatLength(distances[nearest])];
+    const parts = [formatLength(data.samples.distances[nearest])];
     if (elevation !== null) {
         parts.push(meters(elevation));
     }
@@ -119,12 +109,13 @@ function Waypoints({
     );
 }
 
-function Content({ track, onShowPoint }: { track: Track; onShowPoint: (point: Waypoint) => void }) {
+function Content({ track, onShowPoint }: { track: Track; onShowPoint: (point: LatLng) => void }) {
     const actions = useTrackActions();
     const editing = useRouteEditing();
     const data = useAppStore((state) => state.profileData);
     const select = useAppStore((state) => state.selectTrack);
     const setSharedRoute = useAppStore((state) => state.setSharedRoute);
+    const sheet = useSheet();
     const hasLines = track.segments.some((points) => points.length > 1);
     const routed = routeStats(track.segments, track.routes);
     const stats = useMemo(
@@ -142,10 +133,15 @@ function Content({ track, onShowPoint }: { track: Track; onShowPoint: (point: Wa
         setSharedRoute(null);
         editing.edit(track.id);
     };
+    const photos = track.photos && track.photos.length > 0 && (
+        <RoutePhotos photos={track.photos} data={data} onShowPoint={onShowPoint} />
+    );
     return (
         <>
             <div className="flex items-start gap-2">
-                <h2 className="min-w-0 flex-1 break-words font-semibold text-xl leading-tight">{track.name}</h2>
+                <h2 className="min-w-0 flex-1 break-words font-heading font-medium text-xl leading-tight">
+                    {track.name}
+                </h2>
                 <LabelTooltip label="Close" side="bottom">
                     <Button
                         size="icon-sm"
@@ -182,9 +178,12 @@ function Content({ track, onShowPoint }: { track: Track; onShowPoint: (point: Wa
                     Copy link
                 </Button>
             </div>
+            {/* in the sheet a long description would push the photos out of the middle position */}
+            {sheet && photos}
             {track.description && (
                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{track.description}</p>
             )}
+            {!sheet && photos}
             {hasLines && (
                 <div className="flex h-44 shrink-0 flex-col">
                     <ProfileBody data={data} />
@@ -196,12 +195,12 @@ function Content({ track, onShowPoint }: { track: Track; onShowPoint: (point: Wa
 }
 
 function SidePanel({ children }: { children: ReactNode }) {
-    // the attribution at the bottom left moves out from under the panel
-    useRootVariable('--left-inset', 'calc(min(25rem, 50vw) + 0.75rem)');
+    // The scale and the attribution stay at the left edge of the map: the full height of the panel leaves 5.25rem at the
+    // bottom for the two of them (72 px, index.css) and a gap of 12 px
     return (
         <aside
             aria-label="Shared route"
-            className="absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-1.5rem-var(--bottom-inset))] w-[min(25rem,50vw)] flex-col gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-background p-5 shadow-lg"
+            className="absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-6rem-var(--bottom-inset))] w-[min(25rem,50vw)] flex-col gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-background p-5 shadow-lg"
         >
             {children}
         </aside>
@@ -308,7 +307,7 @@ function Panel({ track }: { track: Track }) {
         return () => profile.close();
     }, [profile, track.id, hasLines]);
 
-    const onShowPoint = ({ lat, lng }: Waypoint) => {
+    const onShowPoint = ({ lat, lng }: LatLng) => {
         // in the full position the sheet covers the map
         setPosition((current) => (current === 'full' ? 'half' : current));
         requestBounds({ west: lng, east: lng, south: lat, north: lat }, Math.max(zoom, WAYPOINT_ZOOM));

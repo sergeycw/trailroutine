@@ -45,7 +45,7 @@
 
 ### Requirement: Действия с треком
 
-Для каждого трека SHALL быть доступны: переименовать, дублировать (копия с тем же названием, отрезками и точками), развернуть (каждый отрезок в обратном порядке точек), удалить, добавить отрезок (новый пустой отрезок, в котором сразу начинается рисование линии), сохранить в GPX и KML (capability `track-files`), скопировать ссылку на трек. Разворот и дублирование SHALL сохранять разметку маршрута: какие отрезки между опорными точками проложены и с какой активностью.
+Для каждого трека SHALL быть доступны: переименовать, дублировать (копия с тем же названием, отрезками и точками), развернуть (каждый отрезок в обратном порядке точек), удалить, добавить отрезок (новый пустой отрезок, в котором сразу начинается рисование линии), сохранить в GPX и KML (capability `track-files`), поделиться ссылкой («Share route…»). Разворот и дублирование SHALL сохранять разметку маршрута: какие отрезки между опорными точками проложены и с какой активностью.
 
 #### Scenario: Переименовать
 
@@ -131,7 +131,7 @@
 
 ### Requirement: Ссылка на треки после ответа хранилища
 
-«Copy link» SHALL сначала сохранять треки в хранилище клона (`POST /track/{key}`, ключ — base64url от md5 тела, тело — строки `nktk` версии 4 через `/`) и SHALL отдавать ссылку `nktl={key}` пользователю только после ответа `200`. Ссылка SHALL содержать текущий адрес приложения без `q=` и `r=` и с `nktl=`. Ссылка на один трек SHALL быть и без `m=`. Ошибка хранилища SHALL давать сообщение `Error making link: …` без ссылки. Без треков SHALL показываться `No tracks to copy`.
+«Copy link» SHALL сначала сохранять треки в хранилище клона (`POST /track/{key}`, ключ — base64url от md5 тела, тело — строки `nktk` версии 4 через `/`) и SHALL отдавать ссылку только после ответа `200`. Ссылка на несколько треков SHALL содержать адрес приложения без `q=` и `r=` и с `nktl={key}`, на один трек — «Short link to one route». Ошибка хранилища SHALL давать `Error making link: …` без ссылки. Без треков SHALL показываться `No tracks to copy`.
 
 #### Scenario: Ссылка готова
 
@@ -372,12 +372,12 @@ On a touch screen, a finger move on the profile graph SHALL move the cursor. A p
 
 #### Scenario: Отметки в ссылке
 
-- **WHEN** у трека включены отметки, и пользователь делает «Copy link for track» и открывает ссылку
+- **WHEN** у трека включены отметки, и пользователь копирует ссылку в «Share route…» и открывает её
 - **THEN** у открытого трека отметки включены
 
 ### Requirement: Линейка
 
-The button «Measure distance» at the top left SHALL start a measurement: a temporary line with distance marks and straight legs. A row in place of the search SHALL show its length, Undo, Redo, the cross `Close ruler` and the blue button `Save as track` with a check mark. Escape and `Close ruler` SHALL remove the line; a click past the line SHALL NOT. The measurement SHALL NOT be in the track list, in links and in the saved tracks, until `Save as track` makes an ordinary track from it.
+The button «Measure distance» at the top left SHALL start a measurement: a temporary line with distance marks and straight legs. A row in place of the search SHALL show its length, Undo, Redo, the cross `Close ruler` and the accent button `Save as track` with a check mark. Escape and `Close ruler` SHALL remove the line; a click past the line SHALL NOT. The measurement SHALL NOT be in the track list, in links and in the saved tracks, until `Save as track` makes an ordinary track from it.
 
 #### Scenario: Измерить расстояние
 
@@ -550,7 +550,7 @@ The button «Measure distance» at the top left SHALL start a measurement: a tem
 
 ### Requirement: Меню «Share track»
 
-Пока линия трека редактируется, рядом с «Finish editing» SHALL быть кнопка «Share track» с меню «Save as GPX», «Save as KML», «Copy link for track». Пункты SHALL делать то же, что одноимённые пункты меню трека в списке, для редактируемого трека и SHALL NOT заканчивать редактирование.
+Пока линия трека редактируется, рядом с «Finish editing» SHALL быть кнопка «Share track» с меню «Share route…», «Save as GPX», «Save as KML». Пункты SHALL делать то же, что одноимённые пункты меню трека в списке, для редактируемого трека и SHALL NOT заканчивать редактирование.
 
 #### Scenario: Экспорт из редактора
 
@@ -560,7 +560,7 @@ The button «Measure distance» at the top left SHALL start a measurement: a tem
 #### Scenario: Пункты меню Share track
 
 - **WHEN** линия трека «Kazbek» редактируется и пользователь открывает меню «Share track»
-- **THEN** в меню «Save as GPX», «Save as KML», «Copy link for track»; после закрытия меню линия остаётся в редактировании
+- **THEN** в меню «Share route…», «Save as GPX», «Save as KML»; после закрытия меню линия остаётся в редактировании
 
 ### Requirement: Undo of a track removal
 
@@ -665,7 +665,7 @@ The app SHALL show the card of the selected track under the top bar: the track n
 #### Scenario: Actions of the card
 
 - **WHEN** the user opens «Share» of the card
-- **THEN** the menu has «Share route…», «Save as GPX», «Save as KML» and «Copy link for track»; «Profile» opens the elevation profile of the track, and «Delete» removes the track with the notice «Track deleted»
+- **THEN** the menu has «Share route…», «Save as GPX» and «Save as KML»; «Profile» opens the elevation profile of the track, and «Delete» removes the track with the notice «Track deleted»
 
 #### Scenario: Card after the end of an edit
 
@@ -860,10 +860,9 @@ The header of the track list SHALL have an eye button. While at least one track 
 
 ### Requirement: Description of a route in a link
 
-«Share route…» in the «Share» menu of the track card SHALL open a dialog with the field «Description» (2000 characters
-at most) and the button «Copy link». The button SHALL store the description in the track and SHALL give a link that
-carries it. The dialog SHALL NOT ask for a sign-in. The track SHALL keep the description after a page reload. An empty
-description SHALL give the same link as «Copy link for track».
+«Share route…» SHALL open a dialog with the field «Description» (2000 characters at most) and the button «Copy link».
+The button SHALL store the description in the track and SHALL give a link that carries it. The dialog SHALL NOT ask for
+a sign-in. The track SHALL keep the description after a page reload.
 
 #### Scenario: Link with a description
 
@@ -874,6 +873,23 @@ description SHALL give the same link as «Copy link for track».
 
 - **WHEN** the user opens «Share route» of the same track again, also after a page reload
 - **THEN** the field has the description that the user wrote
+
+### Requirement: One way to a link of a track
+
+«Share route…» SHALL be the only menu item that gives a link to one track. The item SHALL be in the menu of the track in
+the track list, in the «Share» menu of the track card and in the «Share track» menu of the editor. The item SHALL open
+the same dialog in each place, and the link SHALL carry the photos that the dialog shows. The item SHALL NOT select the
+track, SHALL NOT close the track list and SHALL NOT end the editing of the line.
+
+#### Scenario: Share from the track list
+
+- **WHEN** the list has two tracks and the user copies a link in «Share route…» of the menu of one of them
+- **THEN** the link holds that track only, with its photos, and the track list stays open
+
+#### Scenario: Share from the editor
+
+- **WHEN** the line of a track is in editing and the user copies a link in «Share route…» of the menu «Share track»
+- **THEN** the link holds the track with its photos, and the line stays in editing
 
 ### Requirement: Route panel of a link
 
@@ -923,7 +939,7 @@ close the panel. «Show description» in the «More» menu of the card SHALL ope
 On a wide window the panel SHALL stand on the left over the map. On a phone it SHALL be a sheet at the bottom with three
 heights: the title, about half of the window, and almost the full window; a drag or a press of its handle SHALL change
 the height. The map SHALL show the full route in the part that the panel does not cover. The attribution of the map SHALL
-stay visible.
+stay visible. On a wide window the scale and the attribution SHALL stay at the left edge of the map, below the panel.
 
 #### Scenario: Route next to the panel
 
@@ -934,3 +950,83 @@ stay visible.
 
 - **WHEN** a person opens a link to one track on a phone
 - **THEN** the sheet covers about half of the window with the line above it, and a press of the handle changes its height
+
+#### Scenario: Scale and attribution under a tall panel
+
+- **WHEN** the content of the panel is taller than a wide window
+- **THEN** the panel ends above the scale and the attribution, and both are at the left edge of the map
+
+### Requirement: Short link to one route
+
+«Copy link» of one track, of the dialog «Share route» and of the route panel SHALL give the address `/r/<key>` of the
+site without other parameters. A link to several tracks SHALL stay the address of the app with `nktl=`. The search field
+SHALL recognise `/r/<key>` as a link to a track.
+
+#### Scenario: Link to one route is short
+
+- **WHEN** the user presses «Copy link» of one track, and the storage answers `200`
+- **THEN** the clipboard has `<origin>/r/<key>`
+
+#### Scenario: Short link in the search
+
+- **WHEN** the user pastes `https://trailroutine.com/r/<key>` in the search field
+- **THEN** the list offers the import of this track
+
+### Requirement: Choice of photos for a shared route
+
+The "Share route" dialog SHALL look for photos of Wikimedia Commons 300 m or nearer to the line and SHALL show them when there are three or more, eight at most. The photos SHALL come from different parts of the line; when fewer than eight parts have a photo, other photos near the line SHALL take the free places. Each photo SHALL have a button that removes it. The link SHALL keep the photos that are left. The search SHALL NOT delay "Copy link", and a failure of the search SHALL NOT show an error.
+
+#### Scenario: Author removes a photo
+
+- **WHEN** the dialog shows the found photos, the author removes one and presses "Copy link"
+- **THEN** the link has the other photos and does not have the removed one
+
+#### Scenario: Fewer than three photos
+
+- **WHEN** the search finds two photos
+- **THEN** the dialog shows no photos and the link has none
+
+#### Scenario: Photos near one place
+
+- **WHEN** all good photos stand near one place of the line
+- **THEN** the dialog shows them, eight at most, and two photos of one author from one spot count as one
+
+#### Scenario: Commons does not answer
+
+- **WHEN** Wikimedia Commons answers with an error
+- **THEN** the dialog shows no error and "Copy link" gives a link without photos
+
+#### Scenario: Photos were chosen before
+
+- **WHEN** the author opens the dialog again for a track with chosen photos
+- **THEN** the dialog shows these photos and sends no request to Wikimedia Commons
+
+#### Scenario: Line changed after the choice
+
+- **WHEN** the author changes the line of a track with chosen photos
+- **THEN** the track loses the photos
+
+### Requirement: Photos of a shared route
+
+The route panel SHALL show the photos of the link as a row. A photo under the mouse or in focus SHALL have a dot on the map. A click SHALL open the photo in full size with its author, its licence, a link to its page on Wikimedia Commons and its distance from the start. The app SHALL load pictures only from Wikimedia hosts, whatever the link contains.
+
+#### Scenario: Link with photos
+
+- **WHEN** the user opens a link to a route with photos
+- **THEN** the route panel shows the row "Photos nearby" with these photos
+
+#### Scenario: Photo in full size
+
+- **WHEN** the user clicks a photo of the row
+- **THEN** the photo opens in full size with its author, its licence and its number in the row
+- **AND** the arrow keys go to the next and the previous photo
+
+#### Scenario: Place of a photo
+
+- **WHEN** the user moves the mouse over a photo of the row
+- **THEN** a dot on the map shows the place of the photo until the mouse leaves it
+
+#### Scenario: Wrong photo data in a link
+
+- **WHEN** a link has a photo with a wrong file name or coordinates
+- **THEN** the app drops this photo and opens the route with the other photos

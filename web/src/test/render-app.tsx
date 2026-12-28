@@ -25,6 +25,8 @@ interface RenderOptions {
     fetch?: typeof fetch;
     writeClipboard?: ComponentProps<typeof App>['writeClipboard'];
     router?: ComponentProps<typeof App>['router'];
+    // the picture of a shared route; by default a small fake one
+    drawCard?: ComponentProps<typeof App>['drawCard'];
     // the autosave storage; by default, a new empty in-memory storage for each render: renders of App on one page
     // do not see the tracks of each other, and the shared IndexedDB of the test page stays clean
     autosave?: ComponentProps<typeof App>['autosave'];
@@ -115,6 +117,7 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
             fetch={options.fetch ?? NO_NETWORK}
             writeClipboard={options.writeClipboard}
             router={options.router}
+            drawCard={options.drawCard ?? (async () => new Blob(['card'], { type: 'image/jpeg' }))}
             autosave={options.autosave === undefined ? memoryAutosave() : options.autosave}
             streetView={options.streetView ?? fakeStreetView([]).api}
             notice={options.notice}

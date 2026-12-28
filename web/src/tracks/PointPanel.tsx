@@ -21,7 +21,7 @@ export function PointPanel() {
         >
             <div
                 data-top-row
-                className="glass pointer-events-auto flex h-11 touch:h-13 w-full items-center gap-1 rounded-xl px-2"
+                className="glass pointer-events-auto flex h-11 touch:h-13 w-full items-center gap-1 rounded-lg px-2"
             >
                 <span
                     className="block size-2.5 shrink-0 rounded-full"

@@ -115,6 +115,8 @@ interface AppProps {
     signInReturn?: SignInReturn | null;
     // leaves for the Google page in this tab; the browser tests put in their own
     openPage?: (url: string) => void;
+    // the picture of a shared route for messengers; tests give a fake one, because the real one is a second map
+    drawCard?: TrackActionsDeps['drawCard'];
 }
 
 // The height of the bottom panels is in CSS variables on <html>: a panorama above the elevation profile starts at
@@ -207,6 +209,7 @@ export function App({
     now,
     signInReturn = null,
     openPage = leaveForPage,
+    drawCard,
 }: AppProps) {
     // the map for the code outside of React (the places of a new track); the reference of the caller gets it too
     const map = useRef<MapRef | null>(null);
@@ -261,6 +264,12 @@ export function App({
             location: () => window.location,
             writeClipboard,
             restored: restored.promise,
+            drawCard:
+                drawCard ??
+                (async (track, profile, signal) => {
+                    const { createDrawCard } = await import('@/share-card/draw');
+                    return createDrawCard(transformRequest)(track, profile, signal);
+                }),
         }),
     );
     // Autosave is in an effect, not in an initializer: Strict Mode calls the effect two times, and the first instance
@@ -331,7 +340,6 @@ export function App({
             storage: localStorageOrNull(),
             session: sessionStorageOrNull(),
             stats: elevationProfile.stats,
-            copyLinkOf: trackActions.copyLinkOf,
         }),
     );
     useEffect(() => account.start(signInReturn, restored.promise), [account, signInReturn, restored]);

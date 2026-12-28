@@ -17,7 +17,8 @@
     },
     "dependencies": {
         "@base-ui/react": "^1.10.0",
-        "@fontsource-variable/geist": "^5.3.1",
+        "@fontsource-variable/golos-text": "^6.0.0",
+        "@fontsource-variable/jost": "^6.0.0",
         "@sentry/react": "^11.29.0",
         "@vis.gl/react-maplibre": "^8.2.0",
         "blueimp-md5": "^2.19.0",

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseHash } from '../src/state/hash.ts';
-import { closeSharedRoute, copiedLink, expect, openTracks, test } from './fixtures.ts';
+import { closeSharedRoute, copiedLink, expect, linkCopied, openTracks, test } from './fixtures.ts';
 
 // The test titles are the scenarios of the specs tracks and track-files (openspec/specs/tracks,
 // openspec/specs/track-files). The track storage and the proxy are in memory (e2e/fixtures.ts), the tests do not go to
@@ -71,9 +71,9 @@ test('Ссылка готова', async ({ page, context, browser, browserName, 
     await openTracks(page);
     await page.getByRole('button', { name: 'Tracks menu' }).click();
     await page.getByRole('menuitem', { name: 'Copy link for all tracks' }).click();
-    await expect(page.getByText('Link copied')).toBeVisible();
+    await linkCopied(page);
     const link = await copiedLink(page, network);
-    expect(new URL(link).hash).toMatch(/nktl=[\w-]{22}$/);
+    expect(new URL(link).pathname).toMatch(/^\/r\/[\w-]{22}$/);
     // the link opens the same tracks for a different user; a tab of the same browser would add them to the
     // autosaved ones (spec tracks, «Треки из адреса дополняют сохранённые»)
     const other = await browser.newContext();
@@ -100,20 +100,64 @@ test.describe('shared route', () => {
         await page.getByRole('menuitem', { name: 'Share route' }).click();
         await page.getByRole('textbox', { name: 'Description' }).fill('Steep at the start');
         await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
-        await expect(page.getByText('Link copied')).toBeVisible();
+        await linkCopied(page);
         const [key] = [...network.storage.keys()];
         if (browserName === 'chromium') {
-            expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`nktl=${key}$`));
+            expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/r/${key}$`));
         }
         const other = await browser.newContext();
         try {
             await network.attach(other);
             const second = await other.newPage();
-            await second.goto(new URL(`#l=O&nktl=${key}`, page.url()).href);
+            await second.goto(new URL(`/r/${key}`, page.url()).href);
             const panel = second.getByRole('complementary', { name: 'Shared route' });
             await expect(panel.getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
             await expect(panel.getByText('Steep at the start')).toBeVisible();
             await expect(panel.getByText('TV tower')).toBeVisible();
+        } finally {
+            await other.close();
+        }
+    });
+
+    test('Link with photos', async ({ page, context, browser, browserName, network }) => {
+        if (browserName === 'chromium') {
+            await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        }
+        // three places on the line of TBILISI, each in its own part of the length: the search takes one photo per part
+        network.commonsPages = ['First', 'Second', 'Third'].map((name, index) => {
+            const file = `a/ab/${name}_view.jpg`;
+            const share = 0.05 + index * 0.45;
+            return {
+                coordinates: [{ lat: 41.69 + 0.005 * share, lon: 44.79 - 0.004 * share }],
+                imageinfo: [
+                    {
+                        width: 4000,
+                        height: 3000,
+                        mime: 'image/jpeg',
+                        url: `https://upload.wikimedia.org/wikipedia/commons/${file}`,
+                        thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/${file}/500px-${name}_view.jpg`,
+                        extmetadata: { Artist: { value: 'Nino' }, LicenseShortName: { value: 'CC BY-SA 4.0' } },
+                    },
+                ],
+            };
+        });
+        await page.goto(`./#m=12/41.7/44.8&l=O&nktk=${TBILISI}`);
+        await page.getByRole('button', { name: 'Share', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Share route' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByRole('button', { name: /^Remove / })).toHaveCount(3);
+        await dialog.getByRole('button', { name: 'Copy link' }).click();
+        await linkCopied(page);
+        const [key] = [...network.storage.keys()];
+        const other = await browser.newContext();
+        try {
+            await network.attach(other);
+            const second = await other.newPage();
+            await second.goto(new URL(`/r/${key}`, page.url()).href);
+            const photos = second.getByRole('list', { name: 'Photos nearby' });
+            await expect(photos.getByRole('button')).toHaveCount(3);
+            await photos.getByRole('button').first().click();
+            await expect(second.getByRole('dialog').getByText('CC BY-SA 4.0')).toBeVisible();
         } finally {
             await other.close();
         }

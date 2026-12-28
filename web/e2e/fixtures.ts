@@ -208,8 +208,12 @@ interface Network {
     customWithoutCors(): void;
     // track storage (POST/GET /track/{key}) in memory: key → body
     storage: Map<string, string>;
+    // cards of short links that the page sent to the track storage: the key and the body of the form
+    cards: Map<string, Buffer>;
     // bodies of the requests to the elevation service (POST of «lat lng» lines); the answer is elevationAt by latitude
     elevationRequests: string[];
+    // pages of the Wikimedia Commons answer (photos near a route); empty: Commons has no photos there
+    commonsPages: { coordinates: { lat: number; lon: number }[]; imageinfo: unknown[] }[];
     // answer of the clone proxy for a URL (import by link): a fixture file or a status
     proxyResponds(url: string, response: { path?: string; body?: string; status?: number }): void;
     // how many times the engine worker started with the CheerpJ stub (or the loader stub went to the main thread)
@@ -256,9 +260,18 @@ export async function openTracks(page: Page) {
     } catch {
         return;
     }
-    if ((await button.getAttribute('aria-expanded')) !== 'true') {
-        await button.click();
-    }
+    // The panel of a shared route takes the place of the top bar when the track of the link is loaded. This can occur
+    // after the check above and before the click, and a step without its own timeout then waits for the button until the
+    // end of the test. There is no list to open behind the panel: closeSharedRoute, then openTracks, if a test needs it
+    const sharedRoute = page.getByRole('complementary', { name: 'Shared route' });
+    await expect(async () => {
+        if (await sharedRoute.count()) {
+            return;
+        }
+        if ((await button.getAttribute('aria-expanded', { timeout: 5_000 })) !== 'true') {
+            await button.click({ timeout: 5_000 });
+        }
+    }).toPass({ timeout: 30_000 });
 }
 
 // A link to one route opens the panel of the route in the place of the top bar (src/shared-route): the tests that check
@@ -285,24 +298,24 @@ export async function mapPoint(page: Page, { dx, dy }: MapOffset) {
     return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
 }
 
-// The link of «Copy link» after «Link copied»: the page address with nktl= of the key that the app stored in the track
-// storage stub (shareLink in src/tracks/share.ts). The tests do not read the link from the clipboard: Playwright gives
-// the clipboard permissions only in Chromium, and WebKit refuses navigator.clipboard.readText(). In Chromium the
+// «Copy link» waits for the card up to 6 s (CARD_LIMITS in src/share-card/route-card.ts), and the drawing without a GPU
+// is slow
+export async function linkCopied(page: Page) {
+    await expect(page.getByText('Link copied')).toBeVisible({ timeout: 15_000 });
+}
+
+// The link of «Copy link» after «Link copied» for one track: the short address with the key that the app stored in the
+// track storage stub (shortLink in src/tracks/short-link.ts). The tests do not read the link from the clipboard: Playwright
+// gives the clipboard permissions only in Chromium, and WebKit refuses navigator.clipboard.readText(). In Chromium the
 // clipboard must have the same link.
 export async function copiedLink(page: Page, network: Network) {
     const keys = [...network.storage.keys()];
     expect(keys, 'одна запись в хранилище после «Copy link»').toHaveLength(1);
-    const url = new URL(page.url());
-    // a link to one track has no `m=`: the map stands by the route (tracks/share.ts)
-    const kept = url.hash
-        .slice(1)
-        .split('&')
-        .filter((part) => part && !part.startsWith('m='));
-    url.hash = [...kept, `nktl=${keys[0]}`].join('&');
+    const link = `${new URL(page.url()).origin}/r/${keys[0]}`;
     if (page.context().browser()?.browserType().name() === 'chromium') {
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url.href);
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
     }
-    return url.href;
+    return link;
 }
 
 export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVisit: boolean }>({
@@ -375,7 +388,9 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                 engineLoads: 0,
                 cdnRequests: [],
                 storage: new Map(),
+                cards: new Map(),
                 elevationRequests: [],
+                commonsPages: [],
                 proxyResponds: (url, response) => {
                     proxied.set(CORS_PROXY_URL + url.replace(/^(https?):\/\//, '$1/'), response);
                 },
@@ -541,6 +556,11 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                             ? route.fulfill({ status: 404, body: 'not found', headers: cors })
                             : route.fulfill({ status: 200, body, contentType: 'text/plain', headers: cors });
                     }
+                    if (url.startsWith(`${TRACKS_STORAGE}/card/`)) {
+                        const key = url.slice(`${TRACKS_STORAGE}/card/`.length);
+                        network.cards.set(key, route.request().postDataBuffer() ?? Buffer.alloc(0));
+                        return route.fulfill({ status: 200, body: '', headers: cors });
+                    }
                     if (url === ELEVATION_SERVER && route.request().method() === 'POST') {
                         const body = route.request().postData() ?? '';
                         network.elevationRequests.push(body);
@@ -551,6 +571,20 @@ export const test = base.extend<{ network: Network; tracksOpen: boolean; firstVi
                             contentType: 'text/plain',
                             headers: cors,
                         });
+                    }
+                    if (url.startsWith('https://commons.wikimedia.org/w/api.php')) {
+                        // one answer for both requests of the photo search: places of the files and their images
+                        const pages = network.commonsPages;
+                        const geosearch = pages.map(({ coordinates: [place] }, pageid) => ({
+                            pageid,
+                            title: `File:${pageid}.jpg`,
+                            ...place,
+                            dist: 0,
+                        }));
+                        return route.fulfill({ json: { query: { pages, geosearch } }, headers: cors });
+                    }
+                    if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(url)) {
+                        return route.fulfill({ path: TILE_FIXTURE, contentType: 'image/png', headers: cors });
                     }
                     // OpenFreeMap: the description and the tiles are one layer Of; failTiles('Of') fails both, as an
                     // unavailable service

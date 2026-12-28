@@ -8,6 +8,7 @@ import {
     type TrackColor,
     type Waypoint,
 } from '@/tracks/model';
+import { checkedPhotos, type RoutePhoto } from '@/tracks/photos';
 
 // The record of the working set in IndexedDB (design add-web-autosave, «Автосохранение: структура в IndexedDB»):
 // exact coordinates without rounding and simplification, so the waypoint indexes of the markup stay correct as they
@@ -30,6 +31,8 @@ export interface SavedTrack {
     saved?: SavedLink;
     // the text of the author; optional for the same reason
     description?: string;
+    // photos of the route, an empty list too; optional for the same reason
+    photos?: RoutePhoto[];
 }
 
 export interface SavedSet {
@@ -76,6 +79,7 @@ export function toSaved(tracks: readonly Track[]): SavedSet {
             routes: track.segments.map((line, i) => savedRoute(line, track.routes?.[i])),
             ...(track.saved ? { saved: { id: track.saved.id, nktk: track.saved.nktk } } : {}),
             ...(track.description ? { description: track.description } : {}),
+            ...(track.photos ? { photos: track.photos.map((photo) => ({ ...photo })) } : {}),
         })),
     };
 }
@@ -138,6 +142,7 @@ export function fromSaved(value: unknown): GeoData[] | null {
             ...(routes.some(Boolean) ? { routes } : {}),
             ...(isSavedLink(saved.saved) ? { saved: { id: saved.saved.id, nktk: saved.saved.nktk } } : {}),
             ...(typeof saved.description === 'string' && saved.description ? { description: saved.description } : {}),
+            ...(Array.isArray(saved.photos) ? { photos: checkedPhotos(saved.photos) } : {}),
         });
     }
     return tracks;

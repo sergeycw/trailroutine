@@ -1,3 +1,4 @@
+import {MAX_CARD_BYTES, parseCard, putCard} from './card';
 import {trackKey} from './key';
 
 // A link is a simplified track in nktk, 3–4 bytes per point: 2 MiB is hundreds of thousands of points. It was 10 MiB,
@@ -30,7 +31,8 @@ function respond(origin, status, body = null, headers = {}) {
 }
 
 // Without CF-Connecting-IP (local wrangler dev, tests) the rate is not limited. limiter is a binding of
-// [[ratelimits]]: RATE_LIMITER for all requests, WRITE_RATE_LIMITER also for POST.
+// [[ratelimits]]: RATE_LIMITER for all requests, WRITE_RATE_LIMITER also for POST of a track, CARD_RATE_LIMITER for POST
+// of a card.
 async function overLimit(request, limiter) {
     const ip = request.headers.get('CF-Connecting-IP');
     if (!ip) {
@@ -179,6 +181,33 @@ async function loadTrack(env, origin, key) {
     return respond(origin, 200, copied, TRACK_HEADERS);
 }
 
+async function saveCard(request, env, origin, key) {
+    const bytes = await readLimited(request, MAX_CARD_BYTES);
+    if (!bytes) {
+        return respond(origin, 413, 'Card is too big');
+    }
+    const card = await parseCard(bytes, request.headers.get('Content-Type'));
+    if (!card) {
+        return respond(origin, 400, 'Not a card');
+    }
+    // A card belongs to a stored track: without this check the storage would take pictures under any key.
+    if (!(await env.TRACKS.head(`tracks/${key}`))) {
+        return respond(origin, 404, 'Track not found');
+    }
+    await putCard(env.TRACKS, key, card);
+    return respond(origin, 200);
+}
+
+async function handleCard(request, env, origin, key) {
+    if (request.method !== 'POST') {
+        return respond(origin, 405, 'Method not allowed', {Allow: 'POST, OPTIONS'});
+    }
+    if (await overLimit(request, env.CARD_RATE_LIMITER)) {
+        return tooManyRequests(origin);
+    }
+    return saveCard(request, env, origin, key);
+}
+
 const worker = {
     async fetch(request, env) {
         const origin = request.headers.get('Origin');
@@ -191,13 +220,16 @@ const worker = {
         if (request.method === 'OPTIONS') {
             return preflight(request, origin);
         }
-        const match = new URL(request.url).pathname.match(/^\/track\/([^/]+)$/u);
+        const match = new URL(request.url).pathname.match(/^\/(track|card)\/([^/]+)$/u);
         if (!match) {
             return respond(origin, 404, 'Not found');
         }
-        const key = match[1];
+        const [, kind, key] = match;
         if (!KEY_PATTERN.test(key)) {
             return respond(origin, 400, 'Malformed key');
+        }
+        if (kind === 'card') {
+            return handleCard(request, env, origin, key);
         }
         if (request.method === 'POST') {
             if (await overLimit(request, env.WRITE_RATE_LIMITER)) {

@@ -233,7 +233,7 @@ describe('Меню «Share track»', () => {
                 .getByRole('menuitem')
                 .elements()
                 .map((item) => item.textContent),
-        ).toEqual(['Save as GPX', 'Save as KML', 'Copy link for track']);
+        ).toEqual(['Share route…', 'Save as GPX', 'Save as KML']);
         await userEvent.keyboard('{Escape}');
         await expect.element(editPanel()).toBeVisible();
     });

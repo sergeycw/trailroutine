@@ -2,12 +2,7 @@ import { EllipsisIcon, MountainIcon, PencilIcon, Share2Icon, Trash2Icon, XIcon }
 import { useEffect, useState } from 'react';
 import { SaveBookmark, SaveRow, useInAccount } from '@/account/SaveInCard';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { useElevationProfile } from '@/elevation/context';
 import type { TrackStats } from '@/elevation/controller';
@@ -84,7 +79,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
     const pending = track.routes?.some(routePending) ?? false;
     return (
         <div
-            className="glass pointer-events-auto flex w-full flex-col gap-1.5 rounded-xl px-3 py-2 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
+            className="glass pointer-events-auto flex w-full flex-col gap-2 rounded-lg px-4 pt-3.5 pb-3 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
             data-testid="track-card"
             data-track={track.name}
         >
@@ -95,7 +90,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                     style={{ backgroundColor: trackColor(track.color) }}
                     aria-hidden="true"
                 />
-                <h2 className="min-w-0 flex-1 truncate font-semibold text-[15px] leading-6" title={track.name}>
+                <h2 className="min-w-0 flex-1 truncate font-heading font-medium text-base leading-6" title={track.name}>
                     {track.name}
                 </h2>
                 <SaveBookmark track={track} />
@@ -144,8 +139,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                         Share
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-auto">
-                        <DropdownMenuItem onClick={() => setSharing(true)}>Share route…</DropdownMenuItem>
-                        <TrackExportItems track={track} />
+                        <TrackExportItems track={track} onShare={() => setSharing(true)} />
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <DropdownMenu>

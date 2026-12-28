@@ -1,5 +1,7 @@
 import { ElevationError, fetchElevations } from '@/elevation/api';
 import { reverseRoute, settledRoute } from '@/routing/line';
+import { createRouteCards, type DrawCard } from '@/share-card/route-card';
+import { findPhotos } from '@/shared-route/photo-search';
 import type { AppStore } from '@/state/store';
 import type { TrackParams } from '@/state/sync';
 import { EmptyTrackError, type ExportedFile, exportGpxWithElevations, exportTrack, saveFile } from './export';
@@ -9,7 +11,9 @@ import { loadFromUrl } from './import-url';
 import { loadTrackParam } from './links';
 import { type GeoData, geoData, keptTracks, type LatLng, type Track, type TrackColor, type Waypoint } from './model';
 import { parseGeoFile } from './parsers';
+import type { RoutePhoto } from './photos';
 import { ShareError, shareBody, shareLink, storeTracks } from './share';
+import { shortLink } from './short-link';
 import type { TrackSources } from './sources';
 
 // Track list actions without React: components call them, tests give the network, the clipboard and notices.
@@ -39,6 +43,8 @@ export interface TrackActionsDeps {
     save?: typeof saveFile;
     // how long «Save as GPX» waits for the elevation API, ms; unit tests set their own milliseconds
     elevationTimeout?: number;
+    // draws the picture of a link for messengers; without it a card has only the texts
+    drawCard?: DrawCard;
 }
 
 // Elevation wait for «Save as GPX» (an agent decision, design trim-track-menus): the API usually responds in a fraction
@@ -90,7 +96,9 @@ export function createTrackActions({
     restored = Promise.resolve(),
     save: saveToDisk = saveFile,
     elevationTimeout = ELEVATION_TIMEOUT_MS,
+    drawCard = () => Promise.reject(new Error('no card drawing')),
 }: TrackActionsDeps) {
+    const cards = createRouteCards({ sources, draw: drawCard });
     const state = () => store.getState();
     // the list operations do not touch the line of the ruler
     const kept = () => keptTracks(state().tracks);
@@ -131,15 +139,24 @@ export function createTrackActions({
             notify('No tracks to copy', 'error');
             return;
         }
-        await copyBody(Promise.resolve(shareBody(tracks, forceVisible)), tracks.length !== 1);
+        await copyBody(Promise.resolve(shareBody(tracks, forceVisible)), tracks.length === 1 ? tracks[0] : null);
     }
 
-    // The body can come later (a route of the account loads first), but the clipboard gets its promise at once: Safari
-    // accepts a write only in the task of the press
-    async function copyBody(body: Promise<string>, withView = false) {
-        const link = body
-            .then((text) => storeTracks(text, sources))
-            .then((key) => shareLink(location(), key, withView));
+    // One route has a short address with a card for messengers (share-card/); several tracks keep the link with the
+    // map view: their route is null.
+    async function makeLink(body: string, route: Track | null): Promise<string> {
+        const key = await storeTracks(body, sources);
+        if (route === null) {
+            return shareLink(location(), key);
+        }
+        await cards.attach(key, route);
+        return shortLink(location().origin, key);
+    }
+
+    // The link comes after an upload, but the clipboard gets its promise at once: Safari accepts a write only in the
+    // task of the press
+    async function copyBody(body: Promise<string>, route: Track | null) {
+        const link = body.then((text) => makeLink(text, route));
         let clipboard: Promise<void>;
         try {
             clipboard = writeClipboard(link);
@@ -204,6 +221,7 @@ export function createTrackActions({
             points: track.points.map((p) => ({ ...p })),
             routes: track.segments.map((_, i) => settledRoute(track.routes?.[i])),
             ...(track.description ? { description: track.description } : {}),
+            ...(track.photos ? { photos: track.photos } : {}),
         });
     }
 
@@ -394,13 +412,18 @@ export function createTrackActions({
         },
         saveKml: (track: Track) => save(() => exportTrack(track, 'kml')),
         copyTrackLink: (track: Track) => copyLink([track], true),
-        // «Copy link» of the dialog «Share route»: the track keeps the text, so the next link has it too
-        shareRoute: (track: Track, text: string) => {
+        // «Copy link» of the dialog «Share route»: the track keeps the text and the photos, so the next link has
+        // them too
+        shareRoute: (track: Track, text: string, photos: readonly RoutePhoto[] | undefined) => {
             const description = text.trim() || undefined;
-            state().updateTrack(track.id, { description });
-            return copyLink([{ ...track, description }], true);
+            state().updateTrack(track.id, { description, photos });
+            return copyLink([{ ...track, description, photos }], true);
         },
-        copyLinkOf: (body: Promise<string>) => copyBody(body),
+        // photos of Commons near the line for the dialog «Share route»: gives the whole list at each new photo
+        findPhotos: (track: Track, onFound: (photos: RoutePhoto[]) => void, signal: AbortSignal) =>
+            findPhotos(track.segments, { fetch: sources.fetch, onFound, signal }),
+        // the dialog «Share route» opens: the picture of the card starts before the press of its button
+        prepareCard: (track: Track) => cards.prepare(track),
         copyAllLink: () => copyLink(kept()),
         copyVisibleLink: () => copyLink(kept().filter((track) => track.visible)),
     };

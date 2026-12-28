@@ -1,6 +1,6 @@
 // Site icons from web/public/favicon.svg (change site-favicon): favicon.ico with images of 16, 32 and 48 px for
 // browsers without SVG icons, and apple-touch-icon.png of 180 px for the iPhone screen. apple-touch-icon is a full-size
-// square with a blue background, without its own rounding and without transparency (rx="0" in place of rx="174",
+// square with the background color, without its own rounding and without transparency (rx="0" in place of rx="174",
 // render without omitBackground). favicon.svg itself is a vector copy of the owner image of 2026-10-30: the center
 // line of the white stripe is traced from a 1024 px raster and smoothed with a Bézier curve (design site-favicon).
 //

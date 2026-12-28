@@ -441,7 +441,8 @@ describe('Метка в адресе', () => {
     test('Copy link без метки', async () => {
         const net = searchNetwork({ other: async () => new Response('', { status: 200 }) });
         let copied: string | null = null;
-        await renderApp(tiles, `${VIEW}${MARK}&nktp=41.689/44.784/Spring`, {
+        const walk = saveNktk({ name: 'Walk', segments: [[P(41.69, 44.776), P(41.692, 44.784)]], points: [] });
+        await renderApp(tiles, `${VIEW}${MARK}&nktp=41.689/44.784/Spring&nktk=${walk}`, {
             fetch: net.fetch,
             router: fakeRouter({ auto: true }),
             writeClipboard: async (text) => {
@@ -449,7 +450,12 @@ describe('Метка в адресе', () => {
             },
         });
         await page.getByRole('button', { name: 'Actions for Spring' }).click();
-        await page.getByRole('menuitem', { name: 'Copy link for track', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Share route…' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
+        await expect.poll(() => copied).toMatch(/\/r\/[\w-]{22}$/u);
+        // the link to several tracks keeps the other parameters of the address, but not the mark
+        await page.getByRole('button', { name: 'Tracks menu' }).click();
+        await page.getByRole('menuitem', { name: 'Copy link for all tracks' }).click();
         await expect.poll(() => copied).toContain('nktl=');
         expect(copied).not.toContain('r=');
     });

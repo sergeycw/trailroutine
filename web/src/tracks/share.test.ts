@@ -66,11 +66,6 @@ describe('разметка маршрута в ссылке', () => {
 describe('адрес ссылки', () => {
     const location = { origin: 'https://nakarte-routing.pages.dev', pathname: '/' };
 
-    test('a link to a route has no view: the map opens at the route', () => {
-        const hash = '#m=10/41.7/44.8&l=O/Sh&p=1';
-        expect(new URL(shareLink({ ...location, hash }, 'KEY', false)).hash).toBe('#l=O/Sh&p=1&nktl=KEY');
-    });
-
     test('без q, r и параметров треков, nktl в конце', () => {
         expect(shareLink({ ...location, hash: '#m=10/41.7/44.8&q=tbilisi&l=O/Sh&r=41/44/x&nktk=abc&p=1' }, 'KEY')).toBe(
             'https://nakarte-routing.pages.dev/#m=10/41.7/44.8&l=O/Sh&p=1&nktl=KEY',

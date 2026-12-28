@@ -206,7 +206,7 @@ describe('Track card', () => {
         const items = page.getByRole('menu').getByRole('menuitem');
         await expect
             .poll(() => items.elements().map((item) => item.textContent))
-            .toEqual(['Share route…', 'Save as GPX', 'Save as KML', 'Copy link for track']);
+            .toEqual(['Share route…', 'Save as GPX', 'Save as KML']);
         await userEvent.keyboard('{Escape}');
         await trackCard().getByRole('button', { name: 'Profile' }).click();
         await expect.element(page.getByTestId('elevation-profile')).toBeVisible();
@@ -227,6 +227,29 @@ describe('Track card', () => {
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
         await expect.element(trackCard()).toHaveAttribute('data-track', 'Oct 9, 1.00 km');
         await expect.element(cardStats()).toHaveTextContent('1.00 km');
+    });
+});
+
+describe('Colors and fonts of the UI kit', () => {
+    test('Fonts of the interface', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('Climb', [WEST])}`, { fetch: elevations });
+        await expect.element(cardStats()).toHaveTextContent('1.00 km · ↑ 90 m · ↓ 0 m');
+        const font = (element: Element) => getComputedStyle(element).fontFamily;
+        expect(font(trackCard().getByRole('heading').element())).toContain('Jost Variable');
+        expect(font(cardStats().element())).toContain('Golos Text Variable');
+        // the names above are only a wish: these are the font files that the page has
+        for (const name of ['Jost Variable', 'Golos Text Variable']) {
+            expect(await document.fonts.load(`16px "${name}"`)).not.toHaveLength(0);
+        }
+    });
+
+    test('Corners of the panels', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('Climb', [WEST])}`, { fetch: elevations });
+        await expect.element(trackCard()).toBeVisible();
+        const radius = (element: Element) => getComputedStyle(element).borderTopLeftRadius;
+        expect(radius(trackCard().element())).toBe('20px');
+        await openTracks();
+        expect(radius(page.getByTestId('track-list').element())).toBe('20px');
     });
 });
 

@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { tracksRouting } from '@/routing/line';
 import { RouteThread } from '@/routing/RouteThread';
 import { RoutingButton } from '@/routing/RoutingButton';
+import { ShareRouteDialog } from '@/shared-route/ShareRouteDialog';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from './actions-context';
 import { ColorPicker } from './ColorPicker';
@@ -42,7 +43,15 @@ import { TrackMenuItems } from './TrackMenuItems';
 // list menu, track rows with the track menu; a track link goes into the search box (design search-track-links). The
 // menu texts are from the old client. Actions: createTrackActions (actions.ts).
 
-function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) => void }) {
+function TrackRow({
+    track,
+    onRename,
+    onShare,
+}: {
+    track: Track;
+    onRename: (track: Track) => void;
+    onShare: (track: Track) => void;
+}) {
     const actions = useTrackActions();
     const edited = useAppStore((state) => state.routeEdit?.trackId === track.id);
     const selected = useAppStore((state) => state.selected?.trackId === track.id);
@@ -87,7 +96,7 @@ function TrackRow({ track, onRename }: { track: Track; onRename: (track: Track) 
                     <EllipsisVerticalIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto">
-                    <TrackMenuItems track={track} onRename={onRename} />
+                    <TrackMenuItems track={track} onRename={onRename} onShare={onShare} />
                 </DropdownMenuContent>
             </DropdownMenu>
         </li>
@@ -149,6 +158,7 @@ export function TrackList() {
     const allInAccount = useAccountState((state) => tracks.every((track) => isInAccount(track, state)));
     const saved = inBrowser && !(tracks.length > 0 && allInAccount);
     const [renaming, setRenaming] = useState<Track | null>(null);
+    const [sharing, setSharing] = useState<Track | null>(null);
     // follows the checkboxes, not the last press of the eye button: one checkbox can change at any time
     const anyVisible = tracks.some((track) => track.visible);
     const visibilityLabel = anyVisible ? 'Hide all tracks' : 'Show all tracks';
@@ -157,7 +167,7 @@ export function TrackList() {
     return (
         <Card
             size="sm"
-            className="pointer-events-auto w-full gap-1 py-1.5 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
+            className="pointer-events-auto w-full gap-1 rounded-lg py-1.5 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
             data-testid="track-list"
         >
             <div className="flex items-center gap-1 px-1.5">
@@ -234,7 +244,7 @@ export function TrackList() {
                     aria-label="Tracks"
                 >
                     {tracks.map((track) => (
-                        <TrackRow key={track.id} track={track} onRename={setRenaming} />
+                        <TrackRow key={track.id} track={track} onRename={setRenaming} onShare={setSharing} />
                     ))}
                 </ul>
             ) : (
@@ -255,6 +265,7 @@ export function TrackList() {
             )}
             <AccountRow />
             {renaming && <RenameTrackDialog track={renaming} onClose={() => setRenaming(null)} />}
+            {sharing && <ShareRouteDialog track={sharing} onClose={() => setSharing(null)} />}
         </Card>
     );
 }

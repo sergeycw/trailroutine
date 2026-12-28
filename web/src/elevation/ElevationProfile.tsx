@@ -211,7 +211,7 @@ export function ElevationProfile() {
             size="sm"
             // more opaque than the other glass: the graph and the numbers stay readable above a colorful map
             className={cn(
-                'pointer-events-auto absolute bottom-3 left-3 z-10 gap-1 px-3 py-2 [--glass:oklch(1_0_0/0.9)]',
+                'pointer-events-auto absolute bottom-3 left-3 z-10 gap-1 px-3 py-2 [--glass:var(--glass-dense)]',
                 // animation-duration, not duration: duration also starts a transition of all properties, and the panel
                 // would change its width slowly when a panorama opens next to it
                 'animate-in fade-in-0 slide-in-from-bottom-4 animation-duration-200 motion-reduce:animate-none',

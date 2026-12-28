@@ -1,7 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/golos-text";
+@import "@fontsource-variable/jost";
 /* The MapLibre CSS without layer(): the Tailwind Preflight is in @layer base, and rules outside a layer win over
    rules in a layer. So where MapLibre sets a property, MapLibre wins (design add-web-skeleton, «Проверки»). */
 @import "maplibre-gl/dist/maplibre-gl.css";
@@ -16,42 +17,30 @@
    computer has a mouse */
 @custom-variant touch (@media (pointer: coarse));
 
-/* the slope steps of the elevation profile, from flat to steep (SLOPE_CLASSES in elevation/profile.ts): one muted blue
-   hue, the lightness strictly decreases */
+/* the slope steps of the elevation profile, from flat to steep (SLOPE_CLASSES in elevation/profile.ts): the petrol
+   hue of the accent, the lightness strictly decreases */
 @theme {
-    --color-slope-0: oklch(0.94 0.02 255);
-    --color-slope-1: oklch(0.87 0.045 255);
-    --color-slope-2: oklch(0.78 0.075 255);
-    --color-slope-3: oklch(0.67 0.1 255);
-    --color-slope-4: oklch(0.54 0.105 257);
-    --color-slope-5: oklch(0.4 0.085 259);
+    --color-slope-0: oklch(0.94 0.015 210);
+    --color-slope-1: oklch(0.87 0.032 210);
+    --color-slope-2: oklch(0.77 0.05 210);
+    --color-slope-3: oklch(0.65 0.062 210);
+    --color-slope-4: oklch(0.51 0.066 211);
+    --color-slope-5: oklch(0.36 0.055 212);
     /* the day and the night on the time slider of the mountain shade (ShadeControl.tsx) */
     --color-shade-day: oklch(0.86 0.15 90);
     --color-shade-night: oklch(0.45 0.04 257);
 }
 
-/* The glass over satellite imagery (the attribute is from GlassOverImagery, App.tsx; design chrome-polish): dark and
-   colorful pixels shine through the usual glass, and the gray text on it is hard to read */
+/* The glass over satellite imagery (the attribute is from GlassOverImagery, App.tsx; design ui-kit-tokens): dark and
+   colorful pixels shine through the usual glass, and the gray text on it is hard to read, so the panels are solid */
 :root[data-imagery] {
-    --glass: oklch(1 0 0 / 0.9);
+    --glass: var(--card);
+    --glass-dense: var(--card);
 }
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: "Geist Variable", sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
+    --font-heading: "Jost Variable", var(--font-sans);
+    --font-sans: "Golos Text Variable", sans-serif;
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -99,45 +88,34 @@
     /* the height that the quick layers leave free (LayerSwitcher): All layers, Street View, the zoom with the
        geolocation, the feedback button and the gaps */
     --quick-layers-reserve: 16rem;
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    /* the accent is a muted blue (Claude Design mock-up 4a, design polish-web-ui): the main button, the selected
-       items */
-    --primary: oklch(0.5 0.13 255);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.62 0.12 255);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.75rem;
-    /* the glass above the map: semi-transparent white with blur, a light edge, a soft shadow (the utility glass
+    --background: #fafcfc;
+    --foreground: #0d2e37;
+    --card: #fafcfc;
+    --card-foreground: #0d2e37;
+    --popover: #fafcfc;
+    --popover-foreground: #0d2e37;
+    /* the colors of the owner's UI kit "sergeycw UI" (design ui-kit-tokens): petrol accent for the main button and the
+       selected items, blue-gray ink, cool white panels */
+    --primary: #0f5663;
+    --primary-foreground: #fafcfc;
+    --secondary: #d5e3e6;
+    --secondary-foreground: #0d2e37;
+    --muted: #e6eef0;
+    --muted-foreground: #446570;
+    --accent: #e6eef0;
+    --accent-foreground: #0d2e37;
+    --destructive: #a93b2b;
+    --border: #c9d9dc;
+    --input: #c9d9dc;
+    --ring: #0d2e37;
+    --radius: 1.25rem;
+    /* the glass above the map: semi-transparent card color with blur, a light edge, a soft shadow (the utility glass
        below) */
-    --glass: oklch(1 0 0 / 0.74);
-    --glass-edge: oklch(1 0 0 / 0.7);
+    --glass: rgb(250 252 252 / 0.84);
+    /* for panels with small numbers and graphs (the elevation profile) */
+    --glass-dense: rgb(250 252 252 / 0.92);
+    --glass-edge: rgb(250 252 252 / 0.7);
     --glass-blur: 14px;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
 }
 
 @media (pointer: coarse) {
@@ -366,8 +344,6 @@
    on a wide window, and then the column goes above the button (--profile-button-inset, while the button exists;
    design map-chrome) */
 .maplibregl-ctrl-bottom-left {
-    /* the panel of a shared route stands at the left edge (SharedRoute.tsx) */
-    left: var(--left-inset, 0px);
     bottom: calc(var(--bottom-inset) + 4px);
 }
 .maplibregl-ctrl-bottom-left:has(.maplibregl-compact-show) {
