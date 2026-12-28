@@ -17,7 +17,12 @@ export default defineConfig({
     // cannot run in WebKit skip there with the reason.
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'ipad-webkit', use: { ...devices['iPad Pro 11'] } },
+        {
+            name: 'ipad-webkit',
+            use: { ...devices['iPad Pro 11'] },
+            // the Linux WebKit of the CI draws the map on the CPU, slower than Chromium: the default is 5 s
+            expect: { timeout: process.env.CI ? 15_000 : 5_000 },
+        },
     ],
     webServer: { command: 'npx vite preview', url: BASE_URL, reuseExistingServer: !process.env.CI },
 });
