@@ -1,11 +1,12 @@
 import { CheckIcon, LoaderCircleIcon, Redo2Icon, Share2Icon, Undo2Icon, XIcon } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { meters } from '@/elevation/format';
 import { useProfileAscent } from '@/elevation/profile-ascent';
 import { cn } from '@/lib/utils';
+import { ShareRouteDialog } from '@/shared-route/ShareRouteDialog';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from '@/tracks/actions-context';
 import { ColorPicker } from '@/tracks/ColorPicker';
@@ -34,6 +35,7 @@ export function EditPanel() {
     const engineStatus = useSyncExternalStore(editing.subscribeEngine, editing.engineStatus);
     const actions = useTrackActions();
     const profileAscent = useProfileAscent(track?.id ?? null);
+    const [sharing, setSharing] = useState(false);
     if (!edit || !track) {
         return null;
     }
@@ -133,7 +135,7 @@ export function EditPanel() {
                             </DropdownMenuTrigger>
                         </LabelTooltip>
                         <DropdownMenuContent align="end" className="w-auto">
-                            <TrackExportItems track={track} />
+                            <TrackExportItems track={track} onShare={() => setSharing(true)} />
                         </DropdownMenuContent>
                     </DropdownMenu>
                     {edit.isNew && !tool && (
@@ -165,6 +167,7 @@ export function EditPanel() {
                     </LabelTooltip>
                 )}
             </div>
+            {sharing && <ShareRouteDialog track={track} onClose={() => setSharing(false)} />}
             {engineLoading && (
                 <div
                     role="status"

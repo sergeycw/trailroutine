@@ -450,7 +450,8 @@ describe('Метка в адресе', () => {
             },
         });
         await page.getByRole('button', { name: 'Actions for Spring' }).click();
-        await page.getByRole('menuitem', { name: 'Copy link for track', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Share route…' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
         await expect.poll(() => copied).toMatch(/\/r\/[\w-]{22}$/u);
         // the link to several tracks keeps the other parameters of the address, but not the mark
         await page.getByRole('button', { name: 'Tracks menu' }).click();

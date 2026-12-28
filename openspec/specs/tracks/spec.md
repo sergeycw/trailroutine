@@ -45,7 +45,7 @@
 
 ### Requirement: Действия с треком
 
-Для каждого трека SHALL быть доступны: переименовать, дублировать (копия с тем же названием, отрезками и точками), развернуть (каждый отрезок в обратном порядке точек), удалить, добавить отрезок (новый пустой отрезок, в котором сразу начинается рисование линии), сохранить в GPX и KML (capability `track-files`), скопировать ссылку на трек. Разворот и дублирование SHALL сохранять разметку маршрута: какие отрезки между опорными точками проложены и с какой активностью.
+Для каждого трека SHALL быть доступны: переименовать, дублировать (копия с тем же названием, отрезками и точками), развернуть (каждый отрезок в обратном порядке точек), удалить, добавить отрезок (новый пустой отрезок, в котором сразу начинается рисование линии), сохранить в GPX и KML (capability `track-files`), поделиться ссылкой («Share route…»). Разворот и дублирование SHALL сохранять разметку маршрута: какие отрезки между опорными точками проложены и с какой активностью.
 
 #### Scenario: Переименовать
 
@@ -372,7 +372,7 @@ On a touch screen, a finger move on the profile graph SHALL move the cursor. A p
 
 #### Scenario: Отметки в ссылке
 
-- **WHEN** у трека включены отметки, и пользователь делает «Copy link for track» и открывает ссылку
+- **WHEN** у трека включены отметки, и пользователь копирует ссылку в «Share route…» и открывает её
 - **THEN** у открытого трека отметки включены
 
 ### Requirement: Линейка
@@ -550,7 +550,7 @@ The button «Measure distance» at the top left SHALL start a measurement: a tem
 
 ### Requirement: Меню «Share track»
 
-Пока линия трека редактируется, рядом с «Finish editing» SHALL быть кнопка «Share track» с меню «Save as GPX», «Save as KML», «Copy link for track». Пункты SHALL делать то же, что одноимённые пункты меню трека в списке, для редактируемого трека и SHALL NOT заканчивать редактирование.
+Пока линия трека редактируется, рядом с «Finish editing» SHALL быть кнопка «Share track» с меню «Share route…», «Save as GPX», «Save as KML». Пункты SHALL делать то же, что одноимённые пункты меню трека в списке, для редактируемого трека и SHALL NOT заканчивать редактирование.
 
 #### Scenario: Экспорт из редактора
 
@@ -560,7 +560,7 @@ The button «Measure distance» at the top left SHALL start a measurement: a tem
 #### Scenario: Пункты меню Share track
 
 - **WHEN** линия трека «Kazbek» редактируется и пользователь открывает меню «Share track»
-- **THEN** в меню «Save as GPX», «Save as KML», «Copy link for track»; после закрытия меню линия остаётся в редактировании
+- **THEN** в меню «Share route…», «Save as GPX», «Save as KML»; после закрытия меню линия остаётся в редактировании
 
 ### Requirement: Undo of a track removal
 
@@ -665,7 +665,7 @@ The app SHALL show the card of the selected track under the top bar: the track n
 #### Scenario: Actions of the card
 
 - **WHEN** the user opens «Share» of the card
-- **THEN** the menu has «Share route…», «Save as GPX», «Save as KML» and «Copy link for track»; «Profile» opens the elevation profile of the track, and «Delete» removes the track with the notice «Track deleted»
+- **THEN** the menu has «Share route…», «Save as GPX» and «Save as KML»; «Profile» opens the elevation profile of the track, and «Delete» removes the track with the notice «Track deleted»
 
 #### Scenario: Card after the end of an edit
 
@@ -860,10 +860,9 @@ The header of the track list SHALL have an eye button. While at least one track 
 
 ### Requirement: Description of a route in a link
 
-«Share route…» in the «Share» menu of the track card SHALL open a dialog with the field «Description» (2000 characters
-at most) and the button «Copy link». The button SHALL store the description in the track and SHALL give a link that
-carries it. The dialog SHALL NOT ask for a sign-in. The track SHALL keep the description after a page reload. An empty
-description SHALL give the same link as «Copy link for track».
+«Share route…» SHALL open a dialog with the field «Description» (2000 characters at most) and the button «Copy link».
+The button SHALL store the description in the track and SHALL give a link that carries it. The dialog SHALL NOT ask for
+a sign-in. The track SHALL keep the description after a page reload.
 
 #### Scenario: Link with a description
 
@@ -874,6 +873,23 @@ description SHALL give the same link as «Copy link for track».
 
 - **WHEN** the user opens «Share route» of the same track again, also after a page reload
 - **THEN** the field has the description that the user wrote
+
+### Requirement: One way to a link of a track
+
+«Share route…» SHALL be the only menu item that gives a link to one track. The item SHALL be in the menu of the track in
+the track list, in the «Share» menu of the track card and in the «Share track» menu of the editor. The item SHALL open
+the same dialog in each place, and the link SHALL carry the photos that the dialog shows. The item SHALL NOT select the
+track, SHALL NOT close the track list and SHALL NOT end the editing of the line.
+
+#### Scenario: Share from the track list
+
+- **WHEN** the list has two tracks and the user copies a link in «Share route…» of the menu of one of them
+- **THEN** the link holds that track only, with its photos, and the track list stays open
+
+#### Scenario: Share from the editor
+
+- **WHEN** the line of a track is in editing and the user copies a link in «Share route…» of the menu «Share track»
+- **THEN** the link holds the track with its photos, and the line stays in editing
 
 ### Requirement: Route panel of a link
 

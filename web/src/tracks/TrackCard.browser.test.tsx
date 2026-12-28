@@ -206,7 +206,7 @@ describe('Track card', () => {
         const items = page.getByRole('menu').getByRole('menuitem');
         await expect
             .poll(() => items.elements().map((item) => item.textContent))
-            .toEqual(['Share route…', 'Save as GPX', 'Save as KML', 'Copy link for track']);
+            .toEqual(['Share route…', 'Save as GPX', 'Save as KML']);
         await userEvent.keyboard('{Escape}');
         await trackCard().getByRole('button', { name: 'Profile' }).click();
         await expect.element(page.getByTestId('elevation-profile')).toBeVisible();
