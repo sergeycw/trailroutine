@@ -260,9 +260,18 @@ export async function openTracks(page: Page) {
     } catch {
         return;
     }
-    if ((await button.getAttribute('aria-expanded')) !== 'true') {
-        await button.click();
-    }
+    // The panel of a shared route takes the place of the top bar when the track of the link is loaded. This can occur
+    // after the check above and before the click, and a step without its own timeout then waits for the button until the
+    // end of the test. There is no list to open behind the panel: closeSharedRoute, then openTracks, if a test needs it
+    const sharedRoute = page.getByRole('complementary', { name: 'Shared route' });
+    await expect(async () => {
+        if (await sharedRoute.count()) {
+            return;
+        }
+        if ((await button.getAttribute('aria-expanded', { timeout: 5_000 })) !== 'true') {
+            await button.click({ timeout: 5_000 });
+        }
+    }).toPass({ timeout: 30_000 });
 }
 
 // A link to one route opens the panel of the route in the place of the top bar (src/shared-route): the tests that check
