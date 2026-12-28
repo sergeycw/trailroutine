@@ -9,6 +9,9 @@ const SITE = 'https://trailroutine.com';
 const TBILISI = 'RAoCEAESNgoKTXRhdHNtaW5kYRIQCgbele0B0gMSBorn_gHzAhoWCICZ7QEQluT-ARoKGghUViB0b3dlcg==';
 const VIEW = '#m=15/41.692/44.788&l=O';
 
+// the tests start on the page of the route from the link: the list would close it
+test.use({ tracksOpen: false });
+
 test('Work without a sign-in', async ({ page, network }) => {
     await page.goto(`./${VIEW}&nktk=${TBILISI}`);
     await expect(routePage(page).getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
@@ -44,6 +47,7 @@ test('Save before a sign-in with Google', async ({ page, network }) => {
 
 test('Privacy page from the sign-in window', async ({ page, context }) => {
     await page.goto(`./${VIEW}`);
+    await openTracks(page);
     await page.getByTestId('account-row').getByRole('button', { name: 'Sign in' }).click();
     const opened = context.waitForEvent('page');
     await page.getByTestId('sign-in').getByRole('link', { name: 'Privacy' }).click();

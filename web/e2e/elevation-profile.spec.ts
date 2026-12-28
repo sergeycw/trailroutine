@@ -45,7 +45,7 @@ test('Профиль трека', async ({ page, network }) => {
 
 test('Профиль отрезка', async ({ page, network }) => {
     await page.goto(VIEW);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await page.getByRole('button', { name: 'New track' }).first().click();
     for (const offset of [START, FINISH]) {
         const point = await mapPoint(page, offset);

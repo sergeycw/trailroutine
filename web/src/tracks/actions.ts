@@ -48,7 +48,7 @@ export interface TrackActionsDeps {
     // draws the picture of a link for messengers; without it a card has only the texts
     drawCard?: DrawCard;
     // opens the page of one loaded route (route-page/controller.ts); without it the track is only on the map
-    openPage?: (trackId: string, fit: boolean) => void;
+    openPage?: (trackId: string, fit: boolean, inPlace: boolean) => void;
 }
 
 // Elevation wait for «Save as GPX» (an agent decision, design trim-track-menus): the API usually responds in a fraction
@@ -111,7 +111,8 @@ export function createTrackActions({
     // tracks whose GPX waits for the elevation API: a second press on «Save as GPX» does not give a second file
     const savingGpx = new Set<string>();
 
-    async function load(data: Promise<GeoData[]>, fitView = false): Promise<Track[]> {
+    // inPlace: `open` in src/route-page/controller.ts
+    async function load(data: Promise<GeoData[]>, fitView = false, inPlace = false): Promise<Track[]> {
         state().changeLoadingTracks(1);
         try {
             const { tracks, messages } = prepareImport(await data);
@@ -124,7 +125,7 @@ export function createTrackActions({
             // map
             const free = !isPageHidden(state());
             if (added.length === 1 && added[0].visible && free) {
-                openPage(added[0].id, fitView);
+                openPage(added[0].id, fitView, inPlace);
                 return added;
             }
             const bounds = fitView ? trackBounds(added) : null;
@@ -309,6 +310,7 @@ export function createTrackActions({
                 Promise.all(params.map(([key, values]) => loadTrackParam(key, values, sources))).then((loaded) =>
                     loaded.flat(),
                 ),
+                fitView,
                 fitView,
             ),
         // new track from the visible ones: their segments and points, the name of the first visible track (the old

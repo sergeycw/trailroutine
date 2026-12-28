@@ -26,19 +26,49 @@ function paramOf(name: string) {
 const TBILISI = 'RAoCEAESNgoKTXRhdHNtaW5kYRIQCgbele0B0gMSBorn_gHzAhoWCICZ7QEQluT-ARoKGghUViB0b3dlcg==';
 
 async function track(page: import('@playwright/test').Page, name: string) {
-    await openTracks(page);
-    return page.getByRole('list', { name: 'Tracks' }).getByRole('button', { name, exact: true });
+    const row = page.getByRole('list', { name: 'Tracks' }).getByRole('button', { name, exact: true });
+    // the page of a loaded route can open after openTracks and take the place of the list: then go back again
+    await expect(async () => {
+        await openTracks(page);
+        await expect(row).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    return row;
 }
 
 test('Ссылка на хранилище', async ({ page, network }) => {
     const key = paramOf('nktl');
     network.storage.set(key, TBILISI);
+    // the page of the route opens, openTracks goes back to the map
     await page.goto(`./#l=O&nktl=${key}`);
-    await backToMap(page);
     await expect(await track(page, 'Mtatsminda')).toBeVisible();
     await expect.poll(() => new URL(page.url()).hash).not.toContain('nktl');
     // without m= in the address the map shows the full track: a view near Tbilisi
     await expect.poll(() => new URL(page.url()).hash).toMatch(/^#l=O&m=\d+(\.\d+)?\/41\.69\d+\/44\.78\d+$/);
+});
+
+// The scenarios of the spec route-page with the history of a real browser; route-page/controller.test.ts has the cases
+test.describe('page of a route in the browser history', () => {
+    // the fixture must not go back to the map after the reload
+    test.use({ tracksOpen: false });
+
+    test('Forward to the page and reload of an own page', async ({ page }) => {
+        const map = './#m=12/41.7/44.8&l=O';
+        await page.goto(`${map}&nktk=${TBILISI}`);
+        await expect(routePage(page)).toBeVisible();
+        await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/r\/[\w-]{22}$/);
+        const address = page.url();
+        await page.goBack();
+        await expect(routePage(page)).toHaveCount(0);
+        await expect.poll(() => new URL(page.url()).hash).toMatch(/m=12\/41\.70*\/44\.80*/);
+        await page.goForward();
+        await expect(routePage(page)).toBeVisible();
+        expect(page.url()).toBe(address);
+        await page.reload();
+        await expect(routePage(page).getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+        expect(page.url()).toBe(address);
+        await openTracks(page);
+        await expect(page.getByRole('list', { name: 'Tracks' }).getByRole('listitem')).toHaveCount(1);
+    });
 });
 
 test('Трек в адресе', async ({ page, network }) => {

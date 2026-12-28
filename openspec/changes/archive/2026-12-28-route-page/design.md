@@ -23,7 +23,8 @@ The map stays mounted and full size, and the page covers its left part (or its l
 - Map to page: the app writes the map view into the current entry and pushes a new one.
 - Page to page (a click on another line) and a new key: the app replaces the entry. So one Back always returns to the map.
 - Page to map: the app calls `history.back()` when the page was pushed from the map; otherwise it replaces the entry. The view comes from `m=` of the entry. Layers stay as they are now: a person who changed the basemap on the page does not lose it.
-- Edit: the app replaces the entry with the map address. `Done` pushes the page.
+- Edit: the app replaces the entry with the map address. After `Done` the page takes the same entry again.
+- An old link (`#nktl=`, `nktk=`) without `m=`: the page replaces the entry, as at a start on `/r/<key>`. Nobody saw a map before it, so the way back shows the map with the route.
 
 While the router still calculates a leg, the key is not final. The page opens at once, and its entry gets `/r/<key>` when the last leg is ready.
 

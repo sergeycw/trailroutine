@@ -69,14 +69,19 @@ export function createRoutePage(deps: RoutePageDeps) {
     }
 
     // fit: the map goes to the route, because the page covers a part of the map
-    function open(trackId: string, fit = true) {
+    // inPlace: a link without a view, there is no position of the map to go back to
+    function open(trackId: string, fit = true, inPlace = false) {
         const track = findTrack(trackId);
         if (!track) {
             return;
         }
         // before the page, so the address is ready at once
         setLink(track);
-        state().openRoutePage(trackId);
+        if (inPlace) {
+            address.openInPlace(() => state().openRoutePage(trackId));
+        } else {
+            state().openRoutePage(trackId);
+        }
         const bounds = fit ? trackBounds([track]) : null;
         if (bounds) {
             state().requestBounds(bounds);

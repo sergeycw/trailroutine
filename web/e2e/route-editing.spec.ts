@@ -45,7 +45,7 @@ async function kilometers(page: Page) {
 
 test('Новый трек', async ({ page, network }) => {
     await page.goto(VIEW);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await chooseActivity(page, 'Hiking');
     await page.getByRole('button', { name: 'New track' }).first().click();
     await clickMap(page, START);

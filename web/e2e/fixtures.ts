@@ -296,8 +296,9 @@ export interface MapOffset {
     dy: number;
 }
 
+// `main`: the card for messengers draws its own hidden map outside of it (src/share-card/draw.ts)
 export async function mapPoint(page: Page, { dx, dy }: MapOffset) {
-    const box = await page.locator('.maplibregl-canvas').boundingBox();
+    const box = await page.locator('main .maplibregl-canvas').boundingBox();
     if (!box) {
         throw new Error('нет холста карты');
     }

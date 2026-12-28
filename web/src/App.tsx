@@ -272,7 +272,7 @@ export function App({
             store,
             sources,
             // the page uses these actions, so it comes after them
-            openPage: (trackId, fit) => routePage.open(trackId, fit),
+            openPage: (trackId, fit, inPlace) => routePage.open(trackId, fit, inPlace),
             notify,
             location: () => window.location,
             writeClipboard,

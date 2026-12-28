@@ -1,5 +1,5 @@
-import { fetchElevations } from '@/elevation/api';
-import { type Elevation, type ProfileSamples, profileStats, sampleSegments } from '@/elevation/profile';
+import { type Elevation, type ProfileSamples, profileStats } from '@/elevation/profile';
+import { sampledElevations } from '@/elevation/sampled';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import type { TrackData } from '@/tracks/model';
 import type { TrackSources } from '@/tracks/sources';
@@ -14,7 +14,7 @@ export type CardTrack = Pick<TrackData, 'name' | 'segments' | 'color' | 'descrip
 
 export interface CardProfile {
     samples: ProfileSamples;
-    values: Elevation[];
+    values: readonly Elevation[];
 }
 
 export type DrawCard = (track: CardTrack, profile: CardProfile | null, signal: AbortSignal) => Promise<Blob>;
@@ -80,12 +80,10 @@ export function createRouteCards(deps: {
     let last: Prepared | null = null;
 
     async function loadProfile(track: CardTrack): Promise<CardProfile | null> {
-        const samples = sampleSegments(track.segments);
-        const values = await fetchElevations(
-            samples.points,
-            { fetch: sources.fetch, url: sources.elevationsServer },
-            AbortSignal.timeout(limits.elevations),
-        );
+        const { samples, values } = await sampledElevations(track.segments, {
+            fetch: sources.fetch,
+            url: sources.elevationsServer,
+        });
         return values.some((value) => value !== null) ? { samples, values } : null;
     }
 

@@ -106,25 +106,20 @@ async function kilometers(page: Page) {
     return Number.parseFloat(text ?? '');
 }
 
-// A click on the line opens the page of the track, «Edit» of its page starts the edit (design selected-track-card). The click
-// is caught from the drawn frame: right after the track loads, the frame can be missing, and the click then clears
-// the selection
-async function startEditing(page: Page, at: MapOffset) {
-    await expect(async () => {
-        // on a slow runner the panel opens after the 1 s wait of the previous try: the page is gone then, and a new
-        // search for its «Edit» would never end
-        if ((await page.getByTestId('edit-panel').count()) === 0) {
-            await clickMap(page, at);
-            await routePage(page).getByRole('button', { name: 'Edit', exact: true }).click({ timeout: 1000 });
-        }
-        await expect(page.getByTestId('edit-panel')).toBeVisible({ timeout: 1000 });
-    }).toPass();
+// «Edit» of the menu of the list: the page of the track would move the map, and the points are places of VIEW
+async function startEditing(page: Page) {
+    await openTracks(page);
+    await page.getByRole('button', { name: /^Actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await expect(page.getByTestId('edit-panel')).toBeVisible();
+    // a hit on a point of the line comes from the drawn frame: let the map draw the points
+    await page.waitForTimeout(800);
 }
 
 // Track START–MIDDLE–FINISH, routed with «Hiking»; the drawing is finished, the editing continues
 async function drawRouted(page: Page) {
     await page.goto(VIEW);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await chooseActivity(page, 'Hiking');
     await page.getByRole('button', { name: 'New track' }).first().click();
     for (const point of [START, MIDDLE, FINISH]) {
@@ -142,10 +137,13 @@ test('Перезагрузка после разреза', async ({ page, networ
     await chooseActivity(page, 'Off: straight lines');
     await expect.poll(() => saved(page)).toEqual([{ legs: [['routed'], ['routed']], points: [] }]);
     await page.reload();
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     // routing is off, but a drag of the end of the second half goes to the engine: its markup is a route
     const loads = network.engineLoads;
-    await startEditing(page, FINISH);
+    await startEditing(page);
+    // the edit starts with the first half; a click on the second half moves it there
+    await clickMap(page, FINISH);
+    await page.waitForTimeout(800);
     await dragMap(page, FINISH, { dx: 140, dy: 80 });
     await expect.poll(() => network.engineLoads).toBe(loads + 1);
     await expect.poll(() => saved(page)).toEqual([{ legs: [['routed'], ['routed']], points: [] }]);
@@ -168,7 +166,7 @@ test('Ссылка после склейки', async ({ page, context, browser, 
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     // Join from the end of the first segment to the start of the second
-    await startEditing(page, START);
+    await startEditing(page);
     await clickMap(page, FINISH, 'right');
     await menuItem(page, 'Join');
     await clickMap(page, SECOND_START);
@@ -223,7 +221,7 @@ test('Точка трека', async ({ page }) => {
     await page.keyboard.press('Enter');
     await expect.poll(() => saved(page)).toEqual([{ legs: [['routed', 'routed']], points: ['Pass'] }]);
     await page.reload();
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await expect(async () => {
         await clickMap(page, SPOT);
         await expect(page.getByTestId('map-menu').getByText('Pass', { exact: true })).toBeVisible({ timeout: 1000 });
@@ -241,7 +239,7 @@ test('Долгое нажатие', async ({ browser, browserName, network }) =>
         await phone.addInitScript(() => localStorage.setItem('nakarte-web:routing-activity', ''));
         const page = await phone.newPage();
         await page.goto(VIEW);
-        await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+        await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
         await page.getByRole('button', { name: 'New track' }).first().tap();
         const points = [
             { x: 120, y: 520 },
@@ -278,6 +276,7 @@ test('Долгое нажатие', async ({ browser, browserName, network }) =>
         await page.waitForTimeout(500);
         await expect(routePage(page)).toBeVisible();
         await expect(page.getByTestId('map-menu')).toHaveCount(0);
+        await backToMap(page);
         // a long press on the empty map: the menu stays after the finger is released, and the name field that opens
         // from it stays after the compatibility events of the tap
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 640 }] });
@@ -288,7 +287,8 @@ test('Долгое нажатие', async ({ browser, browserName, network }) =>
         await page.waitForTimeout(500);
         await expect(page.getByRole('textbox', { name: 'Point name' })).toBeFocused();
         await page.getByRole('button', { name: 'Camp' }).tap();
-        await expect.poll(async () => (await saved(page))?.[0].points).toEqual(['Camp']);
+        // no track is selected after the way back from the page, so the point goes to a track of its own
+        await expect.poll(async () => (await saved(page))?.flatMap((track) => track.points)).toEqual(['Camp']);
         await expect(page.getByTestId('edit-panel')).toHaveCount(0);
     } finally {
         await phone.close();
