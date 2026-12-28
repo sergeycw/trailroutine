@@ -56,7 +56,11 @@ const commonsPages = (photos: RoutePhoto[]) =>
                 mime: 'image/jpeg',
                 url: `https://upload.wikimedia.org/wikipedia/commons/${file}`,
                 thumburl: TILE_FIXTURE_URL,
-                extmetadata: { Artist: { value: author }, LicenseShortName: { value: licence } },
+                extmetadata: {
+                    Artist: { value: author },
+                    LicenseShortName: { value: licence },
+                    Categories: { value: 'Views of the valley' },
+                },
             },
         ],
     }));
@@ -185,11 +189,20 @@ describe('Choice of photos for a shared route', () => {
         expect(await photosOfLink(service, key)).toEqual(['Omalo', 'Tower', 'Dartlo']);
     });
 
-    test('Fewer than three photos', async () => {
-        const service = found(PHOTOS.slice(0, 2));
+    test('One good photo', async () => {
+        const service = found(PHOTOS.slice(0, 1));
         const key = await openDialog(service);
-        // the second request goes out after the first answer is in the dialog
-        await expect.poll(() => service.searches.length, { timeout: 5000 }).toBeGreaterThan(1);
+        const photos = dialog().getByRole('list', { name: 'Photos nearby' });
+        await expect.element(photos.getByRole('button', { name: 'Remove Omalo' })).toBeVisible();
+        expect(await photosOfLink(service, key)).toEqual(['Omalo']);
+    });
+
+    test('No good photo', async () => {
+        const drop = { file: 'a/ab/Alpacas.jpg', lat: 42.36, lng: 45.63, author: 'Ann', licence: 'CC BY 4.0' };
+        const service = found([drop]);
+        const key = await openDialog(service);
+        await expect.poll(() => service.searches.length).toBe(1);
+        await expect.poll(() => dialog().getByRole('status').query()).toBeNull();
         expect(dialog().getByRole('list', { name: 'Photos nearby' }).query()).toBeNull();
         expect(await photosOfLink(service, key)).toBeUndefined();
     });
