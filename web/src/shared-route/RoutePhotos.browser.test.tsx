@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
-import { P, trackCard } from '@/test/map-events';
+import { editTrack, P, trackCard } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles, TILE_FIXTURE_URL } from '@/test/tiles';
 import type { TrackData } from '@/tracks/model';
@@ -135,6 +135,43 @@ async function photosOfLink({ stored }: ReturnType<typeof backend>, key: () => s
     await expect.poll(() => stored.has(key())).toBe(true);
     return names(parseNktk(stored.get(key()) ?? '')[0].photos);
 }
+
+describe('One way to a link of a track', () => {
+    test('Share from the track list', async () => {
+        const service = found(PHOTOS);
+        let clipboard = '';
+        const other = saveNktk({ ...ROUTE, name: 'Other' });
+        await renderApp(tiles, `#l=O&nktk=${saveNktk(ROUTE)}/${other}`, {
+            fetch: service.fetch,
+            writeClipboard: async (text) => {
+                clipboard = await text;
+            },
+        });
+        await page.getByRole('button', { name: 'Actions for Omalo → Dartlo' }).click();
+        await page.getByRole('menuitem', { name: 'Share route…' }).click();
+        await expect.element(dialog().getByRole('list', { name: 'Photos nearby' })).toBeVisible();
+        expect(await photosOfLink(service, () => clipboard.slice(-22))).toEqual(NAMES);
+        expect(parseNktk(service.stored.get(clipboard.slice(-22)) ?? '')).toHaveLength(1);
+        await expect.element(page.getByTestId('track-list')).toBeVisible();
+    });
+
+    test('Share from the editor', async () => {
+        const service = found(PHOTOS);
+        let clipboard = '';
+        const { map } = await renderApp(tiles, `#l=O&nktk=${saveNktk(ROUTE)}`, {
+            fetch: service.fetch,
+            writeClipboard: async (text) => {
+                clipboard = await text;
+            },
+        });
+        await editTrack(map, LINE[1]);
+        await page.getByRole('button', { name: 'Share track' }).click();
+        await page.getByRole('menuitem', { name: 'Share route…' }).click();
+        await expect.element(dialog().getByRole('list', { name: 'Photos nearby' })).toBeVisible();
+        expect(await photosOfLink(service, () => clipboard.slice(-22))).toEqual(NAMES);
+        await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
+    });
+});
 
 describe('Choice of photos for a shared route', () => {
     test('Author removes a photo', async () => {

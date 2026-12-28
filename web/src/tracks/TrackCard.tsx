@@ -2,12 +2,7 @@ import { EllipsisIcon, MountainIcon, PencilIcon, Share2Icon, Trash2Icon, XIcon }
 import { useEffect, useState } from 'react';
 import { SaveBookmark, SaveRow, useInAccount } from '@/account/SaveInCard';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { useElevationProfile } from '@/elevation/context';
 import type { TrackStats } from '@/elevation/controller';
@@ -144,8 +139,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                         Share
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-auto">
-                        <DropdownMenuItem onClick={() => setSharing(true)}>Share route…</DropdownMenuItem>
-                        <TrackExportItems track={track} />
+                        <TrackExportItems track={track} onShare={() => setSharing(true)} />
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <DropdownMenu>
