@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { buildCatalog } from './catalog';
 import {
+    COLUMN_OVERLAYS,
     DEFAULT_PINS,
     derivePins,
+    isColumnButton,
     isPinnableOverlay,
     normalizeOverlayPins,
     normalizePins,
@@ -88,24 +90,30 @@ describe('Pinned overlays', () => {
         expect(heatmaps.filter(isPinnableOverlay)).toEqual([]);
     });
 
+    test('Mountain shade has a button of the column and no pin', () => {
+        expect(COLUMN_OVERLAYS).toEqual(['Sh']);
+        expect(isColumnButton('Sh')).toBe(true);
+        expect(isPinnableOverlay('Sh')).toBe(false);
+    });
+
     test('Overlay pin limit', () => {
         const one = toggleOverlayPin([], 'Wh');
         expect(one).toEqual(['Wh']);
         // the order of the list, not the order of the presses
-        const two = toggleOverlayPin(one, 'Sh');
-        expect(two).toEqual(['Sh', 'Wh']);
+        const two = toggleOverlayPin(one, 'Ct');
+        expect(two).toEqual(['Ct', 'Wh']);
         expect(two).toHaveLength(OVERLAY_PINS_MAX);
         // the same array: the settings are not written again
-        expect(toggleOverlayPin(two, 'Ct')).toBe(two);
+        expect(toggleOverlayPin(two, 'Gh')).toBe(two);
         // no minimum, unlike the basemaps
-        expect(toggleOverlayPin(toggleOverlayPin(two, 'Sh'), 'Wh')).toEqual([]);
+        expect(toggleOverlayPin(toggleOverlayPin(two, 'Ct'), 'Wh')).toEqual([]);
         const none: readonly string[] = [];
-        for (const code of ['Sa', 'Np', 'Of', 'nothing']) expect(toggleOverlayPin(none, code)).toBe(none);
+        for (const code of ['Sa', 'Sh', 'Np', 'Of', 'nothing']) expect(toggleOverlayPin(none, code)).toBe(none);
     });
 
     test('stored pins: only overlays with a pin, in the order of the list, 2 at most', () => {
         expect(normalizeOverlayPins([])).toEqual([]);
-        expect(normalizeOverlayPins(['Ot', 'Sr', 'Of', 'Wh', 'Sh', 'Sh'])).toEqual(['Sh', 'Wh']);
+        expect(normalizeOverlayPins(['Ot', 'Sr', 'Of', 'Wh', 'Sh', 'Ct', 'Ct'])).toEqual(['Ct', 'Wh']);
     });
 });
 

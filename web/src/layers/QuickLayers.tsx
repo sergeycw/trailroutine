@@ -16,16 +16,18 @@ import { cn } from '@/lib/utils';
 import { useAppStore } from '@/state/context';
 import { savedSelection } from '@/state/store';
 import type { LayerDef } from './catalog';
-import { QUICK_OVERLAY_GROUPS, type QuickLayerGroup, quickTarget } from './quick-layers';
+import { COLUMN_OVERLAYS, QUICK_OVERLAY_GROUPS, type QuickLayerGroup, quickTarget } from './quick-layers';
 import { DEFAULT_SELECTION } from './selection';
 import { isListed, type LayerSettings } from './settings';
 
 // Quick layers on the right (design layer-thumbnails, design pinned-basemaps): the circles of the pinned basemaps, the
-// Strava heatmap button, the buttons of the pinned overlays (design pinned-overlays) and the dated imagery button. They are the choice of one click; all layers are in the list of
-// the All layers button in LayerSwitcher (design layers-one-list: before, each button had a menu under a badge, design
-// quick-layer-menus).
+// Strava heatmap button, the mountain shade button (design shade-always-pinned), the buttons of the pinned overlays
+// (design pinned-overlays) and the dated imagery button. They are the choice of one click; all layers are in the list
+// of the All layers button in LayerSwitcher (design layers-one-list: before, each button had a menu under a badge,
+// design quick-layer-menus).
 
-// Overlay button icons by the first code of a group in QUICK_OVERLAY_GROUPS or by a code of PINNABLE_OVERLAYS. Icons
+// Overlay button icons by the first code of a group in QUICK_OVERLAY_GROUPS or by a code of COLUMN_OVERLAYS or
+// PINNABLE_OVERLAYS. Icons
 // instead of previews: overlay tiles are transparent
 const OVERLAY_ICONS: Record<string, ComponentType> = {
     Sa: FlameIcon,
@@ -160,14 +162,15 @@ function QuickOverlay({ group }: { group: QuickLayerGroup }) {
     );
 }
 
-// The button of a pinned overlay is its check box of All layers (design pinned-overlays): only the pin adds or removes
-// the button, and the pin does not turn the overlay on or off
-export function QuickPinnedOverlays() {
+// The permanent overlay buttons come first (COLUMN_OVERLAYS, design shade-always-pinned), then the pinned ones. A button
+// is the check box of its overlay in All layers (design pinned-overlays): only the pin adds or removes a pinned button,
+// and the pin does not turn the overlay on or off
+export function QuickOverlayButtons() {
     const layers = useAppStore((state) => state.layers);
     const pinned = useAppStore((state) => state.settings.pinnedOverlays);
     const enabled = useAppStore((state) => state.selection.overlays);
     const toggleOverlay = useAppStore((state) => state.toggleOverlay);
-    return pinned.flatMap((code) => {
+    return [...COLUMN_OVERLAYS, ...pinned].flatMap((code) => {
         const layer = layers.get(code);
         const Icon = OVERLAY_ICONS[code];
         if (!layer || !Icon) {

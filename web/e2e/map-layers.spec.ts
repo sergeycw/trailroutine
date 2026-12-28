@@ -99,13 +99,13 @@ test('Список слоёв', async ({ page }) => {
     const switcher = await openSwitcher(page);
     await switcher.getByText('Configure layers').click();
     const dialog = page.getByRole('dialog');
-    // the 36 catalog layers without the five buttons of the column (design custom-bases-in-list)
-    await expect(dialog.getByRole('checkbox')).toHaveCount(31);
+    // the 36 catalog layers without the six buttons of the column (design custom-bases-in-list)
+    await expect(dialog.getByRole('checkbox')).toHaveCount(30);
     await expect(dialog.getByRole('checkbox').first()).toHaveAccessibleName('Tracestrack Topo');
-    for (const title of ['Wikimapia', 'Soviet topo maps grid']) {
+    for (const title of ['Wikimapia', 'Soviet topo maps grid', 'Mountain shade']) {
         await expect(dialog.getByText(title, { exact: true })).toHaveCount(0);
     }
-    await expect(dialog.getByText('Mountain shade')).toBeVisible();
+    await expect(dialog.getByText('Contour lines')).toBeVisible();
 });
 
 test('Ссылка со слоями', async ({ page, network }) => {

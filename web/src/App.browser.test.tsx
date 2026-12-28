@@ -379,7 +379,7 @@ describe('Groups of the right column', () => {
         const heatmap = page.getByRole('button', { name: 'Strava heatmap (all)', exact: true }).element();
         const capsule = heatmap.closest('.glass');
         const names = [...(capsule?.querySelectorAll('button') ?? [])].map((item) => item.getAttribute('aria-label'));
-        expect(names).toEqual(['Strava heatmap (all)', 'Satellite by date', 'All layers']);
+        expect(names).toEqual(['Strava heatmap (all)', 'Mountain shade', 'Satellite by date', 'All layers']);
     });
 });
 

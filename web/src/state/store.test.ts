@@ -212,19 +212,19 @@ describe('Pinned basemaps', () => {
 describe('Pinned overlays', () => {
     test('a pin changes neither the map nor the pinned basemaps', () => {
         const s = store('Tt');
+        s.getState().togglePin('Ot');
         s.getState().togglePin('Ct');
-        s.getState().togglePin('Sh');
-        expect(s.getState().settings.pinnedOverlays).toEqual(['Sh', 'Ct']);
+        expect(s.getState().settings.pinnedOverlays).toEqual(['Ct', 'Ot']);
         expect(s.getState().settings.pinned).toEqual(['Of', 'G', 'L']);
         expect(s.getState().selection.overlays).toEqual([]);
         const settings = s.getState().settings;
         // at the limit nothing changes, the settings are not written again
         s.getState().togglePin('Wh');
         expect(s.getState().settings).toBe(settings);
-        s.getState().toggleOverlay('Sh');
-        s.getState().togglePin('Sh');
-        expect(s.getState().settings.pinnedOverlays).toEqual(['Ct']);
-        expect(s.getState().selection.overlays).toEqual(['Sh']);
+        s.getState().toggleOverlay('Ct');
+        s.getState().togglePin('Ct');
+        expect(s.getState().settings.pinnedOverlays).toEqual(['Ot']);
+        expect(s.getState().selection.overlays).toEqual(['Ct']);
     });
 });
 
