@@ -355,12 +355,18 @@ describe('Saved routes', () => {
         expect(service.routes[1].name).toBe('Juta pass');
     });
 
-    test('Copy a link', async () => {
+    test('Share a saved route', async () => {
         const service = signedInService();
         const copied: string[] = [];
+        const photoSearches: string[] = [];
         const fetchFn = service.fetch(config.accountUrl, async (input, init) => {
-            if (String(input).startsWith(config.tracksStorageServer) && init?.method === 'POST') {
+            const url = String(input);
+            if (url.startsWith(config.tracksStorageServer) && init?.method === 'POST') {
                 return new Response('');
+            }
+            if (url.startsWith('https://commons.wikimedia.org/')) {
+                photoSearches.push(url);
+                return new Response(null, { status: 503 });
             }
             return noNetwork(input, init);
         });
@@ -372,10 +378,26 @@ describe('Saved routes', () => {
             },
         });
         await openSaved();
-        await routeMenu('Juta', 'Copy link');
+        await routeMenu('Juta', 'Share route…');
+        const dialog = page.getByRole('dialog', { name: 'Share route' });
+        await expect.element(dialog).toBeVisible();
+        await expect.poll(() => photoSearches.length).toBeGreaterThan(0);
+        expect(copied).toEqual([]);
+        await dialog.getByRole('button', { name: 'Copy link', exact: true }).click();
         await expect.poll(() => copied).toHaveLength(1);
         expect(copied[0]).toMatch(/\/r\/[\w-]{22}$/u);
         expect(trackCard().query()).toBeNull();
+        await expect.element(savedRow('Juta')).toBeInTheDocument();
+    });
+
+    test('A saved route does not load for sharing', async () => {
+        const service = signedInService();
+        await app(service, { signedIn: true });
+        await openSaved();
+        service.failures.set(`GET /routes/${service.routes[1].id}`, 'offline');
+        await routeMenu('Juta', 'Share route…');
+        await expect.element(page.getByText('Route not loaded', { exact: false })).toBeVisible();
+        expect(page.getByRole('dialog', { name: 'Share route' }).query()).toBeNull();
     });
 
     test('Undo a deletion', async () => {

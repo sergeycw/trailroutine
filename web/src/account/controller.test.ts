@@ -65,7 +65,6 @@ function setup(
         storage,
         session,
         stats: async () => ({ ascent: 100, descent: 50 }),
-        copyLinkOf: vi.fn(),
     });
     const [track] = store.getState().addTracks(options.tracks ?? [TRACK]);
     account.start(options.signInReturn ?? null, Promise.resolve());

@@ -2,8 +2,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { routeStats } from '@/routing/line';
 import type { AppStore } from '@/state/store';
 import { type NoticeAction, type Notify, trackBounds } from '@/tracks/actions';
-import { keptTracks, type SavedLink, type Track } from '@/tracks/model';
-import { ShareError, shareBody } from '@/tracks/share';
+import { keptTracks, type SavedLink, type Track, type TrackData } from '@/tracks/model';
 import {
     type AccountApi,
     AccountError,
@@ -45,7 +44,7 @@ export interface AccountState {
     dialog: AccountDialog | null;
     // the page goes to Google
     leaving: boolean;
-    // the route that loads for the map
+    // the route that loads for the map or for sharing
     opening: string | null;
 }
 
@@ -60,7 +59,6 @@ export interface AccountDeps {
     session: Storage | null;
     // the ascent of a track without the numbers of the router; the result is shared with the card
     stats: (segments: Track['segments']) => Promise<{ ascent: number } | null>;
-    copyLinkOf: (body: Promise<string>) => Promise<void>;
 }
 
 interface Deletion {
@@ -464,6 +462,33 @@ export function createAccount(deps: AccountDeps) {
         }
     }
 
+    // One route at a time; a failure gives a notice and null
+    async function loadRoute(route: SavedRoute): Promise<TrackData | null> {
+        if (state().opening) {
+            return null;
+        }
+        set({ opening: route.id });
+        const asked = epoch;
+        try {
+            const answer = await api.open(route.id);
+            const data = readRouteString(answer.nktk, answer.route.name);
+            if (asked !== epoch) {
+                return null;
+            }
+            if (!data) {
+                notify('This route does not open', 'error');
+            }
+            return data;
+        } catch (error) {
+            failed(error, 'Route not loaded');
+            return null;
+        } finally {
+            if (asked === epoch) {
+                set({ opening: null });
+            }
+        }
+    }
+
     return {
         store: account,
 
@@ -605,30 +630,17 @@ export function createAccount(deps: AccountDeps) {
                 show(existing);
                 return;
             }
-            if (state().opening) {
-                return;
-            }
-            set({ opening: route.id });
-            const asked = epoch;
-            try {
-                const answer = await api.open(route.id);
-                const data = readRouteString(answer.nktk, answer.route.name);
-                if (asked !== epoch) {
-                    return;
-                }
-                if (!data) {
-                    notify('This route does not open', 'error');
-                    return;
-                }
+            const data = await loadRoute(route);
+            if (data) {
                 const link = { id: route.id, nktk: routeString(data) };
                 show(store.getState().addTracks([{ ...data, saved: link }])[0]);
-            } catch (error) {
-                failed(error, 'Route not loaded');
-            } finally {
-                if (asked === epoch) {
-                    set({ opening: null });
-                }
             }
+        },
+
+        // The saved route for the dialog «Share route»: a track that is not on the map
+        routeToShare: async (route: SavedRoute): Promise<Track | null> => {
+            const data = await loadRoute(route);
+            return data && { ...data, id: route.id, color: data.color ?? 0, visible: true };
         },
 
         renameRoute: async (route: SavedRoute, name: string): Promise<AccountErrorCode | null> => {
@@ -648,23 +660,6 @@ export function createAccount(deps: AccountDeps) {
                 }
                 return errorCode(error);
             }
-        },
-
-        copyRouteLink: (route: SavedRoute) => {
-            const body = api.open(route.id).then(
-                ({ route: { name }, nktk }) => {
-                    const data = readRouteString(nktk, name);
-                    if (!data) {
-                        throw new ShareError('this route does not open');
-                    }
-                    return shareBody([{ ...data, id: route.id, color: data.color ?? 0, visible: true } as Track], true);
-                },
-                (error) => {
-                    sessionLost(error);
-                    throw new ShareError(errorCode(error) === 'OFFLINE' ? 'no connection' : 'the route did not load');
-                },
-            );
-            return deps.copyLinkOf(body);
         },
 
         deleteRoute: (route: SavedRoute) => {

@@ -10,7 +10,6 @@ import { prepareImport } from './import-result';
 import { loadFromUrl } from './import-url';
 import { loadTrackParam } from './links';
 import { type GeoData, geoData, keptTracks, type LatLng, type Track, type TrackColor, type Waypoint } from './model';
-import { parseNktkSequence } from './nktk';
 import { parseGeoFile } from './parsers';
 import type { RoutePhoto } from './photos';
 import { ShareError, shareBody, shareLink, storeTracks } from './share';
@@ -144,19 +143,19 @@ export function createTrackActions({
     }
 
     // One route has a short address with a card for messengers (share-card/); several tracks keep the link with the
-    // map view. route is null for several tracks; without it (a route of the account) the track comes from the body.
-    async function makeLink(body: string, route?: Track | null): Promise<string> {
+    // map view: their route is null.
+    async function makeLink(body: string, route: Track | null): Promise<string> {
         const key = await storeTracks(body, sources);
         if (route === null) {
             return shareLink(location(), key);
         }
-        await cards.attach(key, route ?? parseNktkSequence(body)[0]);
+        await cards.attach(key, route);
         return shortLink(location().origin, key);
     }
 
-    // The body can come later (a route of the account loads first), but the clipboard gets its promise at once: Safari
-    // accepts a write only in the task of the press
-    async function copyBody(body: Promise<string>, route?: Track | null) {
+    // The link comes after an upload, but the clipboard gets its promise at once: Safari accepts a write only in the
+    // task of the press
+    async function copyBody(body: Promise<string>, route: Track | null) {
         const link = body.then((text) => makeLink(text, route));
         let clipboard: Promise<void>;
         try {
@@ -423,7 +422,6 @@ export function createTrackActions({
         // photos of Commons near the line for the dialog «Share route»: gives the whole list at each new photo
         findPhotos: (track: Track, onFound: (photos: RoutePhoto[]) => void, signal: AbortSignal) =>
             findPhotos(track.segments, { fetch: sources.fetch, onFound, signal }),
-        copyLinkOf: (body: Promise<string>) => copyBody(body),
         // the dialog «Share route» opens: the picture of the card starts before the press of its button
         prepareCard: (track: Track) => cards.prepare(track),
         copyAllLink: () => copyLink(kept()),

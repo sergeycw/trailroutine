@@ -340,7 +340,6 @@ export function App({
             storage: localStorageOrNull(),
             session: sessionStorageOrNull(),
             stats: elevationProfile.stats,
-            copyLinkOf: trackActions.copyLinkOf,
         }),
     );
     useEffect(() => account.start(signInReturn, restored.promise), [account, signInReturn, restored]);
