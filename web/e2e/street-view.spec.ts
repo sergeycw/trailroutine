@@ -50,7 +50,7 @@ test('Старая ссылка n=', async ({ page, network }) => {
 
 test('Удалённый провайдер', async ({ page, network }) => {
     await page.goto(`${VIEW}&n2=wmc`);
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('main .maplibregl-canvas')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Street View', exact: true })).toHaveAttribute(
         'aria-pressed',
         'false',

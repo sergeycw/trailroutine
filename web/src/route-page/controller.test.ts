@@ -306,6 +306,21 @@ describe('Address of the page', () => {
         ctx.end();
     });
 
+    test('Back arrow after a link without a view: one entry, the map with the route', async () => {
+        const ctx = setup({ tracks: [route()] });
+        ctx.page.open(ctx.tracks[0].id, true, true);
+        expect(ctx.win.url()).toBe(`/r/${ctx.track(ctx.tracks[0].id).link?.key}`);
+        expect(ctx.win.entries).toHaveLength(1);
+        ctx.page.close();
+        await settle(10);
+        expect(ctx.win.url()).toMatch(/^\/#m=/u);
+        expect(ctx.win.entries).toHaveLength(1);
+        // the next page is again above the map
+        ctx.page.open(ctx.tracks[0].id);
+        expect(ctx.win.entries).toHaveLength(2);
+        ctx.end();
+    });
+
     test('the page of another route takes the entry of the first', () => {
         const ctx = setup({ tracks: [route('A'), route('B')] });
         ctx.page.open(ctx.tracks[0].id);

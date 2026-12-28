@@ -52,6 +52,8 @@ export function createPageAddress({
     let onPage = startsOnPage;
     // history.back() is asynchronous: until its popstate, the current entry is still the page
     let goingBack = false;
+    // the next page takes the entry of the map: a link without a view, whose map nobody saw
+    let inPlace = false;
 
     function entry(): Entry | null {
         const state = win.history.state as Partial<Entry> | null;
@@ -77,10 +79,14 @@ export function createPageAddress({
         const key = pageKey(page);
         if (!onPage && !(current?.load === load && current.page === null)) {
             lastMapHash = win.location.hash;
-            win.history.replaceState(null, '', mapUrl(state));
             onPage = true;
             // a route that is still in calculation has no address yet: the entry keeps the address of the map
             const url = key ? `/r/${key}` : mapUrl(state);
+            if (inPlace) {
+                win.history.replaceState({ page: id, load, pushed: false } satisfies Entry, '', url);
+                return;
+            }
+            win.history.replaceState(null, '', mapUrl(state));
             win.history.pushState({ page: id, load, pushed: true } satisfies Entry, '', url);
             return;
         }
@@ -163,6 +169,12 @@ export function createPageAddress({
                 win.removeEventListener('popstate', onPopState);
                 unsubscribe();
             };
+        },
+        // opens a page as the start of the app on /r/<key> does: the way back shows the map with the route
+        openInPlace(open: () => void) {
+            inPlace = true;
+            open();
+            inPlace = false;
         },
         // the part of the map address after `#`, also while the page covers it
         mapHash: () => (onPage ? `#${mapHash(store.getState(), lastMapHash)}` : win.location.hash),
