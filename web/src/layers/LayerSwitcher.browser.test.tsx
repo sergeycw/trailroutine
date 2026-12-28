@@ -302,7 +302,8 @@ describe('Единый вид меню', () => {
 });
 
 // The buttons of the column: the
-// first three are the circles, then the heatmap button and the dated imagery button (design custom-bases-in-list)
+// first three are the circles, then the heatmap button, the mountain shade button and the dated
+// imagery button (design custom-bases-in-list, design shade-always-pinned)
 function columnButtons() {
     const group = page.getByRole('group', { name: 'Quick layers' }).element();
     return [...group.querySelectorAll('button[aria-pressed]')];
@@ -431,17 +432,31 @@ describe('Переключатели оверлеев справа', () => {
                 'Google Map',
                 'Google Satellite',
                 'Strava heatmap (all)',
+                'Mountain shade',
                 'Satellite by date',
             ]);
     });
 
-    test('Отмывки в столбце нет', async () => {
+    test('Mountain shade button', async () => {
         const { map } = await renderApp(tiles);
-        await expect.poll(names).toHaveLength(3);
-        expect(page.getByRole('button', { name: /^Mountain shade/ }).elements()).toHaveLength(0);
-        const switcher = await openSwitcher();
-        await switcher.getByRole('checkbox', { name: /^Mountain shade/ }).click();
+        const button = page.getByRole('button', { name: 'Mountain shade', exact: true });
+        await expect.element(button).toHaveAttribute('aria-pressed', 'false');
+        await button.click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sh']);
+        await expect.element(button).toHaveAttribute('aria-pressed', 'true');
+        await button.click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
+    });
+
+    test('The button of Mountain shade always stays', async () => {
+        await renderApp(tiles);
+        const switcher = await openSwitcher();
+        await expect.element(switcher.getByRole('checkbox', { name: /^Mountain shade/ })).toBeVisible();
+        expect(switcher.getByRole('button', { name: 'Pin Mountain shade' }).elements()).toHaveLength(0);
+        await switcher.getByText('Configure layers').click();
+        const dialog = page.getByRole('dialog');
+        await expect.element(dialog.getByRole('checkbox').first()).toBeVisible();
+        expect(dialog.getByText('Mountain shade').elements()).toHaveLength(0);
     });
 });
 
@@ -579,7 +594,7 @@ describe('Pinned basemaps', () => {
 });
 
 describe('Pinned overlays', () => {
-    // the buttons under the circles: the heatmap, the pinned overlays, the dated imagery
+    // the buttons under the circles: the heatmap, the mountain shade, the pinned overlays, the dated imagery
     const capsule = () =>
         columnButtons()
             .filter((button) => !button.querySelector('img'))
@@ -588,17 +603,19 @@ describe('Pinned overlays', () => {
     test('Pin an overlay', async () => {
         const { map } = await renderApp(tiles);
         const switcher = await openSwitcher();
-        const pin = switcher.getByRole('button', { name: 'Pin Mountain shade' });
+        const pin = switcher.getByRole('button', { name: 'Pin Contour lines' });
         await pin.click();
         await expect.element(pin).toHaveAttribute('aria-pressed', 'true');
-        await expect.poll(capsule).toEqual(['Strava heatmap (all)', 'Mountain shade', 'Satellite by date']);
+        await expect
+            .poll(capsule)
+            .toEqual(['Strava heatmap (all)', 'Mountain shade', 'Contour lines', 'Satellite by date']);
         // a pin adds a button and does not turn the overlay on
         expect(mapLayerIds(map)).toEqual(['Of']);
         await userEvent.keyboard('{Escape}');
-        const button = page.getByRole('button', { name: 'Mountain shade', exact: true });
+        const button = page.getByRole('button', { name: 'Contour lines', exact: true });
         await expect.element(button).toHaveAttribute('aria-pressed', 'false');
         await button.click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sh']);
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Ct']);
         await expect.element(button).toHaveAttribute('aria-pressed', 'true');
         await button.click();
         await expect.poll(() => mapLayerIds(map)).toEqual(['Of']);
@@ -607,25 +624,33 @@ describe('Pinned overlays', () => {
     test('Unpin an overlay on the map', async () => {
         const { map } = await renderApp(tiles);
         const switcher = await openSwitcher();
-        const pin = switcher.getByRole('button', { name: 'Pin Mountain shade' });
+        const pin = switcher.getByRole('button', { name: 'Pin Contour lines' });
         await pin.click();
-        await switcher.getByRole('checkbox', { name: /^Mountain shade/ }).click();
-        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Sh']);
+        await switcher.getByRole('checkbox', { name: /^Contour lines/ }).click();
+        await expect.poll(() => mapLayerIds(map)).toEqual(['Of', 'Ct']);
         await pin.click();
-        await expect.poll(capsule).toEqual(['Strava heatmap (all)', 'Satellite by date']);
-        expect(mapLayerIds(map)).toEqual(['Of', 'Sh']);
+        await expect.poll(capsule).toEqual(['Strava heatmap (all)', 'Mountain shade', 'Satellite by date']);
+        expect(mapLayerIds(map)).toEqual(['Of', 'Ct']);
     });
 
     test('Overlay pin limit', async () => {
         await renderApp(tiles);
         const switcher = await openSwitcher();
         // the order of the list, not the order of the presses
+        await switcher.getByLabelText('Find a layer').fill('waymarked');
+        await switcher.getByRole('button', { name: 'Pin Waymarked Hiking Trails' }).click();
+        await switcher.getByLabelText('Find a layer').fill('');
         await switcher.getByRole('button', { name: 'Pin Contour lines' }).click();
-        await switcher.getByRole('button', { name: 'Pin Mountain shade' }).click();
-        const both = ['Strava heatmap (all)', 'Mountain shade', 'Contour lines', 'Satellite by date'];
+        const both = [
+            'Strava heatmap (all)',
+            'Mountain shade',
+            'Contour lines',
+            'Waymarked Hiking Trails',
+            'Satellite by date',
+        ];
         await expect.poll(capsule).toEqual(both);
         await switcher.getByLabelText('Find a layer').fill('waymarked');
-        const third = switcher.getByRole('button', { name: 'Pin Waymarked Hiking Trails' });
+        const third = switcher.getByRole('button', { name: 'Pin Waymarked Cycling Trails' });
         await expect.element(third).toHaveAttribute('aria-disabled', 'true');
         // Playwright does not click an aria-disabled element: a DOM click, as a finger tap
         (third.element() as HTMLElement).click();
@@ -635,10 +660,10 @@ describe('Pinned overlays', () => {
         await switcher.getByLabelText('Find a layer').fill('');
         await switcher.getByRole('button', { name: 'Pin OpenTopoMap' }).click();
         await expect.poll(names).toHaveLength(4);
-        for (const name of ['Pin Contour lines', 'Pin Mountain shade']) {
+        for (const name of ['Pin Contour lines', 'Pin Waymarked Hiking Trails']) {
             await switcher.getByRole('button', { name }).click();
         }
-        await expect.poll(capsule).toEqual(['Strava heatmap (all)', 'Satellite by date']);
+        await expect.poll(capsule).toEqual(['Strava heatmap (all)', 'Mountain shade', 'Satellite by date']);
     });
 
     test('Overlay pins after a reload', async () => {
@@ -646,10 +671,12 @@ describe('Pinned overlays', () => {
         const switcher = await openSwitcher();
         await switcher.getByLabelText('Find a layer').fill('waymarked');
         await switcher.getByRole('button', { name: 'Pin Waymarked Hiking Trails' }).click();
-        await expect.poll(capsule).toHaveLength(3);
+        await expect.poll(capsule).toHaveLength(4);
         await cleanup();
         await renderApp(tiles);
-        await expect.poll(capsule).toEqual(['Strava heatmap (all)', 'Waymarked Hiking Trails', 'Satellite by date']);
+        await expect
+            .poll(capsule)
+            .toEqual(['Strava heatmap (all)', 'Mountain shade', 'Waymarked Hiking Trails', 'Satellite by date']);
         // the pinned overlay is in the list, although its default is hidden, and Configure layers has no check box for it
         const reopened = await openSwitcher();
         await expect.poll(() => rowNames(reopened, 'Overlays')).toContain('Waymarked Hiking Trails');
@@ -682,7 +709,7 @@ describe('Pinned overlays', () => {
                 .getByRole('button', { name: /^Pin / })
                 .elements()
                 .map((pin) => pin.getAttribute('aria-label'));
-        expect(pins()).toEqual(['Pin Mountain shade', 'Pin Contour lines']);
+        expect(pins()).toEqual(['Pin Contour lines']);
         // a map of one country is found by the search and has no pin
         await switcher.getByLabelText('Find a layer').fill('norway topo');
         await expect.element(switcher.getByText('Norway topo')).toBeVisible();

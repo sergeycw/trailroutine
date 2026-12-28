@@ -89,7 +89,7 @@ describe('Выбор переживает перезагрузку', () => {
             selection: { base: 'L', overlays: ['Sh'] },
             quickLayers: { L: 'S2', Sa: 'Sr' },
             pinned: ['Of', 'Otm', 'L'],
-            pinnedOverlays: ['Sh'],
+            pinnedOverlays: ['Ct'],
         };
         saveSettings(storage, settings);
         expect(JSON.parse(storage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ version: 1, groupDefaults: true });
@@ -164,8 +164,10 @@ describe('Pinned overlays', () => {
             return loadSettings(storage, catalog).pinnedOverlays;
         };
         expect(stored()).toEqual([]);
-        expect(stored('Sh')).toEqual([]);
-        expect(stored(['Ot', 'Sr', 5, 'Wh', 'Sh'])).toEqual(['Sh', 'Wh']);
+        expect(stored('Ct')).toEqual([]);
+        // the pin of Mountain shade from older settings goes away and leaves its place (design shade-always-pinned)
+        expect(stored(['Sh', 'Wh'])).toEqual(['Wh']);
+        expect(stored(['Ot', 'Sr', 5, 'Wh', 'Ct', 'Sh'])).toEqual(['Ct', 'Wh']);
         expect(loadSettings(memoryStorage(), catalog).pinnedOverlays).toEqual([]);
     });
 });

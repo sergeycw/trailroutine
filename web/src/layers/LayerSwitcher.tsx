@@ -18,8 +18,8 @@ import {
     choices,
     QuickBases,
     QuickDated,
+    QuickOverlayButtons,
     QuickOverlays,
-    QuickPinnedOverlays,
     thumbnailOf,
 } from './QuickLayers';
 import {
@@ -323,7 +323,8 @@ export function LayerSwitcher({ notify }: { notify?: (title: string) => void } =
                 is the height of all the other buttons with gaps. Negative margins cancel the paddings, and the column keeps the width of a
                 circle: p-1 is for the outline of the marked circle. gap-x-4 moves the wrapped part fully out of the
                 cut: with gap-2, its outlines stuck out into the right padding and received clicks. In the capsule, the
-                heatmap, the pinned overlays and the dated imagery get what is left after the circles with their gaps */}
+                heatmap, the shade, the pinned overlays and the dated imagery get what is left after the circles with
+                their gaps */}
             {/* --quick-circles: the number of circles, for the height that the capsule gets */}
             <fieldset
                 className="flex flex-col items-center gap-2"
@@ -339,7 +340,7 @@ export function LayerSwitcher({ notify }: { notify?: (title: string) => void } =
                 <div className="glass pointer-events-auto flex flex-col items-center rounded-full">
                     <div className="flex max-h-[round(down,calc(100dvh-var(--bottom-inset)-var(--quick-layers-reserve)-var(--quick-circles)*(var(--map-button)+8px)),var(--capsule-button))] w-(--capsule-button) flex-col flex-wrap gap-x-4 overflow-hidden">
                         <QuickOverlays />
-                        <QuickPinnedOverlays />
+                        <QuickOverlayButtons />
                         <QuickDated />
                     </div>
                     <Popover open={open} onOpenChange={setListOpen}>

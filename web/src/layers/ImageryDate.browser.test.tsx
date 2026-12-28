@@ -277,7 +277,9 @@ describe('Снимки по датам', () => {
         const quickBases = () =>
             [...document.querySelectorAll('fieldset button[aria-pressed]')]
                 .map((button) => button.getAttribute('aria-label'))
-                .filter((name) => name !== 'Satellite by date' && name !== 'Strava heatmap (all)');
+                .filter(
+                    (name) => !['Satellite by date', 'Strava heatmap (all)', 'Mountain shade'].includes(name ?? ''),
+                );
 
         test('Снимки по датам кнопкой', async () => {
             const search = fakeGranules([ok]);

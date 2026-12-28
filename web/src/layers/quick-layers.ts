@@ -77,11 +77,16 @@ export function togglePin(pins: readonly string[], code: string): readonly strin
     return pins.length < PINS_MAX ? normalizePins([...pins, code]) : pins;
 }
 
+// The overlays with a permanent button in the column, under the heatmap (owner 2026-12-28, design shade-always-pinned).
+// They have no pin. The button turns the overlay on and off; the overlay is off by default
+export const COLUMN_OVERLAYS: readonly string[] = ['Sh'];
+
 // The overlays with a pin (owner 2026-12-26, design pinned-overlays), in the order of All layers: a pinned overlay has
-// a button in the column under the heatmap. Not here: the heatmap, which has its button always; the maps of one
-// country, which are empty elsewhere; the custom overlays, which have no icon. A new code needs an icon in QuickLayers
-export const PINNABLE_OVERLAYS: readonly string[] = ['Sh', 'Ct', 'Gh', 'Wh', 'Wc', 'Ot'];
-// no lower limit and no default: without a pin the column stays as it is
+// a button in the column under the permanent ones. Not here: the heatmap and COLUMN_OVERLAYS, which have their buttons
+// always; the maps of one country, which are empty elsewhere; the custom overlays, which have no icon. A new code needs
+// an icon in QuickLayers. normalizeOverlayPins drops a code that left this list from the saved settings
+export const PINNABLE_OVERLAYS: readonly string[] = ['Ct', 'Gh', 'Wh', 'Wc', 'Ot'];
+// no lower limit and no default: without a pin the column has only its permanent buttons
 export const OVERLAY_PINS_MAX = 2;
 
 export function isPinnableOverlay(code: string): boolean {
@@ -103,9 +108,10 @@ export function toggleOverlayPin(pins: readonly string[], code: string): readonl
     return pins.length < OVERLAY_PINS_MAX ? normalizeOverlayPins([...pins, code]) : pins;
 }
 
-// The heatmap button is always in the list and in the column: the Configure layers check box has no effect on it
+// The overlays with a permanent button are always in the list and in the column: they have no check box in Configure
+// layers
 export function isColumnButton(code: string): boolean {
-    return QUICK_OVERLAY_GROUPS.some((group) => group.codes[0] === code);
+    return COLUMN_OVERLAYS.includes(code) || QUICK_OVERLAY_GROUPS.some((group) => group.codes[0] === code);
 }
 
 export function quickGroupOf(code: string): QuickLayerGroup | undefined {
