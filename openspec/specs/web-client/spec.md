@@ -253,6 +253,15 @@ The map attribution SHALL be at the bottom left and SHALL collapse into the (i) 
 - **WHEN** пользователь открывает `/`
 - **THEN** в странице есть ссылки на `/favicon.svg`, `/favicon.ico` и `/apple-touch-icon.png`, и сайт отдаёт их с кодом `200` и типом картинки
 
+### Requirement: Color of the site icon
+
+The site icon SHALL have the accent color of the owner's UI kit as its background and the color of the text on the accent as its trail. The common messenger picture of the site SHALL show the same icon.
+
+#### Scenario: Color of the icon
+
+- **WHEN** the browser shows the icon of the site
+- **THEN** its background has the color of the main buttons, and its trail has the color of their text
+
 ### Requirement: Вид кнопки геолокации
 
 Пока кнопка геолокации следит за положением, в том числе ждёт первого ответа браузера, она SHALL быть залита акцентным цветом приложения с белым значком, как включённые Street View и хитмэп. Когда пользователь сдвинул карту и слежение ушло в фон, значок SHALL быть акцентного цвета без заливки. Выключенная кнопка и кнопка с ошибкой SHALL NOT меняться.
