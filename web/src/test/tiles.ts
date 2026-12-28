@@ -3,6 +3,7 @@ import { CONTOUR_PROTOCOL, OPENFREEMAP_TILEJSON, SHADE_PROTOCOL } from '@/layers
 import { PLACES_PROTOCOL } from '@/layers/far-places';
 import { TRAILS_PROTOCOL } from '@/layers/far-trails';
 import { OUTDOOR_PROTOCOL } from '@/layers/outdoor-tiles';
+import { RELIEF_PROTOCOL } from '@/route-3d/still';
 // a real OpenFreeMap tile z12/2554/1509 near Kazbek (planet 20261004_113936_pt, downloaded on 2026-10-12): peaks
 // with ele, places with name, name:ru and name:latin. Data © OpenStreetMap contributors (ODbL), schema © OpenMapTiles
 import vectorTileFixture from './openfreemap-tile.pbf?url';
@@ -59,7 +60,11 @@ export function fixtureTiles(): FixtureTiles {
             // the protocols of the app are not the network: renderApp sets their handlers, which get the terrain tiles
             // through this same transformRequest (src/layers/contours.ts)
             const { hostname, protocol } = new URL(url);
-            if (hostname === location.hostname || APP_PROTOCOLS.includes(protocol)) {
+            if (
+                hostname === location.hostname ||
+                APP_PROTOCOLS.includes(protocol) ||
+                protocol.startsWith(RELIEF_PROTOCOL)
+            ) {
                 return { url };
             }
             // the tile description of the vector basemap is not a tile and not a leak: the code records it with

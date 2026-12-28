@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
+import type { PlanRouteView } from '@/route-3d/context';
 import { P, routePage } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles, TILE_FIXTURE_URL } from '@/test/tiles';
@@ -117,9 +118,15 @@ const openOwn = ({ fetch }: ReturnType<typeof backend>, track: TrackData = ROUTE
     renderApp(tiles, `#l=O&nktk=${saveNktk(track)}`, { fetch, tracksOpen: false, routePage: true });
 
 // the page of a link that somebody else made
-async function openLink(track: TrackData, service = found([])) {
+async function openLink(track: TrackData, service = found([]), planRouteView?: PlanRouteView) {
     service.stored.set(KEY, saveNktk(track));
-    await renderApp(tiles, '#l=O', { fetch: service.fetch, path: `/r/${KEY}`, tracksOpen: false, routePage: true });
+    await renderApp(tiles, '#l=O', {
+        fetch: service.fetch,
+        path: `/r/${KEY}`,
+        tracksOpen: false,
+        routePage: true,
+        planRouteView,
+    });
     await expect.element(routePage().getByRole('heading', { name: track.name })).toBeVisible();
     return service;
 }
@@ -131,6 +138,56 @@ async function photosOfLink({ stored }: ReturnType<typeof backend>) {
     await expect.poll(() => stored.has(pathKey()), { timeout: 5000 }).toBe(true);
     return names(parseNktk(stored.get(pathKey()) ?? '')[0].photos);
 }
+
+// a plan of a 3D view that always has a picture (the real one is in route-3d/RouteView3d.browser.test.tsx)
+const planned = () =>
+    vi.fn<PlanRouteView>(async () => async ({ width, height }) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        return { canvas, attribution: 'Relief' };
+    });
+const view = () => routePage().getByRole('img', { name: `3D view of ${ROUTE.name}` });
+
+describe('3D view of a route', () => {
+    test('Route without photos', async () => {
+        for (const [width, height, size] of [
+            [1280, 720, 0.5],
+            [390, 844, null],
+        ] as const) {
+            await page.viewport(width, height);
+            await openLink(ROUTE, found([]), planned());
+            await expect.element(view()).toBeVisible();
+            const box = view().element().getBoundingClientRect();
+            expect(box.height).toBeCloseTo(size ? box.width * size : 200, 0);
+            await cleanup();
+        }
+    });
+
+    test('Route with two photos', async () => {
+        const plan = planned();
+        await openLink({ ...ROUTE, photos: PHOTOS.slice(0, 2) }, found([]), plan);
+        await expect.element(view()).toBeVisible();
+        expect(row().getByRole('button').all()).toHaveLength(2);
+        expect(row().element().getBoundingClientRect().bottom).toBeLessThan(
+            view().element().getBoundingClientRect().top,
+        );
+        expect(plan.mock.calls[0][0]).toHaveLength(1);
+    });
+
+    test('Route with three photos', async () => {
+        const plan = planned();
+        await openLink(ROUTE, found(PHOTOS.slice(0, 3)), plan);
+        await expect.element(row()).toBeVisible();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(plan).not.toHaveBeenCalled();
+    });
+
+    test('Photo search fails', async () => {
+        await openLink(ROUTE, backend(null), planned());
+        await expect.element(view()).toBeVisible();
+    });
+});
 
 describe('Choice of photos', () => {
     test('Author removes a photo', async () => {
