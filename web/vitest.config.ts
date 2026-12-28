@@ -83,6 +83,9 @@ export default mergeConfig(
                     test: {
                         name: 'browser',
                         include: ['src/**/*.browser.test.{ts,tsx}'],
+                        // 15 s is the Vitest default for browser tests. The speed of GitHub runners differs by 1.7 times
+                        // from run to run, and on a slow one a map test with many steps needs more than that.
+                        testTimeout: process.env.CI ? 30_000 : 15_000,
                         browser: {
                             enabled: true,
                             provider: playwright(),
