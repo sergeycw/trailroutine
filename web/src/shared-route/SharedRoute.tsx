@@ -96,7 +96,7 @@ function Waypoints({
                     <li key={index}>
                         <button
                             type="button"
-                            className="-mx-2 flex min-h-6 w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 text-left text-sm hover:bg-accent touch:min-h-11"
+                            className="-mx-2 flex min-h-6 w-[calc(100%+1rem)] items-center gap-3 rounded-sm px-2 text-left text-sm hover:bg-accent touch:min-h-11"
                             onClick={() => onShow(point)}
                         >
                             <span className="min-w-0 flex-1 truncate">{point.name || 'Unnamed point'}</span>
@@ -200,7 +200,7 @@ function SidePanel({ children }: { children: ReactNode }) {
     return (
         <aside
             aria-label="Shared route"
-            className="absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-6rem-var(--bottom-inset))] w-[min(25rem,50vw)] flex-col gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-background p-5 shadow-lg"
+            className="absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-6rem-var(--bottom-inset))] w-[min(25rem,50vw)] flex-col gap-4 overflow-y-auto overscroll-contain rounded-xl bg-background p-5 shadow-lg"
         >
             {children}
         </aside>
@@ -265,7 +265,7 @@ function Sheet({
             aria-label="Shared route"
             data-position={position}
             className={cn(
-                'absolute inset-x-0 bottom-0 z-20 flex max-h-[calc(100dvh-2.75rem)] min-h-24 flex-col rounded-t-3xl bg-background shadow-[0_-4px_24px_rgb(0_0_0/0.18)]',
+                'absolute inset-x-0 bottom-0 z-20 flex max-h-[calc(100dvh-2.75rem)] min-h-24 flex-col rounded-t-xl bg-background shadow-[0_-4px_24px_rgb(0_0_0/0.18)]',
                 height === null && 'transition-[height] duration-200',
             )}
             style={{ height: height === null ? SHEET_HEIGHTS[position] : `${height}px` }}

@@ -82,13 +82,13 @@ function RouteRow({ route, onRename, onShare }: RouteRowProps) {
     };
     return (
         <li
-            className={`-mx-1 flex items-center gap-1 rounded-md ${selected ? 'bg-muted' : ''}`}
+            className={`-mx-1 flex items-center gap-1 rounded-sm ${selected ? 'bg-muted' : ''}`}
             data-route={route.name}
             data-selected={selected || undefined}
         >
             <button
                 type="button"
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-muted"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm px-1 py-1 text-left hover:bg-muted"
                 onClick={() => void account.openRoute(route)}
             >
                 <Outline route={route} active={track !== undefined} />

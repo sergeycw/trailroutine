@@ -31,7 +31,7 @@ export function ShareRouteDialog({ track, onClose }: { track: Track; onClose: ()
                     <label className="flex flex-col gap-1.5 font-medium text-sm">
                         Description
                         <textarea
-                            className="min-h-32 w-full resize-y rounded-lg border border-input bg-transparent px-2.5 py-2 font-normal text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm touch:text-base"
+                            className="min-h-32 w-full resize-y rounded-sm border border-input bg-transparent px-2.5 py-2 font-normal text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm touch:text-base"
                             placeholder="What should people know?"
                             maxLength={DESCRIPTION_LIMIT}
                             value={text}

@@ -38,7 +38,7 @@ export function AccountRow() {
         <div className="mt-1 border-border/60 border-t px-1.5 pt-1.5" data-testid="account-row">
             <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-muted"
+                className="flex w-full items-center gap-2 rounded-sm px-1 py-1 text-left hover:bg-muted"
                 onClick={account.openList}
             >
                 <RowIcon filled />

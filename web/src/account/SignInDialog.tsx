@@ -241,7 +241,7 @@ function CodeStep({ email, onChangeEmail }: { email: string; onChangeEmail: () =
             <div className="relative">
                 <input
                     ref={input}
-                    className="absolute inset-0 z-10 w-full cursor-text rounded-lg bg-transparent text-base text-transparent caret-transparent outline-none selection:bg-transparent"
+                    className="absolute inset-0 z-10 w-full cursor-text rounded-sm bg-transparent text-base text-transparent caret-transparent outline-none selection:bg-transparent"
                     aria-label="Code"
                     aria-describedby={errorId}
                     aria-invalid={error === 'INVALID_CODE' || undefined}
@@ -257,7 +257,7 @@ function CodeStep({ email, onChangeEmail }: { email: string; onChangeEmail: () =
                             // biome-ignore lint/suspicious/noArrayIndexKey: the boxes have no other identity
                             key={index}
                             className={cn(
-                                'flex h-11 flex-1 items-center justify-center rounded-lg border border-input font-medium text-lg tabular-nums',
+                                'flex h-11 flex-1 items-center justify-center rounded-sm border border-input font-medium text-lg tabular-nums',
                                 index === code.length && !dead && !busy && 'border-ring ring-3 ring-ring/50',
                                 error === 'INVALID_CODE' && 'border-destructive',
                                 (busy || dead) && 'opacity-50',

@@ -173,7 +173,7 @@ export function HsvPicker({
                 aria-valuemax={100}
                 aria-valuenow={Math.round(hsv.s)}
                 aria-valuetext={`Saturation ${Math.round(hsv.s)}%, brightness ${Math.round(hsv.v)}%`}
-                className="relative h-30 w-full cursor-crosshair touch-none select-none rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="relative h-30 w-full cursor-crosshair touch-none select-none rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 style={{
                     background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${hsv.h} 100% 50%)`,
                 }}
@@ -210,7 +210,7 @@ export function HsvPicker({
             </div>
             <div className="flex items-center gap-2">
                 <span
-                    className="block size-7 shrink-0 rounded-md border border-black/10"
+                    className="block size-7 shrink-0 rounded-sm border border-black/10"
                     style={{ backgroundColor: current }}
                 />
                 <Input

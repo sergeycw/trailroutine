@@ -299,7 +299,7 @@ export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onO
                                     onMouseMove={() => setHighlighted(index)}
                                     onClick={() => choose(result)}
                                     onKeyDown={() => {}}
-                                    className={`flex cursor-pointer flex-col justify-center rounded-md px-2 py-0.5 touch:min-h-11 ${index === highlighted ? 'bg-muted' : ''}`}
+                                    className={`flex cursor-pointer flex-col justify-center rounded-sm px-2 py-0.5 touch:min-h-11 ${index === highlighted ? 'bg-muted' : ''}`}
                                 >
                                     <div className="truncate font-medium">{result.title}</div>
                                     {result.subtitle && (

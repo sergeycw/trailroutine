@@ -29,7 +29,7 @@ export function PhotoChoice({
                             <img
                                 src={photoUrl(photo, 500)}
                                 alt={photoTitle(photo)}
-                                className="h-20 w-full rounded-[10px] bg-muted object-cover"
+                                className="h-20 w-full rounded-sm bg-muted object-cover"
                                 onError={() => onRemove(photo.file)}
                             />
                             <button

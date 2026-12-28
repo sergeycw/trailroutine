@@ -59,7 +59,7 @@ function TrackRow({
     return (
         // the track in editing and the selected track are highlighted (the edit class of a row in the old client)
         <li
-            className={`-mx-1 flex min-h-6 touch:min-h-11 items-center gap-1 rounded-md px-1 ${edited || selected ? 'bg-muted' : ''}`}
+            className={`-mx-1 flex min-h-6 touch:min-h-11 items-center gap-1 rounded-sm px-1 ${edited || selected ? 'bg-muted' : ''}`}
             data-track={track.name}
             data-editing={edited || undefined}
             data-selected={selected || undefined}
