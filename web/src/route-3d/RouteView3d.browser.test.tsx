@@ -11,7 +11,8 @@ import { createPlanRouteView } from './plan';
 import { RouteView3d } from './RouteView3d';
 
 // The picture and its block (spec route-page, «3D view of a route»). Test names are scenarios of the spec. The place
-// on the page of a route is in route-page/RoutePhotos.browser.test.tsx.
+// on the page of a route is in route-page/RoutePhotos.browser.test.tsx. Only two tests draw a whole picture: a machine
+// of the CI draws it on the CPU for seconds and takes the time from the tests of the other files.
 
 const SEGMENTS = [[P(42.36, 45.63), P(42.38, 45.6), P(42.4, 45.61), P(42.43, 45.57)]];
 // the software WebGL of a busy machine needs more than the default second
@@ -89,12 +90,14 @@ describe('3D view of a route', () => {
         expect(requested.every((url) => url.startsWith('https://tiles.mapterhorn.com/'))).toBe(true);
         expect(tiles.requested.length).toBeGreaterThan(0);
         expect(tiles.requested.every((url) => url.includes('s2cloudless'))).toBe(true);
+        expect(picture.attribution).toMatch(/EOxCloudless .* Copernicus Sentinel data .*mapterhorn\.com/);
     });
 
     test('Name and sources of the view', async () => {
-        await show(reliefTiles().plan);
+        const attribution = 'Imagery: EOX | <a href="https://mapterhorn.com/attribution">Terrain: Mapterhorn</a>';
+        await show(async () => async () => ({ canvas: document.createElement('canvas'), attribution }));
         await expect.element(page.getByRole('img', { name: '3D view of Omalo → Dartlo' })).toBeVisible();
-        await expect.element(block().getByText(/EOxCloudless .* Copernicus Sentinel data/)).toBeVisible();
+        await expect.element(block().getByText(/Imagery: EOX/)).toBeVisible();
         await expect
             .element(block().getByRole('link', { name: 'Terrain: Mapterhorn' }))
             .toHaveAttribute('href', 'https://mapterhorn.com/attribution');
@@ -112,16 +115,14 @@ describe('3D view of a route', () => {
         expect(tiles.requested).toEqual([]);
     });
 
-    // two drawings one after the other: 13 s on a machine of the CI, near the common limit of 15 s
-    test('Another color of the route', { timeout: 30_000 }, async () => {
+    test('Another color of the route', async () => {
         const limits: AbortController[] = [];
         vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
             limits.push(new AbortController());
             return limits[limits.length - 1].signal;
         });
         const draw = await reliefTiles().plan(SEGMENTS, new AbortController().signal);
-        await draw?.(FRAME);
-        // the time of the first picture is over long ago
+        // the reader changes the color long after the page opened: the time of the relief is over
         for (const limit of limits) {
             limit.abort();
         }
