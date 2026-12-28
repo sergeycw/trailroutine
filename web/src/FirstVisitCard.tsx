@@ -31,7 +31,7 @@ export function FirstVisitCard({ onClose, onOpenFile }: { onClose: () => void; o
     return (
         <section
             ref={card}
-            className="glass pointer-events-auto flex w-full items-start gap-2 rounded-xl py-2 pr-2 pl-3 text-sm"
+            className="glass pointer-events-auto flex w-full items-start gap-2 rounded-lg py-3 pr-3 pl-4 text-sm"
             data-testid="first-visit-card"
             aria-label="How to start"
         >

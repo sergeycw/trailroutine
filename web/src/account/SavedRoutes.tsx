@@ -202,7 +202,7 @@ export function SavedRoutes() {
     return (
         <Card
             size="sm"
-            className="pointer-events-auto w-full gap-1 py-1.5 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
+            className="pointer-events-auto w-full gap-1 rounded-lg py-1.5 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
             data-testid="saved-routes"
         >
             <div className="flex items-center gap-1 px-1.5 pr-2.5">
