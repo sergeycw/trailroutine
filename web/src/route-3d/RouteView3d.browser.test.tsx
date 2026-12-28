@@ -17,7 +17,7 @@ const SEGMENTS = [[P(42.36, 45.63), P(42.38, 45.6), P(42.4, 45.61), P(42.43, 45.
 // the software WebGL of a busy machine needs more than the default second
 const SLOW = { timeout: 10_000 };
 const COLOR = '#ff00c8';
-const FRAME = { color: COLOR, width: 480, height: 240, pixelRatio: 1 };
+const FRAME = { color: COLOR, width: 240, height: 120, pixelRatio: 1 };
 
 let tiles: FixtureTiles;
 
@@ -44,9 +44,9 @@ const reliefTiles = (answer: () => Promise<Response> = () => fetch(hill)) => {
 const show = (plan: PlanRouteView, space = 0) =>
     render(
         <PlanRouteViewContext value={plan}>
-            <div data-testid="column" className="flex h-100 w-120 flex-col gap-4 overflow-y-auto">
+            <div data-testid="column" className="flex h-100 w-60 flex-col gap-4 overflow-y-auto">
                 <div className="shrink-0" style={{ height: space }} />
-                <RouteView3d segments={SEGMENTS} color={COLOR} name="Omalo → Dartlo" className="h-60" />
+                <RouteView3d segments={SEGMENTS} color={COLOR} name="Omalo → Dartlo" className="h-30" />
             </div>
         </PlanRouteViewContext>,
     );
@@ -77,8 +77,8 @@ describe('3D view of a route', () => {
         const { plan, requested } = reliefTiles();
         const draw = await plan(SEGMENTS, new AbortController().signal);
         const picture = (await draw?.(FRAME)) as RouteViewPicture;
-        expect([picture.canvas.width, picture.canvas.height]).toEqual([480, 240]);
-        const { data } = (picture.canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, 480, 240);
+        expect([picture.canvas.width, picture.canvas.height]).toEqual([240, 120]);
+        const { data } = (picture.canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, 240, 120);
         let line = 0;
         for (let i = 0; i < data.length; i += 4) {
             line += data[i] > 215 && data[i + 1] < 60 && data[i + 2] > 160 ? 1 : 0;
@@ -112,7 +112,8 @@ describe('3D view of a route', () => {
         expect(tiles.requested).toEqual([]);
     });
 
-    test('Another color of the route', async () => {
+    // two drawings one after the other: 13 s on a machine of the CI, near the common limit of 15 s
+    test('Another color of the route', { timeout: 30_000 }, async () => {
         const limits: AbortController[] = [];
         vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
             limits.push(new AbortController());
@@ -134,8 +135,8 @@ describe('3D view of a route', () => {
         const plan = vi.fn<PlanRouteView>().mockImplementationOnce(drawn).mockResolvedValue(second);
         const view = (segments: typeof SEGMENTS) => (
             <PlanRouteViewContext value={plan}>
-                <div className="flex w-120 flex-col gap-4">
-                    <RouteView3d segments={segments} color={COLOR} className="h-60" />
+                <div className="flex w-60 flex-col gap-4">
+                    <RouteView3d segments={segments} color={COLOR} className="h-30" />
                 </div>
             </PlanRouteViewContext>
         );
