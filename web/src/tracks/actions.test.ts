@@ -2,13 +2,18 @@ import { describe, expect, test } from 'vitest';
 import { buildCatalog } from '@/layers/catalog';
 import { EMPTY_SETTINGS } from '@/layers/settings';
 import { createAppStore } from '@/state/store';
+import { fixtureBytes } from '@/test/bytes';
 import { createTrackActions, type NoticeAction, nextPointName, pointCoordinates } from './actions';
 import type { ExportedFile } from './export';
+import archive from './fixtures/files/archive.zip?bytes';
 import { geoData, type Waypoint } from './model';
 
 // Track points through the list actions without a map (spec tracks, «Добавление точек трека», «Меню точки трека»)
 
-function setup(writeClipboard: (text: Promise<string>) => Promise<void> = async () => {}) {
+function setup(
+    writeClipboard: (text: Promise<string>) => Promise<void> = async () => {},
+    fetch: typeof globalThis.fetch = globalThis.fetch,
+) {
     const store = createAppStore({
         catalog: buildCatalog({ pixelRatio: 1, language: 'en', corsProxyUrl: 'https://proxy.test/' }),
         corsProxyUrl: 'https://proxy.test/',
@@ -20,7 +25,7 @@ function setup(writeClipboard: (text: Promise<string>) => Promise<void> = async 
     const opened: string[] = [];
     const actions = createTrackActions({
         store,
-        sources: { fetch: globalThis.fetch, corsProxyUrl: '', tracksStorageServer: '', elevationsServer: '' },
+        sources: { fetch, corsProxyUrl: '', tracksStorageServer: '', elevationsServer: '' },
         notify: (title) => messages.push(title),
         location: () => ({ origin: '', pathname: '', hash: '' }),
         writeClipboard,
@@ -354,16 +359,60 @@ describe('Loaded tracks', () => {
         await actions.openFiles([gpx(10)]);
         const state = store.getState();
         // the track of setup is hidden and first in the list
-        expect(state.tracks.map((track) => track.name)).toEqual(['Walk', 'route-10.gpx']);
+        expect(state.tracks.map((track) => track.name)).toEqual(['Walk', 'route-10']);
         expect(opened).toEqual([state.tracks[1].id]);
     });
 
     test('Several files', async () => {
         const { store, actions, opened } = setup();
         await actions.openFiles([gpx(10), gpx(20)]);
-        expect(store.getState().tracks.map((track) => track.name)).toEqual(['Walk', 'route-10.gpx', 'route-20.gpx']);
+        expect(store.getState().tracks.map((track) => track.name)).toEqual(['Walk', 'route-10', 'route-20']);
         expect(opened).toEqual([]);
         expect(store.getState().selected).toBeNull();
+    });
+
+    // Spec track-files, «Name of an imported track»
+    const named = (name: string) =>
+        `<gpx><trk>${name}<trkseg><trkpt lat="1" lon="2"/><trkpt lat="2" lon="3"/></trkseg></trk></gpx>`;
+    const answers = (body: string) => async () => new Response(body);
+    const FILE_NAME = '2025-10-10_2625872891_National Park Sabaduri - komoot.gpx';
+
+    test('Name inside the file', async () => {
+        const { store, actions } = setup();
+        await actions.openFiles([new File([named('<name>Omalo to Dochu</name>')], FILE_NAME)]);
+        expect(store.getState().tracks[1].name).toBe('Omalo to Dochu');
+    });
+
+    test('File name without a name inside', async () => {
+        const { store, actions } = setup();
+        await actions.openFiles([new File([named('')], FILE_NAME)]);
+        const [, track] = store.getState().tracks;
+        expect(track.name).toBe('National Park Sabaduri');
+        // the fields of the import do not go into the list and into the saved tracks
+        expect(track).not.toHaveProperty('fileName');
+        expect(track).not.toHaveProperty('nameInFile');
+    });
+
+    test('Files in an archive', async () => {
+        const { store, actions } = setup();
+        await actions.openFiles([new File([fixtureBytes(archive) as BlobPart], 'archive.zip')]);
+        expect(store.getState().tracks.map((track) => track.name)).toEqual(['Walk', 'трек', 'track', 'юникод']);
+    });
+
+    test('Файл по ссылке', async () => {
+        const url = `https://example.test/${encodeURIComponent(FILE_NAME)}`;
+        const { store, actions } = setup(undefined, answers(named('')));
+        await actions.openUrl(url);
+        expect(store.getState().tracks[1].name).toBe('National Park Sabaduri');
+    });
+
+    test('Links of the old client keep the file name', async () => {
+        const url = `https://example.test/${encodeURIComponent(FILE_NAME)}`;
+        const { store, actions } = setup(undefined, answers(named('<name>Omalo</name>')));
+        const nktu = encodeURIComponent(url);
+        await actions.openTrackParams([['nktu', [nktu]]], false);
+        await actions.openUrl(`https://nakarte.me/#nktu=${nktu}`);
+        expect(store.getState().tracks.map((track) => track.name)).toEqual(['Walk', FILE_NAME, FILE_NAME]);
     });
 
     test('Карта показывает трек из файла', async () => {
