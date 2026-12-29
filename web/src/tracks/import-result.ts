@@ -46,7 +46,7 @@ export function prepareImport(data: readonly GeoData[], allowEmpty = false): Imp
             message = 'No data could be loaded from file "{name}". File is empty or contains only unsupported data.';
         }
         if (message) {
-            result.messages.push(message.replaceAll('{name}', item.name));
+            result.messages.push(message.replaceAll('{name}', item.fileName ?? item.name));
         }
     }
     return result;

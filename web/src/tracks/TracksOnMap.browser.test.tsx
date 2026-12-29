@@ -116,7 +116,7 @@ describe('Импорт', () => {
             '<trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.1" lon="2.1"/></trkseg>' +
             '<trkseg><trkpt lat="1.2" lon="2.2"/><trkpt lat="1.3" lon="2.3"/></trkseg></trk></gpx>';
         await userEvent.upload(page.getByTestId('track-file-input'), new File([gpx], 'walk.gpx'));
-        await expect.element(pageOf('walk.gpx')).toBeVisible();
+        await expect.element(pageOf('walk')).toBeVisible();
     });
 
     test('Неизвестный формат — тост, трек не добавлен', async () => {
@@ -141,7 +141,7 @@ describe('Импорт', () => {
         await page.getByRole('combobox', { name: 'Search' }).fill('https://example.test/files/route.gpx');
         await expect.element(page.getByRole('option').getByText('route.gpx')).toBeVisible();
         await userEvent.keyboard('{Enter}');
-        await expect.element(pageOf('route.gpx')).toBeVisible();
+        await expect.element(pageOf('route')).toBeVisible();
         // the page of the loaded track also asks the elevation API and Wikimedia Commons
         expect(requested.filter((url) => url.startsWith(config.corsProxyUrl))).toEqual([
             'https://nakarte-cors-proxy.nakarte-routing.workers.dev/https/example.test/files/route.gpx',

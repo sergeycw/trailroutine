@@ -1,99 +1,58 @@
 name: check web
 
-# The app web/ (openspec/specs/web-client): lint, types, Vitest (unit and browser mode),
-# build, check of the bundle for the author hosts, Playwright e2e. The tests do not go to the network. The deploy
-# runs the same tests before the Pages publication (deploy-pages.yml, job pages).
+# The tests of the app web/ on a pull request (web-tests.yml). There is no run on a push to master: after a green check
+# the job `test` saves the key of the tested code, and the deploy runs the tests itself only for a key that nobody
+# tested (deploy-pages.yml, job web-tests).
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - 'web/**'
-      - 'scripts/check-no-author-hosts.mjs'
-      - '.github/workflows/check-web.yml'
   pull_request:
     paths:
       - 'web/**'
       - 'scripts/check-no-author-hosts.mjs'
+      - 'scripts/web-tests-key.sh'
       - '.github/workflows/check-web.yml'
+      - '.github/workflows/web-tests.yml'
 
-# Three parallel jobs, and `test` collects their results. All of them run on Ubuntu, as the deploy
+# a new commit in the pull request makes the run of the old one useless, and a run takes 9 of the 20 parallel jobs that
+# GitHub gives to the account
+concurrency:
+  group: check-web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  unit:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      # known vulnerabilities of the production dependencies fail the check (security audit, P3)
-      - run: npm audit --omit=dev
-      # the Playwright browsers are not cached: its documentation recommends this (playwright.dev/docs/ci)
-      - run: npx playwright install --with-deps chromium
-      - run: npx biome ci
-      - run: npm run typecheck
-      - run: npm test
-
-  e2e-chromium:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      # fake DSN (the DSN format, not a secret): the e2e of the error tracker run only on a build with a DSN, a stub
-      # replaces the Sentry intake (e2e/clone-monitoring.spec.ts)
-      - run: npm run build
-        env:
-          VITE_SENTRY_DSN: https://public@o0.ingest.sentry.io/0
-      - run: node ../scripts/check-no-author-hosts.mjs ../build
-      - run: npm run e2e -- --project=chromium
-
-  e2e-webkit:
-    # Ubuntu, not macOS, although the macOS WebKit is nearer to Safari. On 2026-12-28 GitHub had no free arm64 macOS
-    # machine for hours (each job was cancelled after 15 minutes with no step started), and on the Intel ones the map
-    # was too slow for the tests. Until 2026-11-07 the Linux WebKit did not open the Base UI menus (PR 210); with the
-    # current Playwright all the tests pass there. If only this job fails, run the project on a Mac before the fix
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps webkit
-      # fake DSN (the DSN format, not a secret): the e2e of the error tracker run only on a build with a DSN, a stub
-      # replaces the Sentry intake (e2e/clone-monitoring.spec.ts)
-      - run: npm run build
-        env:
-          VITE_SENTRY_DSN: https://public@o0.ingest.sentry.io/0
-      - run: npm run e2e -- --project=ipad-webkit
+  web:
+    uses: ./.github/workflows/web-tests.yml
 
   test:
     # The ruleset `master checks` requires a check with this name. `always()`: without it a failed job above skips this
     # one, and GitHub counts a skipped required check as passed
     if: always()
-    needs: [unit, e2e-chromium, e2e-webkit]
+    needs: [web]
     runs-on: ubuntu-latest
     steps:
-      - run: test "$RESULTS" = 'success success success'
+      - run: test "$RESULT" = success
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RESULT: ${{ needs.web.result }}
+      # The proof for the deploy that this code is tested: an artifact with the key in its name. The checkout is the
+      # merge commit of the pull request, that is the code that the tests above got. The upload is before the end of
+      # this job, so auto-merge cannot start the deploy before the proof exists. A failure here costs only a second run
+      # of the tests in the deploy, so it does not make the check red.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+      - id: key
+        continue-on-error: true
+        run: |
+          key=$(sh scripts/web-tests-key.sh)
+          echo "$key" | tee "$RUNNER_TEMP/web-tested.txt"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - if: steps.key.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-tested-${{ steps.key.outputs.key }}
+          path: ${{ runner.temp }}/web-tested.txt
+          # a second attempt of the same run has the same name
+          overwrite: true

@@ -208,7 +208,7 @@ describe('Вид ожидания прокладки', () => {
         await expect.element(tracksButton().getByLabelText('Loading tracks')).toBeInTheDocument();
         expect(tracksButton().element().querySelector('[data-testid="route-thread"]')).toBeNull();
         release();
-        await expect.element(pageOf('route.gpx')).toBeVisible();
+        await expect.element(pageOf('route')).toBeVisible();
         await backToMap();
         await expect.element(tracksButton().getByLabelText('Loading tracks')).not.toBeInTheDocument();
     });

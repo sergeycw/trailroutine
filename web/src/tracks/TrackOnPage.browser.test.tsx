@@ -186,7 +186,7 @@ describe('Loaded track', () => {
         const { map } = await renderApp(tiles, VIEW);
         const gpx = '<gpx><trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.5" lon="2.5"/></trkseg></trk></gpx>';
         await userEvent.upload(page.getByTestId('track-file-input'), new File([gpx], 'walk.gpx'));
-        await expect.element(pageOf('walk.gpx')).toBeVisible();
+        await expect.element(pageOf('walk')).toBeVisible();
         // spec track-files, «Карта показывает трек из файла»
         await expect
             .poll(() => {

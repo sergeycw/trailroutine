@@ -221,7 +221,7 @@ test('Открыть GPX', async ({ page }) => {
     await page
         .getByTestId('track-file-input')
         .setInputFiles(fixture('tracks/fixtures/files/track_service_prototype_full.gpx'));
-    await expect(await track(page, 'track_service_prototype_full.gpx')).toBeVisible();
+    await expect(await track(page, 'track service prototype full')).toBeVisible();
 });
 
 test('Сохранить в GPX', async ({ page }) => {

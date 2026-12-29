@@ -49,9 +49,7 @@ flowchart LR
 
     build --> engine
     engine -->|"no"| stop
-    engine -->|"yes"| e2e["e2e on this build"]
-    e2e -->|"failed"| stop
-    e2e -->|"passed"| scan
+    engine -->|"yes"| scan
     scan -->|"found"| stop
     scan -->|"clean"| deploy
 ```

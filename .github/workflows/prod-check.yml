@@ -10,11 +10,11 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      # pause before the check, s: in the first tens of seconds after a publication Pages answers 500 on the static
-      # files and in the functions (deploys 2026-10-29 and 2026-10-30, AGENTS.md, «Подвохи клона»)
-      settle_seconds:
-        type: number
-        default: 0
+      # the script of the published build (assets/index-<hash>.js): the check starts when production serves it. Empty:
+      # no wait (the daily run, a deploy of Workers only)
+      version_asset:
+        type: string
+        default: ''
 
 jobs:
   check:
@@ -22,8 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - if: inputs.settle_seconds > 0
-        run: sleep ${{ inputs.settle_seconds }}
+      - if: inputs.version_asset != ''
+        run: sh scripts/prod-wait.sh "$VERSION_ASSET"
+        env:
+          VERSION_ASSET: ${{ inputs.version_asset }}
       - run: sh scripts/prod-check.sh
         env:
           # the account service exists in production only after its switch is on (deploy-pages.yml, job account)
