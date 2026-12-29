@@ -229,9 +229,12 @@ test('Горизонтали из рельефа', async ({ page, network }) => 
 
 test('Other time', async ({ page, network }) => {
     // the production path: the worker of the shade loads the relief, the fixture intercepts its requests
+    // Noon at the place. The shade starts at the current time, and the range input rounds it to its step of 5 minutes.
+    // At 9:58-10:02 the input already has the value 600, fill() changes nothing, and the test failed each day
+    await page.clock.setFixedTime(new Date('2026-06-21T08:00:00Z'));
     await page.goto('./#m=14/42.66000/44.64000&l=O/Sh');
     const time = page.getByTestId('shade-time');
-    await expect(time).toBeVisible();
+    await expect(time).toHaveText('12:00');
     await expect.poll(() => network.tilesOf(RELIEF).length).toBeGreaterThan(0);
     await page.getByRole('slider', { name: 'Time of the shade' }).fill('600');
     await expect(time).toHaveText('10:00');
