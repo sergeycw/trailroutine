@@ -4,6 +4,7 @@ import '@/index.css';
 import { bend } from '@/test/fake-router';
 import { drawABC, link, OTHER, render, rows, segmentsOnMap, states, Z } from '@/test/line-tools';
 import {
+    cardOf,
     chooseFromMenu,
     drag,
     editPanel,
@@ -14,7 +15,6 @@ import {
     menuItems,
     near,
     P,
-    pageOf,
     rightClick,
     tap,
     waypoints,
@@ -52,7 +52,7 @@ describe('Меню опорной точки и линии', () => {
         const { map } = await render(`${VIEW}&nktk=${link('Zigzag', [Z])}/${link('Other', [OTHER])}`);
         await expect.poll(() => segmentsOnMap(map)).toHaveLength(2);
         await rightClick(map, P((OTHER[0].lat + OTHER[1].lat) / 2, (OTHER[0].lng + OTHER[1].lng) / 2));
-        await expect.element(pageOf('Other')).toBeVisible();
+        await expect.element(cardOf('Other')).toBeVisible();
         await expect.element(editPanel()).not.toBeInTheDocument();
         await expect.element(mapMenu()).not.toBeInTheDocument();
     });

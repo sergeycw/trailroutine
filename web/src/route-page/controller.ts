@@ -1,9 +1,9 @@
 import { isRouting } from '@/account/saved-route';
 import { parseHash, parseView } from '@/state/hash';
-import type { AppStore, FoundPhotos, RouteUpload } from '@/state/store';
+import type { AppStore, FoundPhotos } from '@/state/store';
 import { type Notify, trackBounds } from '@/tracks/actions';
 import { prepareImport } from '@/tracks/import-result';
-import { keptTracks, type Track } from '@/tracks/model';
+import { type GeoData, isReceived, keptTracks, type Track } from '@/tracks/model';
 import { parseNktkSequence } from '@/tracks/nktk';
 import type { RoutePhoto } from '@/tracks/photos';
 import { ShareError } from '@/tracks/share';
@@ -13,18 +13,9 @@ import { createPageAddress, type PageWindow } from './address';
 import { pageTrack } from './page';
 import { routeKey, type StoreRoute } from './upload';
 
-// The page of a route without React (design route-page): opens it, keeps the link of its track, uploads the route and
-// finds the photos. The components call these functions, tests give the window, the network and the clipboard.
-
-// a series of changes (the color picker) gives one new address
-const LINK_DELAY = 300;
-// a look at a route on the way to another one does not upload it
-const UPLOAD_DELAY = 1000;
-// the storage counts requests per minute (spec worker-limits)
-const LIMIT_DELAY = 60_000;
-
-// there is nothing to share, and the user already knows why
-class NoRoute extends Error {}
+// The page of a shared route and the dialog «Share route» without React (designs route-page and card-for-own-routes):
+// opens the page of a link, keeps or drops its route, finds the photos and makes the link. The components call these
+// functions, tests give the window, the network and the clipboard.
 
 export type ShareSheet = (data: { title: string; url: string }) => Promise<void>;
 
@@ -36,10 +27,19 @@ export function systemShareSheet(): ShareSheet | null {
         : null;
 }
 
+// What the author changed in the dialog
+export interface ShareChoice {
+    description: string;
+    // undefined: the author removed no photo, and the page finds the photos itself
+    photos?: readonly RoutePhoto[];
+}
+
 export interface RoutePageDeps {
     store: AppStore;
     sources: Pick<TrackSources, 'fetch' | 'tracksStorageServer'>;
     storeRoute: StoreRoute;
+    // starts the picture for messengers; it is not sent until the upload of the route
+    prepareCard: (track: Track) => void;
     findPhotos: (track: Track, onFound: (photos: RoutePhoto[]) => void, signal: AbortSignal) => Promise<unknown>;
     notify: Notify;
     window: PageWindow;
@@ -49,14 +49,10 @@ export interface RoutePageDeps {
     shareSheet: ShareSheet | null;
     // the tracks of the autosave are in the list
     restored: Promise<unknown>;
-    online?: () => boolean;
-    delays?: { link: number; upload: number; limit: number };
 }
 
 export function createRoutePage(deps: RoutePageDeps) {
     const { store, sources, storeRoute, notify, shareSheet, writeClipboard } = deps;
-    const online = deps.online ?? (() => navigator.onLine);
-    const delays = deps.delays ?? { link: LINK_DELAY, upload: UPLOAD_DELAY, limit: LIMIT_DELAY };
     const state = () => store.getState();
     const findTrack = (id: string) => state().tracks.find((track) => track.id === id);
     const address = createPageAddress({
@@ -66,12 +62,6 @@ export function createRoutePage(deps: RoutePageDeps) {
         openTrack: (trackId) => open(trackId),
     });
 
-    function setLink(track: Track) {
-        if (!track.link && !isRouting(track)) {
-            state().updateTrack(track.id, { link: { key: routeKey(track) } });
-        }
-    }
-
     // fit: the map goes to the route, because the page covers a part of the map
     // inPlace: a link without a view, there is no position of the map to go back to
     function open(trackId: string, fit = true, inPlace = false) {
@@ -79,8 +69,6 @@ export function createRoutePage(deps: RoutePageDeps) {
         if (!track) {
             return;
         }
-        // before the page, so the address is ready at once
-        setLink(track);
         if (inPlace) {
             address.openInPlace(() => state().openRoutePage(trackId));
         } else {
@@ -92,14 +80,63 @@ export function createRoutePage(deps: RoutePageDeps) {
         }
     }
 
-    // A reload of the page of my route gives my track and not a second copy: by the key of the link or, for a track
-    // from the time before the page, by the key of its string
+    // My link gives my track and not a second copy: by the key of the link or, for a track without one, by the key of
+    // its string
     function ownTrack(key: string): Track | undefined {
         const tracks = keptTracks(state().tracks);
         return (
             tracks.find((track) => track.link?.key === key) ??
             tracks.find((track) => !track.link && !isRouting(track) && routeKey(track) === key)
         );
+    }
+
+    // My route has no page: its card shows, as after a click in the list
+    function showOwn(track: Track, fit: boolean) {
+        state().closeRoutePage();
+        if (!track.visible) {
+            state().updateTrack(track.id, { visible: true });
+        }
+        state().selectTrack(track.id);
+        const bounds = fit ? trackBounds([track]) : null;
+        if (bounds) {
+            state().requestBounds(bounds);
+        }
+    }
+
+    // The one route of a link. Until «Save» it is not in the list (keptTracks), and watch() removes it with its page
+    function openReceived(route: GeoData, fit = true, inPlace = false) {
+        const [track] = state().addTracks([{ ...route, link: { key: '', ...route.link, received: true } }]);
+        // the key needs the color, and a route without one gets it in the list
+        const key = route.link?.key || routeKey(track);
+        const own = ownTrack(key);
+        if (own) {
+            state().removeTracks([track.id]);
+            showOwn(own, fit);
+            return;
+        }
+        // the same link again while its page is open
+        const shown = state().tracks.find((item) => item.id !== track.id && isReceived(item) && item.link?.key === key);
+        if (shown) {
+            state().removeTracks([track.id]);
+            open(shown.id, fit);
+            return;
+        }
+        state().updateTrack(track.id, { link: { ...route.link, key, received: true } });
+        open(track.id, fit, inPlace);
+    }
+
+    const saved = (track: Track): Track => ({
+        ...track,
+        link: track.link && { key: track.link.key, stored: track.link.stored },
+        fromLink: true,
+    });
+
+    // «Save» of a received route: it is a route of this browser now, and its card takes the place of the page. The
+    // map keeps its position
+    function save(track: Track) {
+        const { link, fromLink } = saved(track);
+        state().updateTrack(track.id, { link, fromLink });
+        state().closeRoutePage();
     }
 
     async function openKey(key: string) {
@@ -115,7 +152,7 @@ export function createRoutePage(deps: RoutePageDeps) {
         }
         const own = ownTrack(key);
         if (own) {
-            open(own.id, fit);
+            showOwn(own, fit);
             return;
         }
         const response = await fetchOrNull(sources, `${sources.tracksStorageServer}/track/${key}`);
@@ -136,8 +173,7 @@ export function createRoutePage(deps: RoutePageDeps) {
             return;
         }
         if (tracks.length === 1) {
-            const [track] = state().addTracks([{ ...tracks[0], link: { key, received: true, stored: true } }]);
-            open(track.id, fit);
+            openReceived({ ...tracks[0], link: { key, stored: true } }, fit);
             return;
         }
         const added = state().addTracks(tracks);
@@ -151,88 +187,6 @@ export function createRoutePage(deps: RoutePageDeps) {
             state().requestBounds(bounds);
         }
         state().setTracksPanel('tracks');
-    }
-
-    // The link of the track of the page: a change of the route takes it away (updateTrack), then the page needs a new
-    // address
-    let linkTimer: ReturnType<typeof setTimeout> | undefined;
-
-    function keepLink(track: Track | null) {
-        clearTimeout(linkTimer);
-        linkTimer = undefined;
-        if (track && !track.link && !isRouting(track)) {
-            linkTimer = setTimeout(() => {
-                const current = findTrack(track.id);
-                if (current) {
-                    setLink(current);
-                }
-            }, delays.link);
-        }
-    }
-
-    // The upload of the page. `planned` is the key whose upload waits, goes on or failed
-    let planned: string | null = null;
-    let uploadTimer: ReturnType<typeof setTimeout> | undefined;
-
-    function setUpload(upload: RouteUpload | null) {
-        const old = state().routeUpload;
-        if (old?.key !== upload?.key || old?.state !== upload?.state) {
-            state().setRouteUpload(upload);
-        }
-    }
-
-    function planUpload(key: string, delay: number) {
-        clearTimeout(uploadTimer);
-        planned = key;
-        setUpload({ key, state: 'waiting' });
-        uploadTimer = setTimeout(() => void upload(key), delay);
-    }
-
-    async function upload(key: string) {
-        const track = pageTrack(state());
-        if (track?.link?.key !== key) {
-            return;
-        }
-        try {
-            await storeRoute(track);
-        } catch (error) {
-            if (planned === key) {
-                uploadFailed(key, error);
-            }
-        }
-    }
-
-    function uploadFailed(key: string, error: unknown) {
-        const status = error instanceof ShareError ? error.status : undefined;
-        if (status === 429) {
-            planUpload(key, delays.limit);
-        } else if (status === 413) {
-            setUpload({ key, state: 'tooBig' });
-        } else {
-            setUpload({ key, state: status === null && !online() ? 'offline' : 'failed' });
-        }
-    }
-
-    function keepUpload(track: Track | null) {
-        const link = track?.link;
-        if (!link) {
-            clearTimeout(uploadTimer);
-            planned = null;
-            setUpload(null);
-        } else if (link.stored) {
-            clearTimeout(uploadTimer);
-            planned = null;
-            setUpload({ key: link.key, state: 'stored' });
-        } else if (planned !== link.key) {
-            planUpload(link.key, delays.upload);
-        }
-    }
-
-    function onOnline() {
-        const { routeUpload } = state();
-        if (routeUpload?.state === 'offline') {
-            planUpload(routeUpload.key, 0);
-        }
     }
 
     // The photos that the app finds: not in the track, so the address does not change with them
@@ -289,16 +243,86 @@ export function createRoutePage(deps: RoutePageDeps) {
     }
 
     let watched: Track | null = null;
+    let received: string | null = null;
+
+    // The user left the page of a received route without «Save»: the route leaves the map, and the notice can bring it
+    // back
+    function dropReceived() {
+        const { routePage, tracks } = state();
+        const left = received;
+        received = routePage && 'trackId' in routePage ? routePage.trackId : null;
+        const index = left === received ? -1 : tracks.findIndex((item) => item.id === left);
+        const track = tracks[index];
+        if (!track || !isReceived(track)) {
+            return;
+        }
+        state().removeTracks([track.id]);
+        notify('Route not saved', undefined, { label: 'Save', run: () => saveDropped(track, index) });
+    }
+
+    function saveDropped(track: Track, index: number) {
+        const key = track.link?.key ?? '';
+        const own = ownTrack(key);
+        // the user can open the link again before the press
+        const open = state().tracks.find((item) => isReceived(item) && item.link?.key === key);
+        if (own) {
+            showOwn(own, false);
+        } else if (open) {
+            save(open);
+        } else {
+            state().restoreTracks([{ track: saved(track), index }]);
+            showOwn(track, false);
+        }
+    }
+
+    // the route of the dialog as it is now: its name or its line can change while the dialog is open
+    function sharedTrack(): Track | null {
+        const { sharing } = state();
+        return sharing && (findTrack(sharing.id) ?? sharing);
+    }
 
     function watch() {
-        const track = pageTrack(state());
+        dropReceived();
+        const track = sharedTrack() ?? pageTrack(state());
         if (track === watched) {
             return;
         }
         watched = track;
-        keepLink(track);
-        keepUpload(track);
         keepPhotos(track);
+    }
+
+    // a promise: a saved route that is not on the map; null: its load failed and gave a notice
+    async function openShare(track: Track | Promise<Track | null>) {
+        const route = await track;
+        if (route) {
+            deps.prepareCard(route);
+            state().setSharing(route);
+        }
+    }
+
+    // The main button of the dialog. The text and the photos stay with the route, so the next link has them too. A
+    // saved route that is not on the map gives them only to the link. true: the user has the link
+    function shareRoute(route: Track, { description, photos }: ShareChoice): Promise<boolean> {
+        const listed = findTrack(route.id);
+        const text = description.trim() || undefined;
+        const changes = {
+            ...(text === (listed ?? route).description ? {} : { description: text }),
+            ...(photos ? { photos } : {}),
+        };
+        const changed = Object.keys(changes).length > 0;
+        if (!listed) {
+            return share(changed ? { ...route, ...changes, link: undefined } : route);
+        }
+        if (changed) {
+            state().updateTrack(route.id, changes);
+        }
+        const track = findTrack(route.id) ?? listed;
+        if (track.link || isRouting(track)) {
+            return share(track);
+        }
+        const link = { key: routeKey(track) };
+        state().updateTrack(track.id, { link });
+        return share({ ...track, link });
     }
 
     async function copy(link: Promise<string>) {
@@ -320,94 +344,69 @@ export function createRoutePage(deps: RoutePageDeps) {
 
     // The system sheet does not wait for the card: the browser allows it only a short time after the press. The
     // clipboard gets its promise at once, so the link waits for the card there
-    async function share(track: Track | Promise<Track | null>) {
-        const route = Promise.resolve(track).then(async (item) => {
-            if (!item) {
-                throw new NoRoute();
-            }
-            return { title: item.name, stored: await storeRoute(item) };
-        });
+    async function share(track: Track): Promise<boolean> {
         const url = (key: string) => shortLink(deps.origin(), key);
+        const route = storeRoute(track);
         const link = async () => {
-            const { stored } = await route;
+            const stored = await route;
             await stored.card;
             return url(stored.key);
         };
         try {
             if (shareSheet) {
-                const { title, stored } = await route;
+                const stored = await route;
                 try {
-                    await shareSheet({ title, url: url(stored.key) });
-                    return;
+                    await shareSheet({ title: track.name, url: url(stored.key) });
+                    return true;
                 } catch (error) {
                     // the user closed the sheet
                     if ((error as Error | null)?.name === 'AbortError') {
-                        return;
+                        return false;
                     }
                 }
             }
             await copy(link());
+            return true;
         } catch (error) {
-            if (error instanceof NoRoute) {
-                return;
-            }
             const message = error instanceof ShareError ? error.message : String(error);
             notify(`Error making link: ${message}`, 'error');
+            return false;
         }
     }
 
     return {
         start() {
-            const target = globalThis.window;
             const unsubscribe = store.subscribe(watch);
             const stopAddress = address.start();
-            target?.addEventListener('online', onOnline);
             watch();
             return () => {
-                target?.removeEventListener('online', onOnline);
                 stopAddress();
                 unsubscribe();
-                clearTimeout(linkTimer);
-                clearTimeout(uploadTimer);
                 search?.abort.abort();
                 search = null;
-                planned = null;
                 watched = null;
             };
         },
         open,
         openKey,
-        close: () => state().closeRoutePage(),
+        openReceived,
+        save,
+        close() {
+            address.returnToView();
+            state().closeRoutePage();
+        },
         mapHash: address.mapHash,
-        retryUpload() {
-            const { routeUpload } = state();
-            if (routeUpload) {
-                planUpload(routeUpload.key, 0);
+        openShare,
+        // the link of a route can come after its dialog closed and another one opened
+        closeShare: (track: Track) => {
+            if (state().sharing?.id === track.id) {
+                state().setSharing(null);
             }
         },
-        // a promise: a saved route that is not on the map; null: its load failed and gave a notice
-        share,
-        // each button that calls share() takes its name and its icon from here, so it says what the press does
+        shareRoute,
+        // the main button of the dialog takes its name and its icon from here, so it says what the press does
         shareName: shareSheet ? 'Share' : 'Copy link',
         sharesBySheet: shareSheet !== null,
-        // the first removal makes the found photos the choice of the author: from here they are in the link
-        removePhoto(track: Track, photo: RoutePhoto) {
-            const { foundPhotos } = state();
-            const before = track.photos;
-            const shown = before ?? (foundPhotos?.trackId === track.id ? foundPhotos.photos : []);
-            const left = shown.filter((item) => item.file !== photo.file);
-            state().updateTrack(track.id, { photos: left });
-            notify('Photo removed', undefined, {
-                label: 'Undo',
-                run: () => {
-                    const now = findTrack(track.id)?.photos;
-                    // without another change the route gets its old link back; else only this photo comes back
-                    const photos =
-                        now && now !== left ? shown.filter((item) => item === photo || now.includes(item)) : before;
-                    state().updateTrack(track.id, { photos });
-                },
-            });
-        },
     };
 }
 

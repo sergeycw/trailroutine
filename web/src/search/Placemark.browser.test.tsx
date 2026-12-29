@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
-import { backToMap, click, features, near, P, routePage, waypoints } from '@/test/map-events';
+import { click, features, near, P, trackCard, waypoints } from '@/test/map-events';
 import { openTracks, renderApp } from '@/test/render-app';
 import { MARK, placemark, render, searchNetwork, VIEW } from '@/test/search-app';
 import { setupApp, tiles } from '@/test/setup-app';
@@ -84,9 +84,9 @@ describe('Метка в адресе', () => {
             },
         });
         await page.getByRole('button', { name: 'Spring', exact: true }).click();
-        await routePage().getByRole('button', { name: 'Copy link' }).click();
+        await trackCard().getByRole('button', { name: 'Share', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Share route' }).getByRole('button', { name: 'Copy link' }).click();
         await expect.poll(() => copied, { timeout: 8000 }).toMatch(/\/r\/[\w-]{22}$/u);
-        await backToMap();
         await openTracks();
         // the link to several tracks keeps the other parameters of the address, but not the mark
         await page.getByRole('button', { name: 'Tracks menu' }).click();

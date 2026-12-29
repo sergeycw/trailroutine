@@ -3,7 +3,7 @@ import { page } from 'vitest/browser';
 import { config } from '@/config';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
-import { click, routePage } from '@/test/map-events';
+import { click, trackCard } from '@/test/map-events';
 import { AUTO_ACTIONS, AUTO_NAME, renderApp } from '@/test/render-app';
 import { setupApp, tiles } from '@/test/setup-app';
 import { A, B, drawTrack, tickLabels, trackMenu, VIEW } from '@/test/ticks';
@@ -38,7 +38,7 @@ describe('Отметки расстояния', () => {
     test('Отметки в ссылке', async () => {
         const stored: string[] = [];
         const fetchFn: typeof fetch = async (input, init) => {
-            // the page also asks for elevations and photos, and uploads the card
+            // the card also asks for elevations
             if (String(input).startsWith(`${config.tracksStorageServer}/track/`)) {
                 stored.push(String(init?.body));
             }
@@ -54,7 +54,8 @@ describe('Отметки расстояния', () => {
         await drawTrack(map, [A, B]);
         await trackMenu(AUTO_ACTIONS, 'Show distance marks');
         await page.getByRole('button', { name: AUTO_NAME, exact: true }).click();
-        await routePage().getByRole('button', { name: 'Copy link' }).click();
+        await trackCard().getByRole('button', { name: 'Share' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Copy link' }).click();
         await expect
             .poll(() => stored.map((body) => parseNktkSequence(body)[0].measureTicksShown), { timeout: 4000 })
             .toContain(true);

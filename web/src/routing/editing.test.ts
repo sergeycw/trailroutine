@@ -76,7 +76,6 @@ function setup(
         storage,
         places: typeof places === 'function' ? places : () => places,
         now: () => TODAY,
-        openPage: (trackId) => store.getState().openRoutePage(trackId),
     });
     const actions = createTrackActions({
         store,

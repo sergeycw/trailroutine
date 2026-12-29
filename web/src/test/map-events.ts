@@ -117,17 +117,25 @@ export async function backToMap() {
     await expect.element(routePage()).not.toBeInTheDocument();
 }
 
-// «Done» of the editor opens the page of the route
+// the card of the selected track (spec tracks, «Карточка трека»)
+export function trackCard() {
+    return page.getByTestId('track-card');
+}
+
+// the card of the track with this name
+export const cardOf = (name: string) => trackCard().getByRole('heading', { name, exact: true });
+
+// «Done» of the editor: the card of the track takes the place of the editor row
 export async function finishEdit() {
     await press(editPanel().getByRole('button', { name: /^Done/ }));
     await expect.element(editPanel()).not.toBeInTheDocument();
 }
 
-// An edit starts by «Edit» of the page: a click on a line only opens the page of its track (spec route-editing,
+// An edit starts by «Edit» of the card: a click on a line only selects its track (spec route-editing,
 // «Начало и конец редактирования»)
 export async function editTrack(map: MaplibreMap, at: LatLng) {
     await click(map, at);
-    await press(routePage().getByRole('button', { name: 'Edit', exact: true }));
+    await press(trackCard().getByRole('button', { name: 'Edit', exact: true }));
     await expect.element(editPanel()).toBeVisible();
 }
 

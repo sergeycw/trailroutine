@@ -49,12 +49,13 @@ export interface AppState {
     // the selected track (design selected-track-card): the map marks it. Only a visible track of
     // the list is selected: a removal or a hide clears the selection
     selected: SelectedTrack | null;
-    // the page of one route (design route-page). An edit and the point tool hide the page (route-page/page.ts), and it
-    // shows again after them. route-page/address.ts keeps the address of the browser equal to it
+    // the page of one route (design route-page). An edit and the point tool hide the page (route-page/page.ts), and
+    // their end closes it. route-page/address.ts keeps the address of the browser equal to it
     routePage: RoutePage | null;
-    // the state of the link of the page: whether the track storage has the route
-    routeUpload: RouteUpload | null;
-    // the photos that the app found for the route of the page; the photos that the author chose are in the track
+    // the route of the open dialog «Share route» (route-page/ShareRouteDialog.tsx): a saved route of the account is not
+    // on the map, so it is a track and not an id
+    sharing: Track | null;
+    // the photos that the app found for the route of the page or of the dialog; the photos that the author chose are in the track
     foundPhotos: FoundPhotos | null;
     // a phone shows the map in the full window in place of the sheet of the page
     fullMap: boolean;
@@ -143,6 +144,7 @@ export interface AppState {
                 | 'description'
                 | 'photos'
                 | 'link'
+                | 'fromLink'
             >
         >,
     ): void;
@@ -154,7 +156,7 @@ export interface AppState {
     // a route of a link that is not loaded: loading or an error
     setLinkPage(page: LinkPage): void;
     closeRoutePage(): void;
-    setRouteUpload(upload: RouteUpload | null): void;
+    setSharing(track: Track | null): void;
     setFoundPhotos(found: FoundPhotos | null): void;
     setFullMap(fullMap: boolean): void;
     setPhotoPoint(point: LatLng | null): void;
@@ -237,12 +239,6 @@ export type RoutePage = { trackId: string } | LinkPage;
 export interface LinkPage {
     key: string;
     state: 'loading' | 'missing' | 'failed';
-}
-
-export interface RouteUpload {
-    key: string;
-    // offline: the upload starts itself when the connection returns; tooBig: the storage does not take the route
-    state: 'waiting' | 'stored' | 'failed' | 'offline' | 'tooBig';
 }
 
 export interface FoundPhotos {
@@ -369,7 +365,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
             tracks: [],
             selected: null,
             routePage: null,
-            routeUpload: null,
+            sharing: null,
             foundPhotos: null,
             fullMap: false,
             photoPoint: null,
@@ -569,6 +565,7 @@ export function createAppStore(init: AppStoreInit): AppStore {
                         ...(item.description ? { description: item.description } : {}),
                         ...(item.photos ? { photos: item.photos } : {}),
                         ...(item.link ? { link: item.link } : {}),
+                        ...(item.fromLink ? { fromLink: true } : {}),
                     };
                 });
                 set({ tracks: atStart ? [...added, ...get().tracks] : [...get().tracks, ...added], nextColor });
@@ -625,11 +622,12 @@ export function createAppStore(init: AppStoreInit): AppStore {
             },
             setLinkPage: (routePage) => set({ routePage, selected: null, fullMap: false }),
             closeRoutePage: () => {
+                // the route stays selected: its card takes the place of the page
                 if (get().routePage) {
-                    set({ routePage: null, selected: null, fullMap: false });
+                    set({ routePage: null, fullMap: false });
                 }
             },
-            setRouteUpload: (routeUpload) => set({ routeUpload }),
+            setSharing: (sharing) => set({ sharing }),
             setFoundPhotos: (foundPhotos) => set({ foundPhotos }),
             setFullMap: (fullMap) => set({ fullMap }),
             setTracksSaved: (tracksSaved) => {
@@ -659,14 +657,18 @@ export function createAppStore(init: AppStoreInit): AppStore {
             setRouterReachable: (routerReachable) => set({ routerReachable }),
             setRouteEdit: (routeEdit) => {
                 const page = pageTrackId(get().routePage);
-                // the page of the edited track comes back after the edit; the page of another track does not
                 const other = routeEdit && page && page !== routeEdit.trackId;
-                set({ routeEdit, ...(other ? { routePage: null } : {}) });
+                // after an edit the user gets the map with the card, not the page (design card-for-own-routes)
+                const ended = !routeEdit && get().routeEdit !== null;
+                set({ routeEdit, ...(other || ended ? { routePage: null } : {}) });
             },
             setRouteDrag: (routeDrag) => set({ routeDrag }),
             setLineTool: (lineTool) => set({ lineTool }),
             setMapMenu: (mapMenu) => set({ mapMenu }),
-            setPointTool: (pointTool) => set({ pointTool }),
+            setPointTool: (pointTool) => {
+                const ended = !pointTool && get().pointTool !== null;
+                set({ pointTool, ...(ended ? { routePage: null } : {}) });
+            },
             setPointDialog: (pointDialog) => set({ pointDialog }),
             setProfile: (profile) => set({ profile, profileData: null, profileCursor: null, profileSelection: null }),
             setProfileData: (profileData) => set({ profileData }),

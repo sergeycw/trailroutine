@@ -4,6 +4,7 @@ import { createStoreRoute } from '@/route-page/upload';
 import { reverseRoute, settledRoute } from '@/routing/line';
 import { createRouteCards, type DrawCard } from '@/share-card/route-card';
 import { findPhotos } from '@/shared-route/photo-search';
+import { formatHash } from '@/state/hash';
 import type { AppStore } from '@/state/store';
 import type { TrackParams } from '@/state/sync';
 import { EmptyTrackError, type ExportedFile, exportGpxWithElevations, exportTrack, saveFile } from './export';
@@ -48,8 +49,8 @@ export interface TrackActionsDeps {
     elevationTimeout?: number;
     // draws the picture of a link for messengers; without it a card has only the texts
     drawCard?: DrawCard;
-    // opens the page of one loaded route (route-page/controller.ts); without it the track is only on the map
-    openPage?: (trackId: string, fit: boolean, inPlace: boolean) => void;
+    // opens the page of the one route of a link (route-page/controller.ts); without it the track is only on the map
+    openReceived?: (route: GeoData, fit: boolean, inPlace: boolean) => void;
 }
 
 // Elevation wait for «Save as GPX» (an agent decision, design trim-track-menus): the API usually responds in a fraction
@@ -102,7 +103,7 @@ export function createTrackActions({
     save: saveToDisk = saveFile,
     elevationTimeout = ELEVATION_TIMEOUT_MS,
     drawCard = () => Promise.reject(new Error('no card drawing')),
-    openPage = (trackId) => store.getState().selectTrack(trackId),
+    openReceived,
 }: TrackActionsDeps) {
     const cards = createRouteCards({ sources, draw: drawCard });
     const storeRoute = createStoreRoute({ store, sources, cards });
@@ -112,22 +113,45 @@ export function createTrackActions({
     // tracks whose GPX waits for the elevation API: a second press on «Save as GPX» does not give a second file
     const savingGpx = new Set<string>();
 
-    // inPlace: `open` in src/route-page/controller.ts
-    async function load(data: Promise<GeoData[]>, fitView = false, inPlace = false): Promise<Track[]> {
+    // The map goes to the track, and its card shows. A hidden track comes back: a card without a line says nothing
+    function showTrack(track: Track, fit = true) {
+        if (!track.visible) {
+            state().updateTrack(track.id, { visible: true });
+        }
+        state().selectTrack(track.id);
+        const bounds = fit ? trackBounds([track]) : null;
+        if (bounds) {
+            state().requestBounds(bounds);
+        }
+    }
+
+    // source: the parameters of the address, when the tracks come from it
+    async function load(
+        data: Promise<GeoData[]>,
+        fitView = false,
+        source: string | null = null,
+        release = () => {},
+    ): Promise<void> {
         state().changeLoadingTracks(1);
         try {
             const { tracks, messages } = prepareImport(await data);
             await restored;
-            const added = state().addTracks(tracks);
+            // before the page of the route opens: it takes the address of the map as the way back
+            release();
             for (const message of messages) {
                 notify(message, 'error');
             }
-            // one route has its page; several tracks are for the map and the list. An edit and the point tool keep the
-            // map
+            // An edit and the point tool keep the map
             const free = !isPageHidden(state());
-            if (added.length === 1 && added[0].visible && free) {
-                openPage(added[0].id, fitView, inPlace);
-                return added;
+            const one = tracks.length === 1 && !tracks[0].hidden && free;
+            if (one && source !== null && openReceived) {
+                const [route] = tracks;
+                openReceived(route.link ? route : { ...route, link: { key: '', source } }, fitView, fitView);
+                return;
+            }
+            const added = state().addTracks(tracks);
+            if (one) {
+                state().selectTrack(added[0].id);
             }
             const bounds = fitView ? trackBounds(added) : null;
             if (bounds) {
@@ -137,8 +161,8 @@ export function createTrackActions({
                 state().closeRoutePage();
                 state().setTracksPanel('tracks');
             }
-            return added;
         } finally {
+            release();
             state().changeLoadingTracks(-1);
         }
     }
@@ -312,14 +336,17 @@ export function createTrackActions({
             const isFile = matchTrackLink(link)?.file;
             return load(isFile ? loaded.then((data) => data.map(withReadableName)) : loaded, true);
         },
-        openTrackParams: (params: TrackParams, fitView: boolean) =>
+        openTrackParams: (params: TrackParams, fitView: boolean, hold?: () => () => void) =>
             load(
                 Promise.all(params.map(([key, values]) => loadTrackParam(key, values, sources))).then((loaded) =>
                     loaded.flat(),
                 ),
                 fitView,
-                fitView,
+                formatHash(new Map(params)),
+                hold?.(),
             ),
+        // a click on the name in the list, a route of the account
+        showTrack,
         // new track from the visible ones: their segments and points, the name of the first visible track (the old
         // client asked for a name; here the user can change it with «Rename»)
         newTrackFromVisible: () => {
@@ -414,7 +441,8 @@ export function createTrackActions({
         },
         saveKml: (track: Track) => save(() => exportTrack(track, 'kml')),
         storeRoute,
-        // photos of Commons near the line for the page of the route: gives the whole list at each new photo
+        prepareCard: cards.prepare,
+        // photos of Commons near the line for the dialog «Share route» and the page of a route: gives the whole list at each new photo
         findPhotos: (track: Track, onFound: (photos: RoutePhoto[]) => void, signal: AbortSignal) =>
             findPhotos(track.segments, { fetch: sources.fetch, onFound, signal }),
         copyAllLink: () => copyLink(kept()),

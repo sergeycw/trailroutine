@@ -29,6 +29,7 @@ import { TERRAIN_CODE } from '@/layers/terrain';
 import { RoutePageContext } from '@/route-page/context';
 import { createRoutePage, type ShareSheet, systemShareSheet } from '@/route-page/controller';
 import { RoutePage } from '@/route-page/RoutePage';
+import { ShareRouteDialog } from '@/route-page/ShareRouteDialog';
 import { createRouteEditing } from '@/routing/editing';
 import { RouteEditingContext } from '@/routing/editing-context';
 import { MapMenu } from '@/routing/MapMenu';
@@ -131,7 +132,8 @@ interface AppProps {
 // The height of the bottom panels is in CSS variables on <html>: a panorama above the elevation profile starts at
 // --profile-inset; the profile button, the map attribution and the toasts go above both (--bottom-inset), and the top
 // bar with the editor panels (TopBar.tsx) limits its height by it. The variables are on <html>, because Base UI renders
-// the toasts into a portal outside <main>. --sheet-inset is the sheet of the page of a route on a phone (PageSheet.tsx)
+// the toasts into a portal outside <main>. On a phone --sheet-inset is the sheet of the page of a route
+// (PageSheet.tsx) or the card of the selected track (TrackCard.tsx)
 function BottomInset() {
     const { profile, panorama, sideBySide, profileHeight, panoramaHeight } = useBottomPanels();
     useEffect(() => {
@@ -272,7 +274,7 @@ export function App({
             store,
             sources,
             // the page uses these actions, so it comes after them
-            openPage: (trackId, fit, inPlace) => routePage.open(trackId, fit, inPlace),
+            openReceived: (route, fit, inPlace) => routePage.openReceived(route, fit, inPlace),
             notify,
             location: () => window.location,
             writeClipboard,
@@ -290,6 +292,7 @@ export function App({
             store,
             sources,
             storeRoute: trackActions.storeRoute,
+            prepareCard: trackActions.prepareCard,
             findPhotos: trackActions.findPhotos,
             notify,
             window,
@@ -348,7 +351,6 @@ export function App({
             storage: localStorageOrNull(),
             places: places ?? (() => loadedPlaces(map.current?.getMap())),
             now,
-            openPage: (trackId) => routePage.open(trackId),
         }),
     );
     const [streetViewMode] = useState(() =>
@@ -364,7 +366,7 @@ export function App({
             api: createAccountApi(config.accountUrl, fetch),
             notify,
             mapHash: () => routePage.mapHash(),
-            openRoute: (trackId) => routePage.open(trackId),
+            openRoute: trackActions.showTrack,
             openPage,
             storage: localStorageOrNull(),
             session: sessionStorageOrNull(),
@@ -476,6 +478,7 @@ export function App({
                                             <ElevationProfile />
                                             <StreetViewPanel />
                                             <MapMenu />
+                                            <ShareRouteDialog />
                                             <CopyFallbackDialog />
                                             <AccountDialogs />
                                         </main>

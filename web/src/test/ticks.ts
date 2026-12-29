@@ -2,7 +2,7 @@ import type { Point } from 'geojson';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 import { page } from 'vitest/browser';
 import '@/index.css';
-import { backToMap, click, features, finishEdit, P, pressEscape } from '@/test/map-events';
+import { click, features, finishEdit, P, pressEscape } from '@/test/map-events';
 import { openTracks, press } from '@/test/render-app';
 import { distance } from '@/tracks/geometry';
 import { TRACK_TICKS } from '@/tracks/style';
@@ -30,6 +30,5 @@ export async function drawTrack(map: MaplibreMap, points: { lat: number; lng: nu
     }
     pressEscape();
     await finishEdit();
-    await backToMap();
     await openTracks();
 }

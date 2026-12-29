@@ -3,7 +3,7 @@ import { page } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import { bend, fakeRouter } from '@/test/fake-router';
-import { backToMap, click, editPanel, features, legs, newTrack, waypoints } from '@/test/map-events';
+import { click, editPanel, features, legs, newTrack, waypoints } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
 import { A, B, C, D, line, render, VIEW } from '@/test/route-editor';
 import { setupApp, tiles } from '@/test/setup-app';
@@ -129,7 +129,6 @@ describe('Действия с треком', () => {
         const { map } = await render(VIEW);
         await newTrack(map, [A, B]);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
-        await backToMap();
         await expect.element(page.getByRole('button', { name: 'New track', exact: true }).last()).toBeVisible();
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
     });

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
-import { backToMap, click, editPanel, fire, idle, legs, near, newTrack, waypoints } from '@/test/map-events';
+import { click, editPanel, fire, idle, legs, near, newTrack, waypoints } from '@/test/map-events';
 import { reduceMotion, tracksButton } from '@/test/render-app';
 import { A, B, badge, C, D, pendingLeg, render, VIEW } from '@/test/route-editor';
 import { setupApp } from '@/test/setup-app';
@@ -138,7 +138,6 @@ describe('Ожидание прокладки в верхней строке', (
         const { map } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
-        await backToMap();
         await expect.element(tracksButton()).toHaveAttribute('aria-busy', 'true');
         await expect.element(tracksButton()).toHaveAttribute('aria-description', 'Calculating route');
     });
@@ -147,7 +146,6 @@ describe('Ожидание прокладки в верхней строке', (
         const { map, router } = await render(VIEW, fakeRouter(), 'hiking');
         await newTrack(map, [A, B]);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
-        await backToMap();
         await expect.element(tracksButton()).toHaveAttribute('aria-busy', 'true');
         router.live()[0].resolve([]);
         await expect.element(tracksButton()).not.toHaveAttribute('aria-busy');
@@ -182,9 +180,8 @@ describe('Вид ожидания прокладки', () => {
         await expect.element(thread()).toBeInTheDocument();
         expect(routingButton().element().querySelector('.animate-spin')).toBeNull();
         expect(stroke().animationName).toBe('route-thread');
-        // after the end of the edit and the return to the map, on Tracks
+        // after the end of the edit, on Tracks
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
-        await backToMap();
         await expect.element(tracksButton().getByTestId('route-thread')).toBeInTheDocument();
         router.live()[0].resolve([]);
         await expect.element(tracksButton().getByTestId('route-thread')).not.toBeInTheDocument();

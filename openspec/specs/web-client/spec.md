@@ -298,7 +298,7 @@ On the first visit in a browser, the app SHALL show a small card under the top b
 #### Scenario: First visit by a track link
 
 - **WHEN** the user opens a link with a track for the first time
-- **THEN** there is no first visit card, and the page of the track is on the screen
+- **THEN** there is no first visit card, and the page of the route is on the screen
 
 #### Scenario: Open a file from the card
 
@@ -366,7 +366,7 @@ The button that ends the line editor, the ruler or the addition of track points 
 
 ### Requirement: Transitions of panels
 
-The top row, the track list, the page of a route and the elevation profile SHALL appear with a transition of 200 ms or less. With `prefers-reduced-motion` they SHALL appear at once.
+The top row, the track list, the track card, the page of a route and the elevation profile SHALL appear with a transition of 200 ms or less. With `prefers-reduced-motion` they SHALL appear at once.
 
 #### Scenario: Reduced motion
 
@@ -461,7 +461,7 @@ The interface SHALL use the colors, the fonts and the corner radius of the owner
 #### Scenario: Fonts of the interface
 
 - **WHEN** the user opens the app and selects a track
-- **THEN** the name of the track on its page is in Jost and the other text of the page is in Golos Text, and no font request goes to another host
+- **THEN** the name of the track in its card is in Jost and the other text of the card is in Golos Text, and no font request goes to another host
 
 ### Requirement: Corners of the route zone panels
 
@@ -483,7 +483,7 @@ The corner of a field, an item or a row inside a panel SHALL follow the corner o
 
 #### Scenario: Item in a menu
 
-- **WHEN** the user opens the menu `More` of the page of a route
+- **WHEN** the user opens the menu `More` of the track card
 - **THEN** its items have a radius of 12 px in a menu with a radius of 20 px and a padding of 8 px
 
 #### Scenario: Field in a dialog

@@ -1,27 +1,8 @@
-import {
-    ArrowLeftIcon,
-    DownloadIcon,
-    EllipsisIcon,
-    LinkIcon,
-    Maximize2Icon,
-    PencilIcon,
-    Share2Icon,
-    XIcon,
-} from 'lucide-react';
+import { ArrowLeftIcon, DownloadIcon, ListPlusIcon, Maximize2Icon, XIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { SaveBookmark, SaveRow } from '@/account/SaveOnPage';
 import { useBottomPanels } from '@/bottom-panels';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { useElevationProfile } from '@/elevation/context';
 import { ProfileBody } from '@/elevation/ElevationProfile';
@@ -29,30 +10,28 @@ import { meters } from '@/elevation/format';
 import { profileStats } from '@/elevation/profile';
 import { RouteView3d } from '@/route-3d/RouteView3d';
 import { getActivity } from '@/routing/brouter';
-import { useRouteEditing } from '@/routing/editing-context';
 import { formatDuration } from '@/routing/format';
 import { routeActivity, routePending, routeStats } from '@/routing/line';
-import { PHOTOS_MIN } from '@/shared-route/photo-search';
 import { useAppStore } from '@/state/context';
 import type { LinkPage, ProfileData } from '@/state/store';
 import { trackBounds } from '@/tracks/actions';
 import { useTrackActions } from '@/tracks/actions-context';
 import { formatLength, tracksLength } from '@/tracks/geometry';
-import { type LatLng, TRACK_COLORS, type Track, trackColor, type Waypoint } from '@/tracks/model';
-import { RenameTrackDialog } from '@/tracks/TrackDialogs';
-import { DeleteItem, DistanceMarksItem, TrackEditItems } from '@/tracks/TrackMenuItems';
+import { isReceived, type LatLng, type Track, trackColor, type Waypoint } from '@/tracks/model';
 import { useRoutePage } from './context';
 import { Description } from './Description';
 import { PAGE_GAP, PAGE_WIDTH, useRootVariable, useSheet } from './layout';
 import { PageSheet, type SheetPosition } from './PageSheet';
-import { isPageHidden, isReceived, usePageTrack } from './page';
+import { isPageHidden, usePageTrack } from './page';
+import { usePagePhotos } from './page-photos';
 import { nearestOnLine } from './place';
 import { RoutePhotos } from './RoutePhotos';
 import { RouteTitle } from './RouteTitle';
 
 // The page of one route (spec route-page; design route-page): its numbers, photos, description, elevation profile and
-// points next to the live map. The author and a person with the link see the same page; a route that came by a link and
-// has no changes has `Save` in the place of `Edit`.
+// points next to the live map. It is for a route that came by a link: `Save` puts it in the list and gives the map with
+// its card (TrackCard.tsx), and a saved one opens its page again from that card. Only to read: the author writes the
+// description and removes photos in the dialog «Share route» (ShareRouteDialog.tsx).
 
 // a waypoint gets a distance and an elevation only when the line goes past it, m
 const NEAR_LINE = 200;
@@ -151,55 +130,6 @@ function Waypoints({
     );
 }
 
-function ColorItems({ track }: { track: Track }) {
-    const actions = useTrackActions();
-    return (
-        <DropdownMenuRadioGroup
-            aria-label="Color"
-            className="flex"
-            value={track.color}
-            onValueChange={(color) => actions.setColor(track, color)}
-        >
-            {TRACK_COLORS.map((color, index) => (
-                <DropdownMenuRadioItem
-                    key={color}
-                    value={index}
-                    closeOnClick
-                    aria-label={`Color ${index + 1}`}
-                    className="h-7 flex-1 justify-center p-0 data-checked:inset-ring-1 data-checked:inset-ring-border touch:min-w-11 [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden"
-                >
-                    <span className="block h-1.5 w-4 rounded-full" style={{ backgroundColor: color }} />
-                </DropdownMenuRadioItem>
-            ))}
-        </DropdownMenuRadioGroup>
-    );
-}
-
-// The state of the link. While the first upload goes on, there is nothing to say: it takes a moment
-function LinkState({ track }: { track: Track }) {
-    const page = useRoutePage();
-    const upload = useAppStore((state) => state.routeUpload);
-    if (!upload || upload.key !== track.link?.key || upload.state === 'waiting' || upload.state === 'stored') {
-        return null;
-    }
-    const tooBig = upload.state === 'tooBig';
-    return (
-        <div
-            className="-mx-2 flex min-h-9 shrink-0 items-center gap-2 rounded-sm bg-amber-500/15 py-1 pr-1 pl-2 text-sm"
-            role="status"
-        >
-            <span className="min-w-0 flex-1">
-                {tooBig ? 'The route is too big for a link' : 'The link does not work yet'}
-            </span>
-            {!tooBig && (
-                <Button size="xs" variant="outline" onClick={page.retryUpload}>
-                    Try again
-                </Button>
-            )}
-        </div>
-    );
-}
-
 function BackButton({ round }: { round?: boolean }) {
     const page = useRoutePage();
     return (
@@ -218,31 +148,15 @@ function BackButton({ round }: { round?: boolean }) {
 }
 
 // The row of actions. The panel and the sheet only give it a place: the set of the buttons changes here
-function Actions({ track, hasLines }: { track: Track; hasLines: boolean }) {
+function Actions({ track }: { track: Track }) {
     const page = useRoutePage();
     const actions = useTrackActions();
-    const editing = useRouteEditing();
-    const segment = useAppStore((state) => (state.selected?.trackId === track.id ? state.selected.segment : null));
-    const [renaming, setRenaming] = useState(false);
-    const received = isReceived(track);
-    // a leg without the answer of the router is not in a file or in a link
-    const pending = track.routes?.some(routePending) ?? false;
-    const updateTrack = useAppStore((state) => state.updateTrack);
-    const edit = () => {
-        // «Edit a copy»: from now on the route is mine, also when «Done» comes without a change
-        if (track.link?.received) {
-            updateTrack(track.id, { link: { ...track.link, received: undefined } });
-        }
-        editing.edit(track.id, segment);
-    };
     return (
         <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full">
-            {received ? (
-                <SaveBookmark track={track} labelled className="max-sm:flex-1" />
-            ) : (
-                <Button className="max-sm:flex-1" onClick={edit}>
-                    <PencilIcon />
-                    Edit
+            {isReceived(track) && (
+                <Button className="max-sm:flex-1" onClick={() => page.save(track)}>
+                    <ListPlusIcon />
+                    Save
                 </Button>
             )}
             <Button variant="secondary" onClick={() => void actions.saveGpx(track)}>
@@ -250,56 +164,8 @@ function Actions({ track, hasLines }: { track: Track; hasLines: boolean }) {
                 <DownloadIcon className="touch:hidden" />
                 GPX
             </Button>
-            <LabelTooltip label={page.shareName} side="bottom">
-                <Button
-                    variant="secondary"
-                    size="icon"
-                    aria-label={page.shareName}
-                    disabled={pending}
-                    onClick={() => void page.share(track)}
-                >
-                    {page.sharesBySheet ? <Share2Icon /> : <LinkIcon />}
-                </Button>
-            </LabelTooltip>
-            {!received && <SaveBookmark track={track} />}
-            <DropdownMenu>
-                <LabelTooltip label="More actions" side="bottom">
-                    <DropdownMenuTrigger render={<Button variant="secondary" size="icon" aria-label="More" />}>
-                        <EllipsisIcon />
-                    </DropdownMenuTrigger>
-                </LabelTooltip>
-                <DropdownMenuContent align="end" className="w-auto">
-                    {received && hasLines && <DropdownMenuItem onClick={edit}>Edit a copy</DropdownMenuItem>}
-                    <TrackEditItems track={track} onRename={() => setRenaming(true)} />
-                    <DistanceMarksItem track={track} />
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => actions.saveKml(track)}>Save as KML</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <ColorItems track={track} />
-                    <DeleteItem track={track} />
-                </DropdownMenuContent>
-            </DropdownMenu>
-            {renaming && <RenameTrackDialog track={track} onClose={() => setRenaming(false)} />}
         </div>
     );
-}
-
-// One or two photos show single places, not the route: a 3D view follows them. Not PHOTOS_MIN, which decides if the found
-// photos are good enough to show (design route-3d-view)
-const PHOTOS_ENOUGH = 3;
-
-// few: the search is over, and the page has a place for a 3D view
-function usePagePhotos(track: Track) {
-    const found = useAppStore((state) => (state.foundPhotos?.trackId === track.id ? state.foundPhotos : null));
-    if (track.photos) {
-        return { photos: track.photos, searching: false, few: track.photos.length < PHOTOS_ENOUGH };
-    }
-    const enough = found !== null && found.photos.length >= PHOTOS_MIN;
-    return {
-        photos: enough ? found.photos : [],
-        searching: found?.searching === true && !enough,
-        few: found?.searching === false && found.photos.length < PHOTOS_ENOUGH,
-    };
 }
 
 function Content({
@@ -311,24 +177,19 @@ function Content({
     sheet: boolean;
     onShowPoint: (point: LatLng) => void;
 }) {
-    const page = useRoutePage();
     const data = useAppStore((state) => (state.profile?.trackId === track.id ? state.profileData : null));
     const { photos, searching, few } = usePagePhotos(track);
     const hasLines = track.segments.some((points) => points.length > 1);
-    const received = isReceived(track);
     return (
         <>
             <RouteTitle name={track.name} />
-            <LinkState track={track} />
-            <SaveRow track={track} />
             {hasLines && <Figures track={track} data={data} />}
-            {sheet && <Actions track={track} hasLines={hasLines} />}
+            {sheet && <Actions track={track} />}
             <RoutePhotos
                 photos={photos}
-                searching={searching}
+                searching={searching && photos.length === 0}
                 data={data}
                 onShowPoint={onShowPoint}
-                onRemove={received ? undefined : (photo) => page.removePhoto(track, photo)}
             />
             {hasLines && few && (
                 <RouteView3d
@@ -339,7 +200,7 @@ function Content({
                     className="-mx-2 aspect-2/1"
                 />
             )}
-            <Description track={track} editable={!received} />
+            <Description track={track} />
             {hasLines && (
                 <div className="flex h-44 shrink-0 flex-col">
                     <ProfileBody data={data} />
@@ -434,7 +295,7 @@ function TrackPage({ track }: { track: Track }) {
         const header = (
             <>
                 <BackButton />
-                <Actions track={track} hasLines={hasLines} />
+                <Actions track={track} />
             </>
         );
         return <Panel header={header}>{content}</Panel>;

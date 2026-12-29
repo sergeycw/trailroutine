@@ -4,14 +4,15 @@ import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
 import '@/index.css';
 import type { PlanRouteView } from '@/route-3d/context';
+import { COMMONS, commonsAnswer } from '@/test/commons';
 import { P, routePage } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
 import { type FixtureTiles, fixtureTiles, TILE_FIXTURE_URL } from '@/test/tiles';
 import type { TrackData } from '@/tracks/model';
-import { parseNktk, saveNktk } from '@/tracks/nktk';
+import { saveNktk } from '@/tracks/nktk';
 import type { RoutePhoto } from '@/tracks/photos';
 
-// Photos on the page of a route: the search, the choice of the author and the view (spec route-page, «Photos on the
+// Photos on the page of a route: the search and the view (spec route-page, «Photos on the
 // page»). Test names are scenarios of the spec.
 
 // An <img> goes past the stubs of the network, so each photo is the tile of the fixture. The addresses themselves are
@@ -22,7 +23,6 @@ vi.mock('@/tracks/photos', async (original) => ({
 }));
 
 const KEY = 'aaaaaaaaaaaaaaaaaaaaaa';
-const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 const LINE = [P(42.36, 45.63), P(42.38, 45.6), P(42.4, 45.61), P(42.43, 45.57)];
 const ROUTE: TrackData = { name: 'Omalo → Dartlo', color: 1, segments: [LINE], points: [] };
 const NAMES = ['Omalo', 'Bridge', 'Tower', 'Dartlo'];
@@ -46,25 +46,6 @@ afterEach(async () => {
     await cleanup();
     expect(tiles.external, 'запросы мимо localhost и тайлов').toEqual([]);
 });
-
-const commonsPages = (photos: RoutePhoto[]) =>
-    photos.map(({ file, lat, lng, author, licence }) => ({
-        coordinates: [{ lat, lon: lng }],
-        imageinfo: [
-            {
-                width: 4000,
-                height: 3000,
-                mime: 'image/jpeg',
-                url: `https://upload.wikimedia.org/wikipedia/commons/${file}`,
-                thumburl: TILE_FIXTURE_URL,
-                extmetadata: {
-                    Artist: { value: author },
-                    LicenseShortName: { value: licence },
-                    Categories: { value: 'Views of the valley' },
-                },
-            },
-        ],
-    }));
 
 // The storage of links and Commons with one answer for each request; null — Commons is down
 function backend(answer: unknown) {
@@ -98,28 +79,10 @@ function backend(answer: unknown) {
     return { fetch: fetchStub, stored, searches };
 }
 
-// The search takes `geosearch`, the request for the images takes `pages`
-const found = (photos: RoutePhoto[]) =>
-    backend({
-        query: {
-            pages: commonsPages(photos),
-            geosearch: photos.map(({ file, lat, lng }, pageid) => ({
-                pageid,
-                title: `File:${file.slice(5)}`,
-                lat,
-                lon: lng,
-                dist: 0,
-            })),
-        },
-    });
-const names = (photos: readonly RoutePhoto[] | undefined) => photos?.map(({ file }) => file.slice(5, -4));
+const found = (photos: RoutePhoto[]) => backend(commonsAnswer(photos));
 const row = () => routePage().getByRole('list', { name: 'Photos nearby' });
 const viewer = () => page.getByRole('dialog');
 const viewerButton = (name: string) => viewer().getByRole('button', { name });
-
-// the page of an own route
-const openOwn = ({ fetch }: ReturnType<typeof backend>, track: TrackData = ROUTE) =>
-    renderApp(tiles, `#l=O&nktk=${saveNktk(track)}`, { fetch, tracksOpen: false, routePage: true });
 
 // the page of a link that somebody else made
 async function openLink(track: TrackData, service = found([]), planRouteView?: PlanRouteView) {
@@ -133,14 +96,6 @@ async function openLink(track: TrackData, service = found([]), planRouteView?: P
     });
     await expect.element(routePage().getByRole('heading', { name: track.name })).toBeVisible();
     return service;
-}
-
-const pathKey = () => location.pathname.slice('/r/'.length);
-
-// The photos that a reader of the link in the address bar gets
-async function photosOfLink({ stored }: ReturnType<typeof backend>) {
-    await expect.poll(() => stored.has(pathKey()), { timeout: 5000 }).toBe(true);
-    return names(parseNktk(stored.get(pathKey()) ?? '')[0].photos);
 }
 
 // a plan of a 3D view that always has a picture (the real one is in route-3d/RouteView3d.browser.test.tsx)
@@ -199,49 +154,9 @@ describe('3D view of a route', () => {
     });
 });
 
-describe('Choice of photos', () => {
-    test('Author removes a photo', async () => {
-        const service = found(PHOTOS);
-        await openOwn(service);
-        await expect.element(row()).toBeVisible();
-        expect(row().getByRole('button').all()).toHaveLength(4);
-        // the found photos are not in the link
-        expect(await photosOfLink(service)).toBeUndefined();
-        const before = pathKey();
-        await row().getByRole('button').nth(NAMES.indexOf('Bridge')).click();
-        await viewerButton('Remove photo').click();
-        await expect.element(viewer().getByText('2 / 3')).toBeVisible();
-        await viewerButton('Close').click();
-        expect(row().getByRole('button').all()).toHaveLength(3);
-        await expect.poll(pathKey).not.toBe(before);
-        expect(await photosOfLink(service)).toEqual(NAMES.filter((name) => name !== 'Bridge'));
-        await page.getByRole('button', { name: 'Undo' }).click();
-        await expect.poll(() => row().getByRole('button').all()).toHaveLength(4);
-    });
-
-    test('Author removes all photos', async () => {
-        const service = found(PHOTOS.slice(0, 3));
-        await openOwn(service);
-        await expect.element(row()).toBeVisible();
-        await row().getByRole('button').first().click();
-        for (let left = 3; left > 0; left -= 1) {
-            await expect.element(viewer().getByText(`1 / ${left}`)).toBeVisible();
-            await viewerButton('Remove photo').click();
-        }
-        // the toast with Undo is a dialog too
-        await expect.element(viewerButton('Remove photo')).not.toBeInTheDocument();
-        await expect.element(row()).not.toBeInTheDocument();
-        await expect.poll(() => photosOfLink(service), { timeout: 5000 }).toEqual([]);
-        const body = service.stored.get(pathKey()) ?? '';
-        await cleanup();
-        const reader = await openLink(parseNktk(body)[0], found(PHOTOS));
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        expect(row().query()).toBeNull();
-        expect(reader.searches).toEqual([]);
-    });
-
+describe('Photos of a link without a choice', () => {
     test('One good photo', async () => {
-        await openOwn(found(PHOTOS.slice(0, 1)));
+        await openLink(ROUTE, found(PHOTOS.slice(0, 1)));
         await expect.element(row()).toBeVisible();
         expect(row().getByRole('button').elements()).toHaveLength(1);
     });
@@ -249,7 +164,7 @@ describe('Choice of photos', () => {
     test('No good photo', async () => {
         const drop = { file: 'a/ab/Alpacas.jpg', lat: 42.36, lng: 45.63, author: 'Ann', licence: 'CC BY 4.0' };
         const service = found([drop]);
-        await openOwn(service);
+        await openLink(ROUTE, service);
         // no request for the details follows: no file passes the choice by its name
         await expect.poll(() => service.searches.length, { timeout: 5000 }).toBe(1);
         await expect.poll(() => page.getByTestId('photos-searching').query(), { timeout: 5000 }).toBeNull();
@@ -258,33 +173,15 @@ describe('Choice of photos', () => {
 
     test('Commons does not answer', async () => {
         const service = backend(null);
-        await openOwn(service);
+        await openLink(ROUTE, service);
         await expect.poll(() => service.searches.length).toBe(1);
         await expect.poll(() => page.getByTestId('photos-searching').query()).toBeNull();
         expect(row().query()).toBeNull();
         expect(page.getByRole('alert').query()).toBeNull();
     });
-
-    test('Photos were chosen before', async () => {
-        const service = found([]);
-        await openOwn(service, { ...ROUTE, photos: PHOTOS.slice(1) });
-        await expect.element(row()).toBeVisible();
-        expect(await photosOfLink(service)).toEqual(names(PHOTOS.slice(1)));
-        expect(service.searches).toEqual([]);
-    });
-
-    test('Line changed after the choice', async () => {
-        const service = found([]);
-        await openOwn(service, { ...ROUTE, photos: PHOTOS });
-        await expect.element(row()).toBeVisible();
-        await routePage().getByRole('button', { name: 'More' }).click();
-        await page.getByRole('menuitem', { name: 'Reverse' }).click();
-        await expect.poll(() => service.searches.length).toBeGreaterThan(0);
-        await expect.element(row()).not.toBeInTheDocument();
-    });
 });
 
-describe('Photos of a received route', () => {
+describe('Photos in the link', () => {
     beforeEach(async () => {
         await openLink({ ...ROUTE, photos: PHOTOS });
         await expect.element(row()).toBeVisible();
@@ -292,6 +189,14 @@ describe('Photos of a received route', () => {
 
     test('Link with photos', async () => {
         expect(row().getByRole('button').all()).toHaveLength(4);
+    });
+
+    test('Author removed all photos', async () => {
+        await cleanup();
+        const { searches } = await openLink({ ...ROUTE, photos: [] }, found(PHOTOS));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(row().query()).toBeNull();
+        expect(searches).toEqual([]);
     });
 
     test('Photo in full size', async () => {

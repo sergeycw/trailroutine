@@ -28,7 +28,7 @@ async function fromStorage(keys: readonly string[], sources: TrackSources): Prom
     const tracks = texts.flatMap(parseNktkSequence);
     // one route: its page keeps the address by which the route came (route-page/address.ts)
     if (keys.length === 1 && tracks.length === 1 && !tracks[0].error && isLinkKey(keys[0])) {
-        return [{ ...tracks[0], link: { key: keys[0], received: true, stored: true } }];
+        return [{ ...tracks[0], link: { key: keys[0], stored: true } }];
     }
     return tracks;
 }

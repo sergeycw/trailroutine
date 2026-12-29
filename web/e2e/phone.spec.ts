@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, mapPoint, openTracks, routePage, test } from './fixtures.ts';
+import { expect, mapPoint, openTracks, routePage, test, trackCard } from './fixtures.ts';
 
 // The layout for a finger (spec web-client, «Sizes for a finger» and «Buttons of a phone»; design phone-pass). It is in
 // e2e and not in the browser tests: the rules are under (pointer: coarse), and only a context with hasTouch has it. The
@@ -60,7 +60,19 @@ test.describe('phone', () => {
         await drawTrack(page);
         await expect.poll(() => lowButtons(page)).toEqual([]);
         await page.getByRole('button', { name: 'Finish editing' }).tap();
-        await expect(routePage(page)).toBeVisible();
+        await expect(trackCard(page)).toBeVisible();
+        await expect.poll(() => lowButtons(page)).toEqual([]);
+        // the buttons of the card are one row, and the map buttons of the corner stand above the card
+        const tops = await Promise.all(
+            ['Edit', 'Profile', 'GPX', 'Share', 'More', 'Delete'].map(async (name) => {
+                const box = await trackCard(page).getByRole('button', { name, exact: true }).boundingBox();
+                return Math.round((box?.y ?? 0) + (box?.height ?? 0) / 2);
+            }),
+        );
+        expect(new Set(tops).size).toBe(1);
+        const card = await trackCard(page).boundingBox();
+        const feedback = await boxOf(page, 'Send feedback');
+        expect(feedback.y + feedback.height).toBeLessThanOrEqual(card?.y ?? 0);
         await openTracks(page);
         await page.getByRole('button', { name: /^Actions for/ }).tap();
         await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();

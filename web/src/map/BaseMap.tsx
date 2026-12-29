@@ -151,6 +151,8 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
     const appliedBounds = useRef(0);
     const page = usePageShown();
     const fullMap = useAppStore((state) => state.fullMap);
+    const card = useAppStore((state) => state.selected !== null);
+    const cover = page ? (fullMap ? 'full-map' : 'page') : card ? 'card' : 'none';
     const fitRequestedBounds = useCallback(() => {
         const map = mapRef.current;
         if (!map || !boundsRequest || appliedBounds.current === boundsRequest.seq) {
@@ -166,11 +168,11 @@ export function BaseMap({ onTileError, onTileLoad, transformRequest, ref, childr
             ],
             {
                 maxZoom: boundsRequest.maxZoom ?? 15,
-                padding: fitPadding(!page ? 'none' : fullMap ? 'full-map' : 'page'),
+                padding: fitPadding(cover),
                 duration: 0,
             },
         );
-    }, [boundsRequest, page, fullMap]);
+    }, [boundsRequest, cover]);
     useEffect(() => {
         if (mapCreated) {
             fitRequestedBounds();

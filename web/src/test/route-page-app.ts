@@ -1,9 +1,9 @@
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, expect } from 'vitest';
 import { page } from 'vitest/browser';
 import { config } from '@/config';
 import '@/index.css';
-import { P, routePage } from '@/test/map-events';
-import { renderApp } from '@/test/render-app';
+import { cardOf, P, routePage, trackCard } from '@/test/map-events';
+import { press, renderApp } from '@/test/render-app';
 import { setupApp, tiles } from '@/test/setup-app';
 import type { TrackData } from '@/tracks/model';
 import { saveNktk } from '@/tracks/nktk';
@@ -81,13 +81,37 @@ export const open = (tracks: TrackData[], options: Options = {}) => {
     return renderApp(tiles, '#l=O', { fetch, path: `/r/${key}`, ...SHOWN, ...options });
 };
 
-// an own route: a track without a link to the storage
-export const openOwn = (track: TrackData, options: Options = {}) =>
-    renderApp(tiles, `#l=O&nktk=${saveNktk(track)}`, { fetch: backend().fetch, ...SHOWN, ...options });
+// Beside the route of a test: a link to several tracks opens no page, so the routes are own ones at once
+const OTHER: TrackData = { name: 'Other', segments: [[P(42.36, 45.7), P(42.4, 45.71)]], points: [] };
+
+// the page of the route whose card is on the map: only a route that was saved from its link has the item
+export async function pageFromCard() {
+    await press(trackCard().getByRole('button', { name: 'More' }));
+    await page.getByRole('menuitem', { name: 'Route page' }).click();
+    await expect.element(routePage()).toBeVisible();
+}
+
+// the card of an own route: a track without a link to the storage
+export async function openOwn(track: TrackData, options: Options = {}) {
+    const app = await renderApp(tiles, `#l=O&nktk=${saveNktk(track)}/${saveNktk(OTHER)}`, {
+        fetch: backend().fetch,
+        ...options,
+    });
+    await press(row(track.name));
+    await expect.element(cardOf(track.name)).toBeVisible();
+    return app;
+}
+
+// the card of a route that came by its link and was saved
+export async function openSaved(track: TrackData, options: Options = {}) {
+    const app = await open([track], options);
+    await press(button('Save'));
+    await expect.element(cardOf(track.name)).toBeVisible();
+    return app;
+}
 
 export const button = (name: string) => routePage().getByRole('button', { name, exact: true });
 export const heading = (name: string) => routePage().getByRole('heading', { name, exact: true });
-export const description = () => routePage().getByRole('textbox', { name: 'Description' });
 export const menuItem = (name: string) => page.getByRole('menuitem', { name, exact: true });
 
 export const row = (name: string) =>

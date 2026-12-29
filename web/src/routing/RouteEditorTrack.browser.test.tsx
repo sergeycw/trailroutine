@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@/index.css';
-import { click, editPanel, editTrack, features, legs, newTrack, routePage, waypoints } from '@/test/map-events';
+import { click, editPanel, editTrack, features, legs, newTrack, trackCard, waypoints } from '@/test/map-events';
 import { AUTO_COLOR, openTracks } from '@/test/render-app';
 import { A, B, C, line, render, VIEW } from '@/test/route-editor';
 import { setupApp } from '@/test/setup-app';
@@ -23,7 +23,7 @@ describe('Discard of a new track', () => {
         await newTrack(map, [A, B, C]);
         await discard().click();
         await expect.element(editPanel()).not.toBeInTheDocument();
-        await expect.element(routePage()).not.toBeInTheDocument();
+        await expect.element(trackCard()).not.toBeInTheDocument();
         await expect.element(tracksButton(0)).toBeVisible();
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(0);
         await expect.element(page.getByText('Track deleted')).toBeVisible();
@@ -45,7 +45,7 @@ describe('Discard of a new track', () => {
         const { map } = await render(VIEW);
         await newTrack(map, [A, C]);
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
-        await routePage().getByRole('button', { name: 'Edit', exact: true }).click();
+        await trackCard().getByRole('button', { name: 'Edit', exact: true }).click();
         await expect.element(editPanel()).toBeVisible();
         expect(discard().elements()).toHaveLength(0);
     });

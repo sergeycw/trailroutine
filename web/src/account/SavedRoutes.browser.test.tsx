@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import { config } from '@/config';
+import { parseNktk } from '@/tracks/nktk';
 import '@/index.css';
 import {
     app,
@@ -11,8 +12,8 @@ import {
     enterCode,
     mapRows,
     noNetwork,
+    openCardOf,
     openMapTracks,
-    openPageOf,
     openSaved,
     ROUTES,
     savedPanel,
@@ -22,14 +23,14 @@ import {
     withTrack,
 } from '@/test/account-app';
 import { FAKE_CODE, fakeAccount } from '@/test/fake-account';
-import { pageOf, routePage } from '@/test/map-events';
+import { cardOf, routePage, trackCard } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
 
 // The saved routes in App (spec account-interface). Test names are scenarios of the spec.
 
 setupAccount();
 
-const inCard = (name: string) => routePage().getByRole('button', { name, exact: true });
+const inCard = (name: string) => trackCard().getByRole('button', { name, exact: true });
 
 const savedRow = (name: string) => savedPanel().getByRole('button', { name, exact: true });
 
@@ -66,10 +67,10 @@ describe('Save of a track', () => {
         await app(service, { signedIn: true });
         await openSaved();
         await savedRow('Gergeti').click();
-        await expect.element(pageOf('Gergeti')).toBeVisible();
+        await expect.element(cardOf('Gergeti')).toBeVisible();
         await openMapTracks();
         await renameOnMap('Gergeti', 'Sameba');
-        await openPageOf('Sameba');
+        await openCardOf('Sameba');
         await expect.element(page.getByTestId('unsaved-changes')).toBeVisible();
         await inCard('Save').click();
         await expect.element(page.getByTestId('unsaved-changes')).not.toBeInTheDocument();
@@ -81,10 +82,10 @@ describe('Save of a track', () => {
         await app(service, { signedIn: true });
         await openSaved();
         await savedRow('Gergeti').click();
-        await expect.element(pageOf('Gergeti')).toBeVisible();
+        await expect.element(cardOf('Gergeti')).toBeVisible();
         await openMapTracks();
         await renameOnMap('Gergeti', 'Sameba');
-        await openPageOf('Sameba');
+        await openCardOf('Sameba');
         await inCard('Save as new').click();
         await expect.poll(() => service.routes.map(({ name }) => name)).toEqual(['Sameba', 'Gergeti', 'Juta']);
         await expect.element(page.getByTestId('unsaved-changes')).not.toBeInTheDocument();
@@ -95,11 +96,11 @@ describe('Save of a track', () => {
         service.failures.set('POST /routes', 'offline');
         await app(service, { ...withTrack, signedIn: true });
         await bookmark().click();
-        await expect.element(routePage().getByText('Not saved, no connection')).toBeVisible();
+        await expect.element(trackCard().getByText('Not saved, no connection')).toBeVisible();
         service.failures.clear();
         await inCard('Try again').click();
         await expect.element(bookmark()).toHaveAttribute('data-saved');
-        expect(routePage().getByRole('alert').filter({ hasText: 'connection' }).query()).toBeNull();
+        expect(trackCard().getByRole('alert').filter({ hasText: 'connection' }).query()).toBeNull();
     });
 
     test('Account is full', async () => {
@@ -107,7 +108,7 @@ describe('Save of a track', () => {
         service.failures.set('POST /routes', { status: 409, code: 'TOO_MANY_ROUTES' });
         await app(service, { ...withTrack, signedIn: true });
         await bookmark().click();
-        await expect.element(routePage().getByText('Not saved, the account has 500 routes')).toBeVisible();
+        await expect.element(trackCard().getByText('Not saved, the account has 500 routes')).toBeVisible();
     });
 });
 
@@ -126,11 +127,11 @@ describe('Saved routes', () => {
         await app(signedInService(), { signedIn: true });
         await openSaved();
         await savedRow('Juta').click();
-        await expect.element(pageOf('Juta')).toBeVisible();
+        await expect.element(cardOf('Juta')).toBeVisible();
         await expect.element(bookmark()).toHaveAttribute('data-saved');
         await openSaved();
         await savedRow('Juta').click();
-        await expect.element(pageOf('Juta')).toBeVisible();
+        await expect.element(cardOf('Juta')).toBeVisible();
         await openMapTracks();
         await expect.poll(() => mapRows().elements()).toHaveLength(1);
     });
@@ -157,13 +158,13 @@ describe('Saved routes', () => {
         await app(service, { signedIn: true });
         await openSaved();
         await savedRow('Juta').click();
-        await expect.element(pageOf('Juta')).toBeVisible();
+        await expect.element(cardOf('Juta')).toBeVisible();
         await openSaved();
         await routeMenu('Juta', 'Rename');
         await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Juta pass');
         await userEvent.keyboard('{Enter}');
         await expect.element(savedRow('Juta pass')).toBeVisible();
-        await openPageOf('Juta pass');
+        await openCardOf('Juta pass');
         expect(page.getByTestId('unsaved-changes').query()).toBeNull();
         expect(service.routes[1].name).toBe('Juta pass');
     });
@@ -172,9 +173,13 @@ describe('Saved routes', () => {
         const service = signedInService();
         const copied: string[] = [];
         const photoSearches: string[] = [];
+        const sent: string[] = [];
         const fetchFn = service.fetch(config.accountUrl, async (input, init) => {
             const url = String(input);
             if (url.startsWith(config.tracksStorageServer) && init?.method === 'POST') {
+                if (url.includes('/track/')) {
+                    sent.push(String(init.body));
+                }
                 return new Response('');
             }
             if (url.startsWith('https://commons.wikimedia.org/')) {
@@ -191,10 +196,15 @@ describe('Saved routes', () => {
             },
         });
         await openSaved();
-        await routeMenu('Juta', 'Copy link');
+        await routeMenu('Juta', 'Share…');
+        const dialog = page.getByRole('dialog', { name: 'Share route' });
+        await dialog.getByRole('textbox', { name: 'Description' }).fill('Two days');
+        await dialog.getByRole('button', { name: 'Copy link' }).click();
         await expect.poll(() => copied, { timeout: 8000 }).toHaveLength(1);
-        // the link is the one of the page of this route: no photos that the author did not choose
-        expect(photoSearches).toEqual([]);
+        expect(photoSearches).toHaveLength(1);
+        expect(parseNktk(sent.at(-1) ?? '')[0]).toMatchObject({ name: 'Juta', description: 'Two days' });
+        // the route does not come to the map
+        expect(trackCard().query()).toBeNull();
         expect(copied[0]).toMatch(/\/r\/[\w-]{22}$/u);
         expect(routePage().query()).toBeNull();
         await expect.element(savedRow('Juta')).toBeInTheDocument();
@@ -205,7 +215,7 @@ describe('Saved routes', () => {
         await app(service, { signedIn: true });
         await openSaved();
         service.failures.set(`GET /routes/${service.routes[1].id}`, 'offline');
-        await routeMenu('Juta', 'Copy link');
+        await routeMenu('Juta', 'Share…');
         await expect.element(page.getByText('Route not loaded', { exact: false })).toBeVisible();
         expect(page.getByText('Link copied').query()).toBeNull();
     });
@@ -215,12 +225,12 @@ describe('Saved routes', () => {
         await app(service, { signedIn: true });
         await openSaved();
         await savedRow('Juta').click();
-        await expect.element(routePage()).toBeVisible();
+        await expect.element(trackCard()).toBeVisible();
         await openSaved();
         await routeMenu('Juta', 'Delete from account');
         await expect.element(page.getByText('Deleted from account')).toBeVisible();
         await expect.element(savedRow('Juta')).not.toBeInTheDocument();
-        await openPageOf('Juta');
+        await openCardOf('Juta');
         await expect.element(bookmark()).not.toHaveAttribute('data-saved');
         await button('Undo').click();
         await expect.element(bookmark()).toHaveAttribute('data-saved');

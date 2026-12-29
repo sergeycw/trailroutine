@@ -1,4 +1,4 @@
-import { expect, openTracks, routePage, test } from './fixtures.ts';
+import { backToMap, expect, openTracks, routePage, test, trackCard } from './fixtures.ts';
 
 // The optional sign-in and the saved routes on the build (spec account-interface). The account service is in memory
 // (network.account), Google is a page that signs in and goes back. Test names are the scenarios of the spec; the
@@ -18,6 +18,8 @@ test('Work without a sign-in', async ({ page, network }) => {
     const download = page.waitForEvent('download');
     await routePage(page).getByRole('button', { name: 'GPX' }).click();
     expect((await download).suggestedFilename()).toBe('Mtatsminda.gpx');
+    await backToMap(page);
+    await expect(trackCard(page)).toBeVisible();
     await page.reload();
     await openTracks(page);
     await expect(page.getByRole('button', { name: 'Mtatsminda', exact: true })).toBeVisible();
@@ -29,10 +31,11 @@ test('Work without a sign-in', async ({ page, network }) => {
 test('Save before a sign-in with Google', async ({ page, network }) => {
     network.serveSite('trailroutine.com');
     await page.goto(`${SITE}/${VIEW}&nktk=${TBILISI}`);
+    await backToMap(page);
     await page.getByTestId('save-bookmark').click();
     await page.getByTestId('sign-in').getByRole('button', { name: 'Continue with Google' }).click();
     await expect(page.getByTestId('save-bookmark')).toHaveAttribute('data-saved', 'true');
-    await expect(routePage(page).getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
+    await expect(trackCard(page).getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
     expect(network.account.routes.map(({ name }) => name)).toEqual(['Mtatsminda']);
     // the same place of the map, and the track is on it once
     await openTracks(page);
