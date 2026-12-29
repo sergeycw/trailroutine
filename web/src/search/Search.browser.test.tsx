@@ -452,7 +452,7 @@ describe('Метка в адресе', () => {
             },
         });
         await page.getByRole('button', { name: 'Spring', exact: true }).click();
-        await routePage().getByRole('button', { name: 'Share' }).click();
+        await routePage().getByRole('button', { name: 'Copy link' }).click();
         await expect.poll(() => copied, { timeout: 8000 }).toMatch(/\/r\/[\w-]{22}$/u);
         await backToMap();
         await openTracks();

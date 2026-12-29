@@ -150,6 +150,35 @@ describe('Page opens', () => {
         expect(pathKey()).toBeDefined();
     });
 
+    test('Download after a new track', async () => {
+        const { map } = await renderApp(tiles, '#m=12/42.39/45.6&l=O', { fetch: backend().fetch, tracksOpen: false });
+        await newTrack(map, [LINE[0], LINE[2]]);
+        expect(
+            editPanel()
+                .getByRole('button', { name: /save|download|gpx/i })
+                .query(),
+        ).toBeNull();
+        await finishEdit();
+        await expect.element(button('GPX')).toBeVisible();
+    });
+
+    test('Download after an edit', async () => {
+        const saved: string[] = [];
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+            saved.push(this.download);
+        });
+        try {
+            await openOwn(PLAIN);
+            await button('Edit').click();
+            await expect.element(editPanel()).toBeVisible();
+            await finishEdit();
+            await button('GPX').click();
+            await expect.poll(() => saved).toEqual([`${ROUTE.name}.gpx`]);
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+
     test('Restored tracks', async () => {
         const autosave = memoryAutosave();
         await openOwn(PLAIN, { autosave });
@@ -354,11 +383,23 @@ describe('Link of the page', () => {
         const writeClipboard = vi.fn(async (text: Promise<string>) => void (await text));
         const { fetch, stored } = backend();
         await openOwn(PLAIN, { fetch, writeClipboard });
-        await button('Share').click();
+        expect(button('Share').query()).toBeNull();
+        await button('Copy link').click();
         await expect.element(page.getByText('Link copied')).toBeVisible();
         const link = await writeClipboard.mock.calls[0][0];
         expect(link).toBe(`${location.origin}/r/${pathKey()}`);
         expect(stored.has(pathKey() ?? '')).toBe(true);
+    });
+
+    test('Share sheet', async () => {
+        const shareSheet = vi.fn(async () => {});
+        await openOwn(PLAIN, { shareSheet });
+        expect(button('Copy link').query()).toBeNull();
+        await button('Share').click();
+        await expect
+            .poll(() => shareSheet.mock.calls)
+            .toEqual([[{ title: ROUTE.name, url: `${location.origin}/r/${pathKey()}` }]]);
+        expect(page.getByText('Link copied').query()).toBeNull();
     });
 
     test('Unknown key', async () => {

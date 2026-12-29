@@ -394,7 +394,7 @@ describe('Saved routes', () => {
             },
         });
         await openSaved();
-        await routeMenu('Juta', 'Share');
+        await routeMenu('Juta', 'Copy link');
         await expect.poll(() => copied, { timeout: 8000 }).toHaveLength(1);
         // the link is the one of the page of this route: no photos that the author did not choose
         expect(photoSearches).toEqual([]);
@@ -408,7 +408,7 @@ describe('Saved routes', () => {
         await app(service, { signedIn: true });
         await openSaved();
         service.failures.set(`GET /routes/${service.routes[1].id}`, 'offline');
-        await routeMenu('Juta', 'Share');
+        await routeMenu('Juta', 'Copy link');
         await expect.element(page.getByText('Route not loaded', { exact: false })).toBeVisible();
         expect(page.getByText('Link copied').query()).toBeNull();
     });

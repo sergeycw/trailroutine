@@ -1,5 +1,5 @@
 import type { LineString } from 'geojson';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
@@ -212,53 +212,6 @@ describe('Название трека в панели редактировани
         await expect.element(name).toHaveValue('Walk');
         await expect.element(editPanel()).toBeVisible();
         await expect.poll(() => waypoints(map)).toHaveLength(2);
-    });
-});
-
-describe('Меню «Save track»', () => {
-    test('Экспорт из редактора', async () => {
-        const saved: string[] = [];
-        const blobs: Blob[] = [];
-        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-            saved.push(this.download);
-        });
-        const createObjectURL = URL.createObjectURL.bind(URL);
-        vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
-            blobs.push(blob as Blob);
-            return createObjectURL(blob);
-        });
-        try {
-            const { map } = await render(`${VIEW}&nktk=${line('Kazbek', [A, C])}`);
-            await editTrack(map, B);
-            await page.getByRole('button', { name: 'Save track' }).click();
-            await page.getByRole('menuitem', { name: 'Save as GPX', exact: true }).click();
-            // the test has no elevation API: the same GPX, no elevations (spec track-files, «GPX с высотами»)
-            await expect.poll(() => saved).toEqual(['Kazbek.gpx']);
-            // the file has the track line: a segment with points
-            const gpx = await blobs[0].text();
-            expect(gpx).toContain('<name>Kazbek</name>');
-            expect(gpx.match(/<trkpt /gu)?.length).toBeGreaterThanOrEqual(2);
-            await expect.element(editPanel()).toBeVisible();
-        } finally {
-            vi.restoreAllMocks();
-        }
-    });
-
-    test('Пункты меню Save track', async () => {
-        const { map } = await render(`${VIEW}&nktk=${line('Kazbek', [A, C])}`);
-        await editTrack(map, B);
-        await page.getByRole('button', { name: 'Save track' }).click();
-        const menu = page.getByRole('menu');
-        await expect.element(menu).toBeVisible();
-        // GPX comes with elevations without a separate item, «Send to device» is removed (design trim-track-menus)
-        expect(
-            menu
-                .getByRole('menuitem')
-                .elements()
-                .map((item) => item.textContent),
-        ).toEqual(['Save as GPX', 'Save as KML']);
-        await userEvent.keyboard('{Escape}');
-        await expect.element(editPanel()).toBeVisible();
     });
 });
 
@@ -967,7 +920,7 @@ describe('Route numbers in the editor row', () => {
             expect(line?.scrollWidth).toBeLessThanOrEqual(line?.clientWidth ?? 0);
             const top = (name: string) =>
                 editPanel().getByRole('button', { name }).element().getBoundingClientRect().top;
-            const tools = ['Undo', 'Redo', 'Save track', 'Discard track'].map(top);
+            const tools = ['Undo', 'Redo', 'Discard track'].map(top);
             expect(new Set(tools).size).toBe(1);
             expect(tools[0]).toBeGreaterThanOrEqual(line?.getBoundingClientRect().bottom ?? 0);
         } finally {

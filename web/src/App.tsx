@@ -124,7 +124,7 @@ interface AppProps {
     openPage?: (url: string) => void;
     // the picture of a shared route for messengers; tests give a fake one, because the real one is a second map
     drawCard?: TrackActionsDeps['drawCard'];
-    // the share sheet of the system: by default, the one of the browser; null means there is none
+    // the share sheet of the system: by default, the one of the browser on a phone; null means there is none
     shareSheet?: ShareSheet | null;
 }
 

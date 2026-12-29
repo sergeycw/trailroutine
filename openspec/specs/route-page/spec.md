@@ -78,7 +78,7 @@ The numbers SHALL come from the elevation profile; until the profile has data, t
 
 ### Requirement: Actions of the page
 
-The page of an own route SHALL have the buttons `Edit`, `GPX`, `Share`, the bookmark of the account and the menu `More`. The page of a received route SHALL have the bookmark `Save` in the place of `Edit`, and its menu SHALL have `Edit a copy`, which starts the edit of the line. After an edit, a change of the name or a save in the account, the route SHALL be an own route. `Delete` SHALL be the last item of the menu; it SHALL remove the track, return to the map and show the notice with «Undo».
+The page of an own route SHALL have the buttons `Edit`, `GPX`, the button of the link, the bookmark of the account and the menu `More`. The page of a received route SHALL have the bookmark `Save` in the place of `Edit`, and its menu SHALL have `Edit a copy`, which starts the edit of the line. After an edit, a change of the name or a save in the account, the route SHALL be an own route. `Delete` SHALL be the last item of the menu; it SHALL remove the track, open the map and show «Undo».
 
 #### Scenario: Received route
 
@@ -373,7 +373,7 @@ The address `/r/<key>` of a route that is in the track list SHALL open that trac
 
 ### Requirement: Upload of the route
 
-The app SHALL store the route when its page opens and after a change of the route, without a press of «Share». The app SHALL NOT store the same state again. While the storage does not have the route, the page SHALL say «The link does not work yet» with `Try again`. Without a connection the upload SHALL start when the connection returns. A route larger than the limit of the storage SHALL show «The route is too big for a link».
+The app SHALL store the route when its page opens and after a change of the route, without a press of the button of the link. The app SHALL NOT store the same state again. While the storage does not have the route, the page SHALL say «The link does not work yet» with `Try again`. Without a connection the upload SHALL start when the connection returns. A route larger than the limit of the storage SHALL show «The route is too big for a link».
 
 #### Scenario: Upload on open
 
@@ -402,21 +402,25 @@ The app SHALL store the route when its page opens and after a change of the rout
 
 ### Requirement: Share button
 
-«Share» SHALL be the only way to send the link of one route. It SHALL open the share sheet of the system when the browser has one. Otherwise it SHALL copy the address of the page and show «Link copied». The link SHALL get out only after the storage has the route. When the clipboard is not available, a dialog SHALL show the link. A failure of the storage SHALL show `Error making link: …`.
+The button of the link SHALL be the only way to send the link of one route on the map. When the primary pointer is a finger and the browser has a share sheet, its name SHALL be «Share», and it SHALL open the sheet. Otherwise its name SHALL be «Copy link», and one press SHALL copy the address of the page and show «Link copied».
 
 #### Scenario: Copy the link
 
-- **WHEN** the browser has no share sheet and the user presses «Share»
-- **THEN** the clipboard has `<origin>/r/<key>`, and the notice «Link copied» shows
+- **WHEN** the user presses «Copy link» on a computer
+- **THEN** the clipboard has `<origin>/r/<key>`, the notice «Link copied» shows, and no share sheet opens
 
 #### Scenario: Share sheet
 
-- **WHEN** the browser has a share sheet and the user presses «Share»
+- **WHEN** the browser of a phone has a share sheet and the user presses «Share»
 - **THEN** the sheet opens with the name of the route and `<origin>/r/<key>`, and a closed sheet shows no error
+
+### Requirement: Link after the storage
+
+The link SHALL get out only after the storage has the route. A failure of the storage SHALL show `Error making link: …`. When the share sheet fails, the button SHALL copy the link. When the clipboard is not available, a dialog SHALL show the link.
 
 #### Scenario: Storage error on Share
 
-- **WHEN** the storage does not work and the user presses «Share»
+- **WHEN** the storage does not work and the user presses the button of the link
 - **THEN** `Error making link: …` shows, and nothing is copied
 
 ### Requirement: Link to a route that is not there
