@@ -178,9 +178,36 @@ describe('Route numbers in the editor row', () => {
             expect(line?.scrollWidth).toBeLessThanOrEqual(line?.clientWidth ?? 0);
             const top = (name: string) =>
                 editPanel().getByRole('button', { name }).element().getBoundingClientRect().top;
-            const tools = ['Undo', 'Redo', 'Save track', 'Discard track'].map(top);
+            const tools = ['Undo', 'Redo', 'Discard track'].map(top);
             expect(new Set(tools).size).toBe(1);
             expect(tools[0]).toBeGreaterThanOrEqual(line?.getBoundingClientRect().bottom ?? 0);
+        } finally {
+            await page.viewport(innerWidth, innerHeight);
+        }
+    });
+
+    test('Name and numbers on a computer', async () => {
+        const { innerWidth, innerHeight } = window;
+        await page.viewport(1024, 768);
+        try {
+            const router = fakeRouter();
+            const { map } = await render(VIEW, router, 'hiking');
+            await newTrack(map, [A, B, C]);
+            await expect.poll(() => router.calls).toHaveLength(2);
+            const undo = () => editPanel().getByRole('button', { name: 'Undo' }).element().getBoundingClientRect().left;
+            const before = undo();
+            router.calls[0].resolve(bend(A, B), { ascent: 5356, descent: 0, time: 87_600 });
+            router.calls[1].resolve(bend(B, C), { ascent: 5356, descent: 0, time: 87_600 });
+            await expect.poll(numbers).toBe(' · ↑ 10712 m · ~48 h 40 min');
+            const line = length().element().parentElement;
+            expect(line?.scrollWidth).toBeLessThanOrEqual(line?.clientWidth ?? 0);
+            // the numbers of the router do not move the buttons
+            expect(undo()).toBe(before);
+            const name = 'A long name of a track '.repeat(8).trim();
+            await page.getByRole('textbox', { name: 'Track name' }).fill(name);
+            const layers = page.getByRole('button', { name: 'All layers' }).element().getBoundingClientRect();
+            expect(editPanel().element().getBoundingClientRect().right).toBeLessThan(layers.left);
+            expect(line?.scrollWidth).toBeLessThanOrEqual(line?.clientWidth ?? 0);
         } finally {
             await page.viewport(innerWidth, innerHeight);
         }

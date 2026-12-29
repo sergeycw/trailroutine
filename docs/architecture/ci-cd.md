@@ -2,7 +2,7 @@
 
 One level up: [overview](README.md#overview), block ⑦.
 
-All workflows are in [.github/workflows/](../../.github/workflows/). The checks run on a PR and on a push to `master`. The deploy runs on a push to `master` and deploys only the changed services. The data upload runs on a schedule or manually. The deploy behavior is in the spec [clone-deploy](../../openspec/specs/clone-deploy/spec.md), the tile sync behavior is in [tile-sync](../../openspec/specs/tile-sync/spec.md). The manual deploy as a fallback: `AGENTS.md`, ["Public site on Cloudflare"](../../AGENTS.md#публичный-клон-на-cloudflare).
+All workflows are in [.github/workflows/](../../.github/workflows/). The checks run on a PR and on a push to `master`, but `check web` runs only on a PR. The deploy runs on a push to `master` and deploys only the changed services. The data upload runs on a schedule or manually. The deploy behavior is in the spec [clone-deploy](../../openspec/specs/clone-deploy/spec.md), the tile sync behavior is in [tile-sync](../../openspec/specs/tile-sync/spec.md). The manual deploy as a fallback: `AGENTS.md`, ["Public site on Cloudflare"](../../AGENTS.md#публичный-клон-на-cloudflare).
 
 ## Checks and deploy
 
@@ -15,13 +15,16 @@ flowchart LR
     ctracks["check tracks"]
     cfeedback["check feedback"]
     caccount["check account"]
-    cweb["check web<br/>biome, tsc, vitest, build,<br/>author hosts in build/, e2e"]
+    cweb["check web: web tests<br/>biome, tsc, vitest, build,<br/>author hosts in build/, e2e"]
+    mark[("artifact<br/>web-tested-&lt;hash of web/&gt;")]
     cguard["check guard"]
     ctiles["check tiles"]
     celev["check elevation"]
     changes["deploy pages: changes<br/>diff with the last successful deploy"]
     djobs["deploy pages: job per Worker<br/>npm test / cargo test, wrangler deploy"]
-    dpages["deploy pages: pages<br/>tests of functions and web/, build of<br/>web/ to the root of build/, e2e,<br/>wrangler pages deploy"]
+    dweb["deploy pages: web-tests<br/>the same web tests"]
+    dpages["deploy pages: pages<br/>tests of functions, build of web/<br/>to the root of build/,<br/>wrangler pages deploy"]
+    smoke["deploy pages: smoke<br/>wait for the new version, prod check"]
 
     ghcr["ghcr.io<br/>brouter, pinned digest BROUTER_IMAGE"]
     pages["Pages nakarte-routing<br/>static files + functions/"]
@@ -37,36 +40,44 @@ flowchart LR
     pr -->|"paths: workers/guard/**"| cguard
     pr -->|"paths: workers/tiles/**, functions/**,<br/>workers/guard/src/**"| ctiles
     pr -->|"paths: workers/elevation/**"| celev
-    push -->|"the same paths"| clint & cproxy & ctracks & cfeedback & caccount & cguard & ctiles & celev & cweb
+    push -->|"the same paths"| clint & cproxy & ctracks & cfeedback & caccount & cguard & ctiles & celev
     push --> changes
     changes -->|"workers/<service>/ changed"| djobs
     changes -->|"changes outside docs/, openspec/, .github/,<br/>*.md and the Worker directories with a job"| dpages
+    cweb -->|"all tests are green"| mark
+    mark -->|"the same code, not from a fork"| changes
+    changes -->|"no mark for this code"| dweb
+    dweb -->|"after the tests"| dpages
     djobs -->|"after the Workers"| dpages
     djobs --> workers
     ghcr -->|"docker create, build.sh:<br/>engine jar and profiles"| dpages
     dpages --> pages
     dpages -->|"after a successful publication"| prune
+    dpages -->|"name of the new script"| smoke
     prune -->|"Pages API, canonical_deployment"| pages
 ```
 
 The job `changes` in [deploy-pages.yml](../../.github/workflows/deploy-pages.yml) compares `HEAD` with the commit of the last successful run of `deploy pages`, not with the previous push. Thus the next run deploys the changes of a run that failed or that a new push cancelled (`cancel-in-progress`). A manual run, a change of this workflow, or an unknown base deploys everything. A change of other workflows, `docs/`, `openspec/` and `*.md` does not deploy Pages.
 
-The job of each Worker runs the tests of the service and deploys it. The job `pages` runs after these jobs, and does not run if a Worker deploy fails. After each successful publication, also when the Worker jobs are skipped, the job `prune` deletes all Pages deploys except the current one. It does this only if the current deploy is built from the commit of the run. An old deploy would answer on `<hash>.nakarte-routing.pages.dev` with its own functions and without the new limits. To roll back Pages, revert and push.
+The job of each Worker runs the tests of the service and deploys it. The job `pages` runs after these jobs, and does not run if a Worker deploy or the tests of the app fail. After each successful publication, also when the Worker jobs are skipped, the job `prune` deletes all Pages deploys except the current one. It does this only if the current deploy is built from the commit of the run. An old deploy would answer on `<hash>.nakarte-routing.pages.dev` with its own functions and without the new limits. To roll back Pages, revert and push.
 
 The steps of `pages`:
 
 1. Tests of the Pages Functions.
 2. Engine files from the image (`build.sh`).
-3. The app from `web/`: `npm ci` and Playwright Chromium, `npm test`, `npm run build`. The build is `vite build --mode clone` to the root of `build/`, and the plugin `engineFiles` puts the engine jar and profiles there. Only this step gets the Google key and the Sentry DSN.
+3. The app from `web/`: `npm ci`, `npm run build`. The build is `vite build --mode clone` to the root of `build/`, and the plugin `engineFiles` puts the engine jar and profiles there. Only this step gets the Google key and the Sentry DSN.
 4. A check that the engine files are in the build.
 5. Sentry Debug IDs in `build/assets` (`sentry-cli sourcemaps inject`, without a token).
-6. e2e on this build.
-7. Upload of the source maps to Sentry (`sentry-cli sourcemaps upload`). Only this step gets the token, and without the token the step is skipped.
-8. Deletion of `build/**/*.map`, with a check.
-9. A check of the bundle for author hosts ([protection.md](protection.md)).
-10. Publication of Pages.
+6. Upload of the source maps to Sentry (`sentry-cli sourcemaps upload`). Only this step gets the token, and without the token the step is skipped.
+7. Deletion of `build/**/*.map`, with a check.
+8. A check of the bundle for author hosts ([protection.md](protection.md)).
+9. Publication of Pages.
 
-The deploy does not wait for the `check-<service>` checks: the job of each Worker and the job `pages` run the necessary tests themselves. Before the merge, `check web` does the same bundle check (`../build`).
+The tests of the app are in [web-tests.yml](../../.github/workflows/web-tests.yml), and two workflows call it. `check web` calls it on a PR. After a green check, its job `test` saves the artifact `web-tested-<key>`. The key is the hash of the tested files ([web-tests-key.sh](../../scripts/web-tests-key.sh)). The deploy looks for the key of its own files, and accepts only an artifact from a branch of this repository. If there is none, the job `web-tests` runs all the tests before `pages`. The reasons are in the archive `faster-deploy`.
+
+After the publication, the job `smoke` waits until production serves the new script ([prod-wait.sh](../../scripts/prod-wait.sh)). Then it runs `prod check`.
+
+The deploy does not wait for the `check-<service>` checks: the job of each Worker runs the tests of its service itself, and the job `pages` runs the tests of the functions. Before the merge, `check web` does the same bundle check (`../build`).
 
 The BRouter tiles (`workers/tiles`) do not deploy as a separate Worker. Their code is connected as the Pages Function [functions/tiles](../../functions/tiles/[[path]].js) and deploys with Pages. Only the local `wrangler dev` needs [workers/tiles/wrangler.toml](../../workers/tiles/wrangler.toml).
 
@@ -153,9 +164,9 @@ flowchart LR
 | `check cors proxy`, `check tracks`, `check feedback`, `check account`, `check guard`, `check tiles` | PR and push with changes in the service directory (`check tiles` also in `functions/` and `workers/guard/src/`) | `vitest` in `workerd` | — |
 | `check places` | PR and push with changes in `scripts/places/` | `node --test` of the build of the places file | — |
 | `check trails` | PR and push with changes in `scripts/trails/` | `node --test` of the build of the trails file | — |
-| `check web` | PR and push with changes in `web/` and `scripts/check-no-author-hosts.mjs` | `biome ci`, `tsc -b`, Vitest (unit in Node and browser mode in Chromium), build to `build/`, check of `build/` for author hosts, Playwright e2e against `vite preview` | — |
+| `check web` | PR with changes in `web/`, `scripts/check-no-author-hosts.mjs`, `scripts/web-tests-key.sh` and the two workflows | `web tests` in parallel jobs: `biome ci`, `tsc -b`, Vitest (unit in Node and browser mode in Chromium), build to `build/`, check of `build/` for author hosts, Playwright e2e against `vite preview` | — |
 | `check elevation` | PR and push with changes in `workers/elevation/` | `cargo fmt`, `clippy` (also for wasm32), `cargo test`, `npm test` in `workerd` | — |
-| `deploy pages` | push to `master` (changed services), manually (everything) | tests of the service, build of `web/` and deploy; after Pages, deletion of the old Pages deploys and `prod check` (job `smoke`) | Pages, Workers |
+| `deploy pages` | push to `master` (changed services), manually (everything) | tests of the service, tests of `web/` if no PR ran them for the same code, build of `web/` and deploy; after Pages, deletion of the old Pages deploys and `prod check` (job `smoke`) | Pages, Workers |
 | `brouter tiles sync` | Monday 04:00 UTC, manually | incremental sync of the tiles | R2 `nakarte-tiles` |
 | `places tiles` | day 3 of a month 05:00 UTC, manually | builds the file of huts, campsites, shelters, water and viewpoints of the world from OpenStreetMap (Layercake and Overpass API); stops if there are too few places | R2 `nakarte-tiles` |
 | `trails tiles` | day 5 of a month 05:00 UTC, manually | builds the file of the main trails of the world from OpenStreetMap (Layercake and the planet file) with tippecanoe; stops if there are too few ways | R2 `nakarte-tiles` |
@@ -189,4 +200,4 @@ Only the steps that use a secret get it (`env` of the step, not of the job): dep
 
 ## Checked against
 
-[.github/workflows/](../../.github/workflows/) (all files), [scripts/brouter-tiles-sync.mjs](../../scripts/brouter-tiles-sync.mjs), [workers/elevation/scripts/](../../workers/elevation/scripts/), [scripts/prod-check.sh](../../scripts/prod-check.sh), [experiments/wasm/cheerpj/build.sh](../../experiments/wasm/cheerpj/build.sh), [web/vite/engine-files.ts](../../web/vite/engine-files.ts), [functions/tiles](../../functions/tiles/[[path]].js), [workers/tiles/wrangler.toml](../../workers/tiles/wrangler.toml).
+[.github/workflows/](../../.github/workflows/) (all files), [scripts/brouter-tiles-sync.mjs](../../scripts/brouter-tiles-sync.mjs), [workers/elevation/scripts/](../../workers/elevation/scripts/), [scripts/prod-check.sh](../../scripts/prod-check.sh), [scripts/prod-wait.sh](../../scripts/prod-wait.sh), [scripts/web-tests-key.sh](../../scripts/web-tests-key.sh), [experiments/wasm/cheerpj/build.sh](../../experiments/wasm/cheerpj/build.sh), [web/vite/engine-files.ts](../../web/vite/engine-files.ts), [functions/tiles](../../functions/tiles/[[path]].js), [workers/tiles/wrangler.toml](../../workers/tiles/wrangler.toml).

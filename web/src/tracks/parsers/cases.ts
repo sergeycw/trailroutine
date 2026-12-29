@@ -124,6 +124,55 @@ export function parserCases() {
         ]);
     });
 
+    // name = what import-name.ts takes from the content; the rules for the names are in import-name.test.ts
+    const trkpt = '<trkpt lat="41" lon="44"/><trkpt lat="42" lon="45"/>';
+    const trk = (name: string) => `<trk>${name}<trkseg>${trkpt}</trkseg></trk>`;
+    const line = '<LineString><coordinates>44,41 45,42</coordinates></LineString>';
+    const placemark = (name: string) => `<Placemark>${name}${line}</Placemark>`;
+    test.each([
+        ['GPX: trk', `<gpx>${trk('<name><![CDATA[Omalo & Dochu]]></name>')}</gpx>`, 'Omalo & Dochu'],
+        ['GPX: rte', '<gpx><rte><name>Omalo</name><rtept lat="41" lon="44"/></rte></gpx>', 'Omalo'],
+        [
+            'GPX: metadata with several trk',
+            `<gpx><metadata><name>Tusheti</name></metadata>${trk('<name>Day 1</name>')}${trk('<name>Day 2</name>')}</gpx>`,
+            'Tusheti',
+        ],
+        ['GPX 1.0: the name in the root', `<gpx><name>Tusheti</name>${trk('')}</gpx>`, 'Tusheti'],
+        [
+            'GPX: not the author, not a point',
+            '<gpx><metadata><author><name>Nino</name></author></metadata><wpt lat="41" lon="44"><name>Hut</name></wpt>' +
+                `<rte><rtept lat="41" lon="44"><name>Start</name></rtept></rte>${trk('')}</gpx>`,
+            undefined,
+        ],
+        [
+            'KML: Placemark',
+            `<kml><Document><name>a.kml</name>${placemark('<name>Omalo</name>')}</Document></kml>`,
+            'Omalo',
+        ],
+        [
+            'KML: Document with technical names of lines',
+            `<kml><Document><name>Tusheti</name>${placemark('<name>Line 1</name>')}</Document></kml>`,
+            'Tusheti',
+        ],
+        [
+            'KML: not a folder inside, not a point',
+            `<kml><Document><Folder><name>Tracks</name>${placemark('')}</Folder>` +
+                '<Placemark><name>Hut</name><Point><coordinates>44,41</coordinates></Point></Placemark></Document></kml>',
+            undefined,
+        ],
+    ])('Name inside the file, %s', (_, text, name) => {
+        const [track] = parseGeoFile('file', new TextEncoder().encode(text));
+        expect(track.segments.length).toBeGreaterThan(0);
+        expect(track.nameInFile).toBe(name);
+        // links and messages take the file name from here
+        expect(track.name).toBe('file');
+    });
+
+    test('Name inside the file, KMZ and Windows-1251', () => {
+        expect(parse('track.kmz')[0].nameInFile).toBeUndefined();
+        expect(parse('cp1251.gpx')[0].nameInFile).toBe('Тбилиси');
+    });
+
     test('пустой файл — трек без данных, без ошибки', () => {
         expect(parse('empty.gpx').map(shape)).toEqual([
             { name: 'empty.gpx', error: undefined, segments: [], points: [] },

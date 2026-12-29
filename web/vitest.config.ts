@@ -42,6 +42,8 @@ export default mergeConfig(
     defineConfig({
         plugins: [fixtureBytes()],
         test: {
+            // one retry in CI only, for the same reason as in playwright.config.ts
+            retry: process.env.CI ? 1 : 0,
             projects: [
                 {
                     extends: true,
@@ -86,6 +88,10 @@ export default mergeConfig(
                         // 15 s is the Vitest default for browser tests. The speed of GitHub runners differs by 1.7 times
                         // from run to run, and on a slow one a map test with many steps needs more than that.
                         testTimeout: process.env.CI ? 30_000 : 15_000,
+                        // All workers share one Chromium with one GPU process and software WebGL. The full run took 283 s with 10
+                        // workers and 295 s with 3 (2026-12-29), and 10 caused timeouts. 3 is also the default on a CI
+                        // runner with 4 cores
+                        maxWorkers: 3,
                         browser: {
                             enabled: true,
                             provider: playwright(),

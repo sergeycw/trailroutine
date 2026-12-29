@@ -25,6 +25,10 @@ function paramOf(name: string) {
 // as a string, because e2e builds as a Node module (nodenext), and src/tracks/ imports without extensions
 const TBILISI = 'RAoCEAESNgoKTXRhdHNtaW5kYRIQCgbele0B0gMSBorn_gHzAhoWCICZ7QEQluT-ARoKGghUViB0b3dlcg==';
 
+// The name of the button of the link: Chromium here is a computer, and the iPad of the WebKit project has a finger and a
+// share sheet, which fails in a headless browser, so the link goes to the clipboard there too
+const SHARE = /^(Copy link|Share)$/;
+
 async function track(page: import('@playwright/test').Page, name: string) {
     const row = page.getByRole('list', { name: 'Tracks' }).getByRole('button', { name, exact: true });
     // the page of a loaded route can open after openTracks and take the place of the list: then go back again
@@ -134,7 +138,7 @@ test.describe('page of a route', () => {
         await own.getByRole('textbox', { name: 'Description' }).fill('Steep at the start');
         await own.getByRole('button', { name: 'Save', exact: true }).click();
         await expect.poll(() => page.url()).not.toBe(first);
-        await own.getByRole('button', { name: 'Share', exact: true }).click();
+        await own.getByRole('button', { name: SHARE }).click();
         await linkCopied(page);
         const link = await copiedLink(page, network);
         expect(new URL(page.url()).pathname).toBe(new URL(link).pathname);
@@ -185,7 +189,7 @@ test.describe('page of a route', () => {
         await page.getByRole('button', { name: 'Close', exact: true }).click();
         await expect(photosOf(page)).toHaveCount(3);
         await expect.poll(() => page.url()).not.toBe(found);
-        await own.getByRole('button', { name: 'Share', exact: true }).click();
+        await own.getByRole('button', { name: SHARE }).click();
         await linkCopied(page);
         const link = await copiedLink(page, network);
         const other = await browser.newContext();
@@ -221,7 +225,7 @@ test('Открыть GPX', async ({ page }) => {
     await page
         .getByTestId('track-file-input')
         .setInputFiles(fixture('tracks/fixtures/files/track_service_prototype_full.gpx'));
-    await expect(await track(page, 'track_service_prototype_full.gpx')).toBeVisible();
+    await expect(await track(page, 'track service prototype full')).toBeVisible();
 });
 
 test('Сохранить в GPX', async ({ page }) => {
