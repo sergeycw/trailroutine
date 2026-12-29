@@ -133,7 +133,7 @@ export function EditPanel() {
                             className="max-sm:w-9 max-sm:px-0 touch:max-sm:w-11"
                             // the visible word is the start of the name; on a phone only the check mark fits
                             aria-label="Done, finish editing"
-                            onClick={editing.finish}
+                            onClick={editing.stop}
                         >
                             <CheckIcon />
                             <span className="max-sm:hidden">Done</span>

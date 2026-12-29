@@ -3,25 +3,21 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
-import { features, idle, pressEscape, routePage } from '@/test/map-events';
-import { renderApp } from '@/test/render-app';
+import { cardOf, features, idle, pressEscape, routePage } from '@/test/map-events';
 import {
-    backend,
     button,
     heading,
     LINE,
-    menuItem,
     open,
-    openOwn,
+    openSaved,
     PLAIN,
+    pageFromCard,
     ROUTE,
-    row,
     setupRoutePage,
     WINDOW,
 } from '@/test/route-page-app';
 import { tiles } from '@/test/setup-app';
 import type { LatLng } from '@/tracks/model';
-import { saveNktk } from '@/tracks/nktk';
 import { TRACK_LINES } from '@/tracks/style';
 
 // The place of the page on the screen and the way back to the map (spec route-page). Test names are scenarios of the
@@ -31,14 +27,16 @@ setupRoutePage();
 
 describe('Return to the map', () => {
     test('Back to the map', async () => {
-        const { map } = await renderApp(tiles, `#m=9/42/44&l=O&nktk=${saveNktk(PLAIN)}`, { fetch: backend().fetch });
+        const { map } = await openSaved(ROUTE);
+        map.jumpTo({ center: [44, 42], zoom: 8 });
         await idle(map);
         const { lat, lng } = map.getCenter();
         const zoom = map.getZoom();
-        await row(ROUTE.name).click();
+        await pageFromCard();
         await expect.poll(() => map.getZoom()).not.toBe(zoom);
         history.back();
         await expect.element(routePage()).not.toBeInTheDocument();
+        await expect.element(cardOf(ROUTE.name)).toBeVisible();
         await expect.poll(() => map.getZoom()).toBeCloseTo(zoom, 1);
         expect(map.getCenter().lat).toBeCloseTo(lat, 2);
         expect(map.getCenter().lng).toBeCloseTo(lng, 2);
@@ -46,12 +44,8 @@ describe('Return to the map', () => {
         await expect.element(heading(ROUTE.name)).toBeVisible();
     });
 
-    test('Escape closes the page, not the page behind a menu', async () => {
-        await openOwn(PLAIN);
-        await button('More').click();
-        await expect.element(menuItem('Delete')).toBeVisible();
-        await userEvent.keyboard('{Escape}');
-        await expect.element(menuItem('Delete')).not.toBeInTheDocument();
+    test('Escape closes the page', async () => {
+        await open([ROUTE]);
         await expect.element(heading(ROUTE.name)).toBeVisible();
         pressEscape();
         await expect.element(routePage()).not.toBeInTheDocument();

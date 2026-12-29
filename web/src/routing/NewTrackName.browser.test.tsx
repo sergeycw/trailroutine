@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import '@/index.css';
 import { loadedPlaces } from '@/map/places';
 import { fakeRouter } from '@/test/fake-router';
-import { click, newTrack, P, pageOf, waypoints } from '@/test/map-events';
+import { cardOf, click, newTrack, P, waypoints } from '@/test/map-events';
 import { AUTO_NAME, renderApp } from '@/test/render-app';
 import { A, B, C, D, render, VIEW } from '@/test/route-editor';
 import { setupApp, tiles } from '@/test/setup-app';
@@ -28,7 +28,7 @@ describe('Name of a new track', () => {
         await click(map, C);
         await expect.poll(() => nameField().value).toBe('Omalo → Dochu');
         await page.getByRole('button', { name: 'Done, finish editing' }).click();
-        await expect.element(pageOf('Omalo → Dochu')).toBeVisible();
+        await expect.element(cardOf('Omalo → Dochu')).toBeVisible();
     });
 
     test('No places', async () => {
@@ -66,7 +66,7 @@ describe('Name of a new track', () => {
         await click(map, A);
         await click(map, C);
         await page.getByRole('button', { name: 'Save as track' }).click();
-        await expect.element(pageOf('Omalo → Dochu')).toBeVisible();
+        await expect.element(cardOf('Omalo → Dochu')).toBeVisible();
     });
 
     // the vector basemap with the tile fixture: each tile has the peak Kazbegi of the fixture

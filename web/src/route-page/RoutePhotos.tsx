@@ -1,5 +1,5 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { ChevronLeftIcon, ChevronRightIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
 import { type KeyboardEvent, type TouchEvent, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/state/context';
@@ -37,19 +37,17 @@ function placeClass(index: number, count: number): string {
     return SMALL[count]?.[index - 1] ?? '';
 }
 
-// The block goes nearer to the edge of the page than the text, and its corners follow the corners of the page. onRemove: the author removes a photo from the route.
+// The block goes nearer to the edge of the page than the text, and its corners follow the corners of the page.
 export function RoutePhotos({
     photos,
     searching = false,
     data,
     onShowPoint,
-    onRemove,
 }: {
     photos: readonly RoutePhoto[];
     searching?: boolean;
     data: ProfileData | null;
     onShowPoint: (point: LatLng) => void;
-    onRemove?: (photo: RoutePhoto) => void;
 }) {
     const setPhotoPoint = useAppStore((state) => state.setPhotoPoint);
     const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
@@ -115,14 +113,6 @@ export function RoutePhotos({
                     data={data}
                     onOpen={(next) => setOpen(shown[next].file)}
                     onClose={() => setOpen(null)}
-                    onRemove={
-                        onRemove &&
-                        ((photo) => {
-                            // the next photo takes the place; after the last one, the viewer closes
-                            setOpen((shown[index + 1] ?? shown[index - 1])?.file ?? null);
-                            onRemove(photo);
-                        })
-                    }
                     onShowPoint={(photo) => {
                         setOpen(null);
                         setPhotoPoint(photo);
@@ -141,7 +131,6 @@ function Viewer({
     data,
     onOpen,
     onClose,
-    onRemove,
     onShowPoint,
 }: {
     photos: readonly RoutePhoto[];
@@ -149,7 +138,6 @@ function Viewer({
     data: ProfileData | null;
     onOpen: (index: number) => void;
     onClose: () => void;
-    onRemove?: (photo: RoutePhoto) => void;
     onShowPoint: (photo: RoutePhoto) => void;
 }) {
     const touchStart = useRef<number | null>(null);
@@ -199,16 +187,6 @@ function Viewer({
                             {index + 1} / {photos.length}
                         </span>
                         <span className="flex gap-2">
-                            {onRemove && (
-                                <button
-                                    type="button"
-                                    aria-label="Remove photo"
-                                    className={ROUND}
-                                    onClick={() => onRemove(photo)}
-                                >
-                                    <Trash2Icon className="size-5" />
-                                </button>
-                            )}
                             <DialogPrimitive.Close aria-label="Close" className={ROUND}>
                                 <XIcon className="size-5" />
                             </DialogPrimitive.Close>

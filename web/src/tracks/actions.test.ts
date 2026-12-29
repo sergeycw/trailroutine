@@ -22,18 +22,18 @@ function setup(
         view: { lat: 0, lng: 0, zoom: 1 },
     });
     const messages: string[] = [];
-    const opened: string[] = [];
+    const received: string[] = [];
     const actions = createTrackActions({
         store,
         sources: { fetch, corsProxyUrl: '', tracksStorageServer: '', elevationsServer: '' },
         notify: (title) => messages.push(title),
         location: () => ({ origin: '', pathname: '', hash: '' }),
         writeClipboard,
-        openPage: (trackId) => opened.push(trackId),
+        openReceived: (route) => received.push(route.name),
     });
     const [track] = store.getState().addTracks([geoData('Walk', { hidden: true })]);
     const points = () => store.getState().tracks[0].points;
-    return { store, actions, track, points, messages, opened };
+    return { store, actions, track, points, messages, received };
 }
 
 const named = (...names: string[]): Waypoint[] => names.map((name) => ({ lat: 0, lng: 0, name }));
@@ -346,7 +346,7 @@ describe('Undo of a track removal', () => {
     });
 });
 
-// Spec route-page, «Page opens», and track-files, «Импорт файлов треков»
+// Spec tracks, «Карточка выбранного трека», and track-files, «Импорт файлов треков»
 describe('Loaded tracks', () => {
     const gpx = (lat: number) =>
         new File(
@@ -354,20 +354,22 @@ describe('Loaded tracks', () => {
             `route-${lat}.gpx`,
         );
 
-    test('Page of one file', async () => {
-        const { store, actions, opened } = setup();
+    test('Файл с одним треком', async () => {
+        const { store, actions, received } = setup();
         await actions.openFiles([gpx(10)]);
         const state = store.getState();
         // the track of setup is hidden and first in the list
         expect(state.tracks.map((track) => track.name)).toEqual(['Walk', 'route-10']);
-        expect(opened).toEqual([state.tracks[1].id]);
+        expect(state.selected?.trackId).toBe(state.tracks[1].id);
+        // the page is only for a route from a link
+        expect(received).toEqual([]);
+        expect(state.routePage).toBeNull();
     });
 
     test('Several files', async () => {
-        const { store, actions, opened } = setup();
+        const { store, actions } = setup();
         await actions.openFiles([gpx(10), gpx(20)]);
         expect(store.getState().tracks.map((track) => track.name)).toEqual(['Walk', 'route-10', 'route-20']);
-        expect(opened).toEqual([]);
         expect(store.getState().selected).toBeNull();
     });
 
@@ -408,11 +410,13 @@ describe('Loaded tracks', () => {
 
     test('Links of the old client keep the file name', async () => {
         const url = `https://example.test/${encodeURIComponent(FILE_NAME)}`;
-        const { store, actions } = setup(undefined, answers(named('<name>Omalo</name>')));
+        const { store, received, actions } = setup(undefined, answers(named('<name>Omalo</name>')));
         const nktu = encodeURIComponent(url);
         await actions.openTrackParams([['nktu', [nktu]]], false);
         await actions.openUrl(`https://nakarte.me/#nktu=${nktu}`);
-        expect(store.getState().tracks.map((track) => track.name)).toEqual(['Walk', FILE_NAME, FILE_NAME]);
+        // the address opens the page of the route, the search adds the route to the list
+        expect(received).toEqual([FILE_NAME]);
+        expect(store.getState().tracks.map((track) => track.name)).toEqual(['Walk', FILE_NAME]);
     });
 
     test('Карта показывает трек из файла', async () => {
@@ -423,10 +427,10 @@ describe('Loaded tracks', () => {
     });
 
     test('a file opened while a line is in editing does not move the map', async () => {
-        const { store, actions, track, opened } = setup();
+        const { store, actions, track } = setup();
         store.getState().setRouteEdit({ trackId: track.id, segment: 0 } as never);
         await actions.openFiles([gpx(10)]);
-        expect(opened).toEqual([]);
+        expect(store.getState().selected).toBeNull();
         expect(store.getState().tracks).toHaveLength(2);
         expect(store.getState().boundsRequest).toBeNull();
     });

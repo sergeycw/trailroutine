@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@/index.css';
 import { config } from '@/config';
-import { backToMap, near, P, pageOf } from '@/test/map-events';
+import { cardOf, near, P } from '@/test/map-events';
 import { options, optionTitles, placemark, render, searchField, searchNetwork, shows } from '@/test/search-app';
 import { setupApp } from '@/test/setup-app';
 import { saveNktk } from '@/tracks/nktk';
@@ -69,9 +69,8 @@ describe('Ссылки на треки в поиске', () => {
         await searchField().fill(`https://nakarte-routing.pages.dev/#m=12/41.7/44.8&nktk=${nktk}`);
         await expect.poll(optionTitles).toEqual(['Tracks from link', 'Nakarte view']);
         await userEvent.keyboard('{Enter}');
-        await expect.element(pageOf('Linked')).toBeVisible();
+        await expect.element(cardOf('Linked')).toBeVisible();
         await expect.poll(() => shows(map, P(43, 42)) && shows(map, P(43.01, 42.02))).toBe(true);
-        await backToMap();
         await expect.element(searchField()).toHaveValue('');
         await expect.element(placemark()).not.toBeInTheDocument();
     });
@@ -108,9 +107,8 @@ describe('Выбор ссылки на трек', () => {
         // before the choice, the track does not download
         expect(network.requests).toEqual([]);
         await userEvent.keyboard('{Enter}');
-        await expect.element(pageOf('Kazbek')).toBeVisible();
+        await expect.element(cardOf('Kazbek')).toBeVisible();
         await expect.poll(() => shows(map, P(42.7, 44.5)) && shows(map, P(42.71, 44.52))).toBe(true);
-        await backToMap();
         await expect.element(searchField()).toHaveValue('');
     });
 
@@ -120,8 +118,8 @@ describe('Выбор ссылки на трек', () => {
         await render('', network.fetch);
         await searchField().fill('https://example.test/files/route.gpx');
         await options().first().click();
-        await expect.element(pageOf('route')).toBeVisible();
-        // the page of the loaded track also asks the elevation API and Wikimedia Commons
+        await expect.element(cardOf('route')).toBeVisible();
+        // the card of the loaded track also asks the elevation API
         expect(network.requests.filter((url) => url.startsWith(config.corsProxyUrl))).toEqual([
             `${config.corsProxyUrl}https/example.test/files/route.gpx`,
         ]);

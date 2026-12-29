@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { config } from '@/config';
 import '@/index.css';
-import { pageOf } from '@/test/map-events';
+import { cardOf } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
 import { setupApp, tiles } from '@/test/setup-app';
 import { lines, listMenu, points, rows, track } from '@/test/track-list';
@@ -116,7 +116,7 @@ describe('Импорт', () => {
             '<trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.1" lon="2.1"/></trkseg>' +
             '<trkseg><trkpt lat="1.2" lon="2.2"/><trkpt lat="1.3" lon="2.3"/></trkseg></trk></gpx>';
         await userEvent.upload(page.getByTestId('track-file-input'), new File([gpx], 'walk.gpx'));
-        await expect.element(pageOf('walk')).toBeVisible();
+        await expect.element(cardOf('walk')).toBeVisible();
     });
 
     test('Неизвестный формат — тост, трек не добавлен', async () => {
@@ -141,8 +141,8 @@ describe('Импорт', () => {
         await page.getByRole('combobox', { name: 'Search' }).fill('https://example.test/files/route.gpx');
         await expect.element(page.getByRole('option').getByText('route.gpx')).toBeVisible();
         await userEvent.keyboard('{Enter}');
-        await expect.element(pageOf('route')).toBeVisible();
-        // the page of the loaded track also asks the elevation API and Wikimedia Commons
+        await expect.element(cardOf('route')).toBeVisible();
+        // the card of the loaded track also asks the elevation API
         expect(requested.filter((url) => url.startsWith(config.corsProxyUrl))).toEqual([
             'https://nakarte-cors-proxy.nakarte-routing.workers.dev/https/example.test/files/route.gpx',
         ]);

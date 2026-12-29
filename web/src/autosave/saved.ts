@@ -37,6 +37,8 @@ export interface SavedTrack {
     photos?: RoutePhoto[];
     // the address of the page; optional for the same reason
     link?: RouteLink;
+    // the route was saved from a link; optional for the same reason
+    fromLink?: true;
 }
 
 export interface SavedSet {
@@ -85,6 +87,7 @@ export function toSaved(tracks: readonly Track[]): SavedSet {
             ...(track.description ? { description: track.description } : {}),
             ...(track.photos ? { photos: track.photos.map((photo) => ({ ...photo })) } : {}),
             ...(track.link ? { link: { ...track.link } } : {}),
+            ...(track.fromLink ? { fromLink: true } : {}),
         })),
     };
 }
@@ -153,7 +156,9 @@ export function fromSaved(value: unknown): GeoData[] | null {
             ...(isSavedLink(saved.saved) ? { saved: { id: saved.saved.id, nktk: saved.saved.nktk } } : {}),
             ...(typeof saved.description === 'string' && saved.description ? { description: saved.description } : {}),
             ...(Array.isArray(saved.photos) ? { photos: checkedPhotos(saved.photos) } : {}),
-            ...(isRouteLink(saved.link) ? { link: saved.link } : {}),
+            // a saved track is mine: records from the time when a received route was in the list have the mark
+            ...(isRouteLink(saved.link) ? { link: { ...saved.link, received: undefined } } : {}),
+            ...(saved.fromLink === true ? { fromLink: true } : {}),
         });
     }
     return tracks;

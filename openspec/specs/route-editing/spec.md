@@ -188,27 +188,27 @@ Cmd/Ctrl+Z SHALL отменять, а Cmd/Ctrl+Shift+Z и Ctrl+Y SHALL повт�
 
 ### Requirement: Начало и конец редактирования
 
-Редактирование отрезка трека SHALL начинаться только кнопкой «Edit» страницы трека (capability `route-page`) или пунктом «Edit» меню трека в списке. Клик по линии вне редактирования SHALL открывать страницу трека. Клик по карте мимо линии, Escape без рисования или кнопка-галочка «Finish editing» SHALL заканчивать редактирование и открывать страницу трека. Отрезок, в котором после редактирования меньше двух точек, SHALL удаляться, а трек без отрезков и точек — вместе с ним.
+Редактирование отрезка трека SHALL начинаться только кнопкой «Edit» карточки трека (capability `tracks`) или пунктом «Edit» меню трека в списке. Клик по линии вне редактирования SHALL открывать карточку трека. Клик по карте мимо линии, Escape без рисования или кнопка-галочка «Finish editing» SHALL заканчивать редактирование и открывать карточку трека. Отрезок, в котором после редактирования меньше двух точек, SHALL удаляться, а трек без отрезков и точек — вместе с ним.
 
 #### Scenario: Начать редактирование
 
-- **WHEN** страница трека открыта и пользователь нажимает «Edit»
-- **THEN** у линии видны опорные точки и панель редактирования с кнопками Undo, Redo и «Finish editing», страницы нет
+- **WHEN** карточка трека открыта и пользователь нажимает «Edit»
+- **THEN** у линии видны опорные точки и панель редактирования с кнопками Undo, Redo и «Finish editing», карточки нет
 
 #### Scenario: Клик по линии не начинает редактирование
 
 - **WHEN** пользователь кликает по линии трека, которая не редактируется
-- **THEN** открыта страница этого трека, опорных точек и панели редактирования нет
+- **THEN** открыта карточка этого трека, опорных точек и панели редактирования нет
 
 #### Scenario: Закончить редактирование
 
 - **WHEN** линия редактируется и пользователь кликает по карте мимо неё
-- **THEN** опорные точки и панель редактирования исчезают, линия остаётся, открыта страница этого трека
+- **THEN** опорные точки и панель редактирования исчезают, линия остаётся, открыта карточка этого трека
 
 #### Scenario: Клик по линии другого трека
 
 - **WHEN** линия трека A редактируется и пользователь кликает по линии трека B
-- **THEN** редактирование A закончено, открыта страница трека B
+- **THEN** редактирование A закончено, открыта карточка трека B
 
 #### Scenario: Пустой новый трек
 
@@ -439,7 +439,7 @@ Delete segment SHALL удалять редактируемый отрезок и
 
 ### Requirement: Ожидание прокладки в верхней строке
 
-Пока у любого трека есть отрезок, который считается, верхняя строка SHALL показывать ожидание: в строке редактора — кнопка прокладки, после конца правки линии и возврата на карту — кнопка `Tracks`; в панели точек трека ожидания нет. Подсказка кнопки прокладки SHALL говорить, что маршрут считается, если роутер доступен и движок не загружается: их подсказки важнее. С ответом роутера и с ошибкой прокладки ожидание SHALL исчезать.
+Пока у любого трека есть отрезок, который считается, верхняя строка SHALL показывать ожидание: в строке редактора — кнопка прокладки, после конца правки линии — кнопка `Tracks`; в панели точек трека ожидания нет. Подсказка кнопки прокладки SHALL говорить, что маршрут считается, если роутер доступен и движок не загружается: их подсказки важнее. С ответом роутера и с ошибкой прокладки ожидание SHALL исчезать.
 
 #### Scenario: Ожидание в строке редактора
 
@@ -458,12 +458,12 @@ Delete segment SHALL удалять редактируемый отрезок и
 
 #### Scenario: Ожидание после конца правки
 
-- **WHEN** пользователь нажал `Finish editing` и вернулся со страницы маршрута на карту, а ответа ещё нет
+- **WHEN** пользователь нажал `Finish editing`, а ответа ещё нет
 - **THEN** кнопка `Tracks` показывает ожидание
 
 #### Scenario: Ответ снимает ожидание
 
-- **WHEN** роутер ответил после `Finish editing` и возврата на карту
+- **WHEN** роутер ответил после `Finish editing`
 - **THEN** кнопка `Tracks` больше не показывает ожидание
 
 #### Scenario: Ошибка снимает ожидание
@@ -610,12 +610,12 @@ The numbers of a routed leg SHALL stay in the route markup: they SHALL survive a
 #### Scenario: Numbers after a reload
 
 - **WHEN** a routed track with numbers is saved and the page reloads
-- **THEN** the page of the track shows the same ascent, descent and time
+- **THEN** the card of the track shows the same ascent and descent, without a request to the elevation API
 
 #### Scenario: Numbers in a link
 
 - **WHEN** a routed track with numbers is opened by its link
-- **THEN** the page of the track shows the same ascent, descent and time
+- **THEN** the page of the route shows the same time, and after `Save` the card shows the same ascent and descent
 
 #### Scenario: Link without numbers
 
@@ -666,7 +666,7 @@ In a window 640 px wide or wider, the editor row SHALL show the length, the asce
 
 ### Requirement: Download after an edit
 
-The editor row SHALL have no download of the track. After the end of an edit, the app SHALL show the button `GPX` of the track, for a new track and for a track that existed before.
+The editor row SHALL have no download of the track. After the end of an edit, the app SHALL show the card of the track with the button `GPX`, for a new track and for a track that existed before.
 
 #### Scenario: Download after a new track
 

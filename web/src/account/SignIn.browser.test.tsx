@@ -9,8 +9,8 @@ import {
     EMAIL,
     enterCode,
     mapRows,
+    openCardOf,
     openMapTracks,
-    openPageOf,
     openSaved,
     sendCode,
     setupAccount,
@@ -20,7 +20,7 @@ import {
     withTrack,
 } from '@/test/account-app';
 import { FAKE_CODE, fakeAccount } from '@/test/fake-account';
-import { newTrack, routePage } from '@/test/map-events';
+import { newTrack, trackCard } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
 
 // The sign-in and the account menu in App (spec account-interface). Test names are scenarios of the spec.
@@ -46,7 +46,7 @@ describe('Sign-in is optional', () => {
         const service = fakeAccount();
         service.failures.set('GET /auth/get-session', 'offline');
         await app(service, { ...withTrack, signedIn: true });
-        await expect.element(routePage()).toBeVisible();
+        await expect.element(trackCard()).toBeVisible();
         await expect.poll(() => service.requests).toEqual(['GET /auth/get-session']);
         // the profile of the page has its own alert: the test network has no elevation API
         expect(page.getByRole('alert').filter({ hasText: 'connection' }).query()).toBeNull();
@@ -187,7 +187,7 @@ describe('Account menu', () => {
         await expect.element(bookmark()).toHaveAttribute('data-saved');
         await openMenu('Sign out');
         await expect.element(page.getByText('Signed out')).toBeVisible();
-        await openPageOf('Walk');
+        await openCardOf('Walk');
         await expect.element(bookmark()).not.toHaveAttribute('data-saved');
         await openMapTracks();
         await expect.element(page.getByTestId('account-row').getByRole('button', { name: 'Sign in' })).toBeVisible();

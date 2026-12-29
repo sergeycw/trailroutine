@@ -58,6 +58,7 @@ interface Prepared {
 }
 
 export interface RouteCards {
+    prepare: (track: CardTrack) => void;
     // sends the card of the link; never rejects and does not last longer than limits.total
     attach: (key: string, track: CardTrack) => Promise<void>;
 }
@@ -130,6 +131,12 @@ export function createRouteCards(deps: {
     }
 
     return {
+        // draws the picture before the user asks for the link, and sends nothing
+        prepare: (track) => {
+            if (track.segments.length > 0) {
+                prepared(track);
+            }
+        },
         attach: async (key, track) => {
             if (track.segments.length > 0) {
                 await within(upload(key, track), limits.total);

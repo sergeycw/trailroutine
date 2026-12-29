@@ -3,11 +3,11 @@ import { buildCatalog } from '@/layers/catalog';
 import { bindAppStore, startAppStore } from '@/state/sync';
 import { createTrackActions, type NoticeAction } from '@/tracks/actions';
 import storedRoutes from '@/tracks/fixtures/stored-routes.json';
-import { geoData, type Track, type TrackData } from '@/tracks/model';
+import { geoData, isReceived, keptTracks, type Track, type TrackData } from '@/tracks/model';
 import { parseNktk, saveNktk } from '@/tracks/nktk';
 import type { RoutePhoto } from '@/tracks/photos';
 import { trackKey } from '@/tracks/share';
-import { createRoutePage, type ShareSheet, systemShareSheet } from './controller';
+import { createRoutePage, type ShareChoice, type ShareSheet, systemShareSheet } from './controller';
 import { shownPage } from './page';
 
 // The page, the address of the map (state/sync.ts) and the track actions together, over a window with a history
@@ -94,7 +94,6 @@ interface Options {
     status?: () => number | null;
     cardStatus?: number;
     found?: RoutePhoto[];
-    online?: () => boolean;
     shareSheet?: ShareSheet;
     writeClipboard?: (text: Promise<string>) => Promise<void>;
 }
@@ -154,13 +153,15 @@ function setup(options: Options = {}) {
         notify,
         location: () => ({ origin: 'https://app.test', pathname: '/', hash: win.location.hash }),
         writeClipboard,
-        openPage: (id, fit) => page.open(id, fit),
+        openReceived: (route, fit, inPlace) => page.openReceived(route, fit, inPlace),
     });
+    const prepared: string[] = [];
     let searches = 0;
     const page = createRoutePage({
         store,
         sources,
         storeRoute: actions.storeRoute,
+        prepareCard: (track) => void prepared.push(track.id),
         findPhotos: async (_track, onFound) => {
             searches += 1;
             onFound(options.found ?? []);
@@ -171,7 +172,6 @@ function setup(options: Options = {}) {
         writeClipboard,
         shareSheet: options.shareSheet ?? null,
         restored: Promise.resolve(),
-        online: options.online,
     });
     const tracks = store.getState().addTracks(options.tracks ?? []);
     const stop = page.start();
@@ -190,6 +190,7 @@ function setup(options: Options = {}) {
         cards,
         notices,
         copied,
+        prepared,
         searches: () => searches,
         state: () => store.getState(),
         end: () => {
@@ -200,6 +201,12 @@ function setup(options: Options = {}) {
 }
 
 const keyOf = (data: Parameters<typeof saveNktk>[0]) => trackKey(saveNktk(data));
+// a route that this browser saved from its link: only such a route opens the page again
+const fromLink = (data: TrackData): TrackData => ({
+    ...data,
+    fromLink: true,
+    link: { key: keyOf(data), stored: true },
+});
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 const shownKey = (ctx: ReturnType<typeof setup>) => {
     const shown = shownPage(ctx.state());
@@ -238,49 +245,29 @@ describe('System share sheet', () => {
 });
 
 describe('Address of the page', () => {
-    test('Address of an own route', async () => {
-        const ctx = setup({ tracks: [route()] });
+    test('Page of a saved route', async () => {
+        const ctx = setup({ tracks: [fromLink(route())] });
         ctx.page.open(ctx.tracks[0].id);
-        const key = ctx.track().link?.key;
-        expect(key).toMatch(/^[\w-]{22}$/u);
-        expect(ctx.win.url()).toBe(`/r/${key}`);
-        // the key is of the string that goes to the storage
-        await settle(1000);
-        expect(ctx.uploads).toEqual([key]);
-        expect(trackKey(ctx.stored[key as string])).toBe(key);
-        ctx.end();
-    });
-
-    test('New name', async () => {
-        const ctx = setup({ tracks: [route()] });
-        ctx.page.open(ctx.tracks[0].id);
-        const old = ctx.win.url();
-        await settle(1000);
-        ctx.actions.rename(ctx.track(), 'Omalo loop');
-        await settle(2000);
-        expect(ctx.win.url()).not.toBe(old);
-        expect(ctx.win.url()).toBe(`/r/${ctx.track().link?.key}`);
-        // the same entry of the history, and the old version stays in the storage
+        await settle(10);
+        expect(ctx.win.url()).toBe(`/r/${keyOf(route())}`);
         expect(ctx.win.entries).toHaveLength(2);
-        expect(Object.values(ctx.stored).map((text) => parseNktk(text)[0].name)).toEqual(['Omalo', 'Omalo loop']);
+        expect(ctx.loads).toEqual([]);
         ctx.end();
     });
 
-    test('a series of changes gives one new address and one upload', async () => {
-        const ctx = setup({ tracks: [route()] });
+    test('a changed route has no address in the storage', async () => {
+        const ctx = setup({ tracks: [fromLink(route())] });
+        ctx.actions.rename(ctx.track(), 'Omalo loop');
         ctx.page.open(ctx.tracks[0].id);
-        await settle(1000);
-        for (const color of [1, 2, 3]) {
-            ctx.actions.setColor(ctx.track(), color);
-            await settle(100);
-        }
         await settle(3000);
-        expect(ctx.uploads).toHaveLength(2);
+        expect(shownKey(ctx)).toBe('Omalo loop');
+        expect(ctx.win.url()).toMatch(/^\/#m=/u);
+        expect(ctx.uploads).toEqual([]);
         ctx.end();
     });
 
     test('Back to the map', async () => {
-        const ctx = setup({ tracks: [route()] });
+        const ctx = setup({ tracks: [fromLink(route())] });
         ctx.page.open(ctx.tracks[0].id);
         ctx.state().setView({ lat: 41.75, lng: 44.85, zoom: 12 });
         await settle(400);
@@ -292,7 +279,7 @@ describe('Address of the page', () => {
     });
 
     test('Forward to the page', async () => {
-        const ctx = setup({ tracks: [route()] });
+        const ctx = setup({ tracks: [fromLink(route())] });
         ctx.page.open(ctx.tracks[0].id);
         ctx.win.go(-1);
         ctx.win.go(1);
@@ -303,7 +290,7 @@ describe('Address of the page', () => {
     });
 
     test('the back arrow uses the entry of the map, not a new one', async () => {
-        const ctx = setup({ tracks: [route()] });
+        const ctx = setup({ tracks: [fromLink(route())] });
         ctx.page.open(ctx.tracks[0].id);
         ctx.page.close();
         await settle(10);
@@ -323,12 +310,13 @@ describe('Address of the page', () => {
         await settle(10);
         expect(ctx.win.url()).toMatch(/^\/#m=/u);
         expect(ctx.win.entries).toHaveLength(1);
-        expect(ctx.state().tracks).toHaveLength(1);
+        // the user did not save the route: nothing of it stays
+        expect(ctx.state().tracks).toEqual([]);
         ctx.end();
     });
 
     test('Back arrow after a link without a view: one entry, the map with the route', async () => {
-        const ctx = setup({ tracks: [route()] });
+        const ctx = setup({ tracks: [fromLink(route())] });
         ctx.page.open(ctx.tracks[0].id, true, true);
         expect(ctx.win.url()).toBe(`/r/${ctx.track(ctx.tracks[0].id).link?.key}`);
         expect(ctx.win.entries).toHaveLength(1);
@@ -343,7 +331,7 @@ describe('Address of the page', () => {
     });
 
     test('the page of another route takes the entry of the first', () => {
-        const ctx = setup({ tracks: [route('A'), route('B')] });
+        const ctx = setup({ tracks: [fromLink(route('A')), fromLink(route('B'))] });
         ctx.page.open(ctx.tracks[0].id);
         ctx.page.open(ctx.tracks[1].id);
         expect(ctx.win.entries).toHaveLength(2);
@@ -351,16 +339,20 @@ describe('Address of the page', () => {
         ctx.end();
     });
 
-    test('an edit shows the map in the entry of the page, and the page comes back into it', async () => {
+    test('Edit from the page', async () => {
         const ctx = setup({ tracks: [route()] });
-        ctx.page.open(ctx.tracks[0].id);
-        ctx.state().setRouteEdit({ trackId: ctx.tracks[0].id, segment: 0 } as never);
+        const { id } = ctx.tracks[0];
+        ctx.page.open(id);
+        ctx.state().setRouteEdit({ trackId: id, segment: 0 } as never);
         expect(ctx.win.url()).toMatch(/^\/#m=/u);
-        ctx.state().updateTrack(ctx.tracks[0].id, { segments: [[...LINE, { lat: 41.9, lng: 45 }]] });
+        ctx.state().updateTrack(id, { segments: [[...LINE, { lat: 41.9, lng: 45 }]] });
         ctx.state().setRouteEdit(null);
-        await settle(400);
-        expect(ctx.win.url()).toBe(`/r/${ctx.track().link?.key}`);
-        expect(ctx.win.entries).toHaveLength(2);
+        await settle(3000);
+        // after the edit the map has the card, and the new line goes nowhere
+        expect(shownPage(ctx.state())).toBeNull();
+        expect(ctx.state().selected?.trackId).toBe(id);
+        expect(ctx.win.url()).toMatch(/^\/#m=/u);
+        expect(ctx.uploads).toEqual([]);
         ctx.end();
     });
 
@@ -375,32 +367,55 @@ describe('Address of the page', () => {
 });
 
 describe('Reload and links', () => {
-    test('Reload of an own page', async () => {
-        const first = setup({ tracks: [route()] });
-        first.page.open(first.tracks[0].id);
-        await settle(1000);
-        const saved = first.track();
-        first.end();
-        const { id: _, ...data } = saved;
-        const ctx = setup({ window: fakeWindow('', first.win.entries, 1), tracks: [data] });
+    test('Reload of a received page', async () => {
+        const data = route('Shared');
+        const key = keyOf(data);
+        const stored = { [key]: saveNktk(data) };
+        const first = setup({ url: `/r/${key}`, stored, tracks: [route('Mine')] });
         await settle();
-        expect(ctx.state().tracks).toHaveLength(1);
-        expect(shownKey(ctx)).toBe('Omalo');
-        expect(ctx.loads).toEqual([]);
-        // the entry of the map is still below
-        ctx.page.close();
-        await settle(10);
-        expect(ctx.win.index()).toBe(0);
+        first.end();
+        const ctx = setup({ window: fakeWindow('', first.win.entries, 0), stored, tracks: [route('Mine')] });
+        await settle();
+        expect(shownKey(ctx)).toBe('Shared');
+        expect(isReceived(ctx.state().tracks[1])).toBe(true);
+        expect(ctx.state().tracks.map(({ name }) => name)).toEqual(['Mine', 'Shared']);
         ctx.end();
     });
 
-    test('Page of a track that the previous version saved', async () => {
-        const data = route();
-        const ctx = setup({ url: `/r/${keyOf(data)}`, tracks: [data] });
-        await settle();
+    test('Reload of a page whose link holds the route', async () => {
+        const link = `nktk=${saveNktk(route('Shared'))}`;
+        const first = setup({ url: `/#m=10/42/44&${link}` });
+        await settle(10);
+        expect(shownKey(first)).toBe('Shared');
+        // the storage does not have the route: its link stays in the address
+        expect(first.win.url()).toContain(link);
+        expect(first.win.url()).toMatch(/^\/#m=/u);
+        first.end();
+        const ctx = setup({ window: fakeWindow('', first.win.entries, first.win.index()) });
+        await settle(10);
+        expect(shownKey(ctx)).toBe('Shared');
         expect(ctx.state().tracks).toHaveLength(1);
-        expect(shownKey(ctx)).toBe('Omalo');
+        ctx.page.close();
+        await settle(10);
+        expect(ctx.win.url()).not.toContain('nktk');
+        expect(ctx.uploads).toEqual([]);
         ctx.end();
+    });
+
+    test('Own link', async () => {
+        const data = route();
+        // the previous version kept no key in the track
+        for (const track of [data, { ...data, link: { key: keyOf(data), stored: true } }]) {
+            const ctx = setup({ url: `/r/${keyOf(data)}`, tracks: [track] });
+            await settle(10);
+            expect(ctx.state().tracks).toHaveLength(1);
+            expect(shownPage(ctx.state())).toBeNull();
+            expect(ctx.state().selected?.trackId).toBe(ctx.tracks[0].id);
+            expect(ctx.win.url()).toMatch(/^\/#m=/u);
+            expect(ctx.loads).toEqual([]);
+            expect(ctx.notices).toEqual([]);
+            ctx.end();
+        }
     });
 
     test('Link opened two times', async () => {
@@ -409,16 +424,19 @@ describe('Reload and links', () => {
         const stored = { [key]: saveNktk(data) };
         const first = setup({ url: `/r/${key}`, stored });
         await settle();
+        first.page.save(first.state().tracks[0]);
         const { id: _, ...track } = first.state().tracks[0];
         first.end();
-        const ctx = setup({ url: `/r/${key}`, stored, tracks: [track] });
-        await settle();
-        expect(ctx.state().tracks).toHaveLength(1);
-        expect(ctx.track().link).toMatchObject({ key, received: true });
-        // the route is in the storage already
-        await settle(3000);
-        expect(ctx.uploads).toEqual([]);
-        ctx.end();
+        for (const url of [`/r/${key}`, `/#nktl=${key}`]) {
+            const ctx = setup({ url, stored, tracks: [track] });
+            await settle(10);
+            expect(ctx.state().tracks).toHaveLength(1);
+            expect(shownPage(ctx.state())).toBeNull();
+            expect(ctx.state().selected?.trackId).toBe(ctx.tracks[0].id);
+            expect(isReceived(ctx.track())).toBe(false);
+            expect(ctx.uploads).toEqual([]);
+            ctx.end();
+        }
     });
 
     test('Old link nktl with one route', async () => {
@@ -452,16 +470,42 @@ describe('Reload and links', () => {
         }
     });
 
+    test('Reload during a slow request of the route', async () => {
+        const data = route('Shared');
+        const key = keyOf(data);
+        const stored = { [key]: saveNktk(data) };
+        for (const url of [`/r/${key}`, `/#nktl=${key}`, `/#m=10/42/44&l=O&nktl=${key}`]) {
+            const first = setup({ url, stored });
+            // the storage has not answered yet
+            expect(first.state().tracks).toEqual([]);
+            expect(first.win.url()).toContain(key);
+            expect(first.win.url().includes('m=')).toBe(url.includes('m='));
+            first.end();
+            const again = setup({ window: fakeWindow('', first.win.entries, first.win.index()), stored });
+            await settle(10);
+            expect(shownKey(again)).toBe('Shared');
+            expect(again.win.url()).toBe(`/r/${key}`);
+            // the map below the page has no link in its address
+            expect(again.win.entries.map((entry) => entry.url).join()).not.toContain('nktl');
+            again.end();
+        }
+    });
+
     // links of the first years of nakarte have shorter keys, which are not the md5 of the string
     test('Old link with a key that is not the md5 of the string', async () => {
-        const ctx = setup({ url: '/#nktl=-11op7kKJ7rYa', stored: { '-11op7kKJ7rYa': storedRoutes.plain } });
+        const url = '/#nktl=-11op7kKJ7rYa';
+        const stored = { '-11op7kKJ7rYa': storedRoutes.plain };
+        const ctx = setup({ url, stored });
         await settle(3000);
         expect(shownKey(ctx)).toBe('Omalo → Dartlo');
-        // `/r/` takes only an md5 key: the route goes to the storage again under it, so the new address works
-        const key = trackKey(storedRoutes.plain);
-        expect(ctx.win.url()).toBe(`/r/${key}`);
-        expect(ctx.uploads).toEqual([key]);
+        // `/r/` takes only an md5 key, and nothing goes to the storage: the old link stays in the address
+        expect(ctx.win.url()).toMatch(/^\/#m=.*&nktl=-11op7kKJ7rYa$/u);
+        expect(ctx.uploads).toEqual([]);
         ctx.end();
+        const again = setup({ window: fakeWindow('', ctx.win.entries, ctx.win.index()), stored });
+        await settle(10);
+        expect(shownKey(again)).toBe('Omalo → Dartlo');
+        again.end();
     });
 
     test('Several keys in one old link', async () => {
@@ -511,130 +555,209 @@ describe('Reload and links', () => {
     });
 });
 
-describe('Upload', () => {
-    test('Upload on open', async () => {
-        const ctx = setup({ tracks: [route()] });
-        ctx.page.open(ctx.tracks[0].id);
+describe('Received route', () => {
+    const open = async () => {
+        const data = route('Shared');
+        const key = keyOf(data);
+        const ctx = setup({ url: `/r/${key}`, stored: { [key]: saveNktk(data) }, tracks: [route('Mine')] });
+        await settle();
+        expect(shownKey(ctx)).toBe('Shared');
+        return { ctx, key };
+    };
+    const listed = (ctx: ReturnType<typeof setup>) => keptTracks(ctx.state().tracks).map(({ name }) => name);
+
+    test('Save', async () => {
+        const { ctx, key } = await open();
+        expect(listed(ctx)).toEqual(['Mine']);
+        const received = ctx.state().tracks[1];
+        ctx.page.save(received);
+        await settle(10);
+        expect(listed(ctx)).toEqual(['Mine', 'Shared']);
+        expect(shownPage(ctx.state())).toBeNull();
+        expect(ctx.state().selected?.trackId).toBe(received.id);
+        expect(ctx.win.url()).toMatch(/^\/#m=/u);
+        expect(ctx.track(received.id).fromLink).toBe(true);
+        expect(ctx.notices).toEqual([]);
+        // the link of the route stays: `Share` sends nothing again
+        expect(ctx.track(received.id).link).toMatchObject({ key, stored: true });
         expect(ctx.uploads).toEqual([]);
-        await settle(1000);
-        expect(ctx.uploads).toHaveLength(1);
-        expect(ctx.state().routeUpload?.state).toBe('stored');
-        await settle(6000);
-        expect(ctx.cards).toEqual(ctx.uploads);
         ctx.end();
     });
 
-    test('Page opened again', async () => {
+    test('Page closed without Save', async () => {
+        const { ctx } = await open();
+        ctx.page.close();
+        await settle(10);
+        expect(ctx.state().tracks.map(({ name }) => name)).toEqual(['Mine']);
+        expect(ctx.state().selected).toBeNull();
+        expect(ctx.notices.map(({ text, action }) => [text, action?.label])).toEqual([['Route not saved', 'Save']]);
+        ctx.end();
+    });
+
+    test('Save in the notice', async () => {
+        const { ctx, key } = await open();
+        ctx.page.close();
+        await settle(10);
+        ctx.notices[0].action?.run();
+        await settle(10);
+        expect(listed(ctx)).toEqual(['Mine', 'Shared']);
+        const track = ctx.state().tracks[1];
+        expect(track).toMatchObject({ fromLink: true, link: { key, stored: true } });
+        expect(ctx.state().selected?.trackId).toBe(track.id);
+        expect(shownPage(ctx.state())).toBeNull();
+        expect(ctx.notices).toHaveLength(1);
+        ctx.end();
+    });
+
+    test('Save in the notice after the link opened again', async () => {
+        const { ctx, key } = await open();
+        ctx.page.close();
+        await settle(10);
+        await ctx.page.openKey(key);
+        ctx.notices[0].action?.run();
+        await settle(10);
+        expect(listed(ctx)).toEqual(['Mine', 'Shared']);
+        expect(ctx.state().tracks).toHaveLength(2);
+        ctx.end();
+    });
+
+    test('Another page takes the place of a received route', async () => {
+        const { ctx } = await open();
+        ctx.page.open(ctx.tracks[0].id);
+        expect(ctx.state().tracks.map(({ name }) => name)).toEqual(['Mine']);
+        expect(shownKey(ctx)).toBe('Mine');
+        ctx.end();
+    });
+
+    test('Forward to a received route after the way back', async () => {
+        const data = route('Shared');
+        const key = keyOf(data);
+        const ctx = setup({ url: '/#m=10/42/44', stored: { [key]: saveNktk(data) } });
+        ctx.actions.openTrackParams([['nktl', [key]]], false);
+        await settle(10);
+        expect(shownKey(ctx)).toBe('Shared');
+        ctx.win.go(-1);
+        expect(ctx.state().tracks).toEqual([]);
+        ctx.win.go(1);
+        await settle(10);
+        expect(shownKey(ctx)).toBe('Shared');
+        ctx.end();
+    });
+
+    test('Forward to a received route that only its link holds', async () => {
+        const ctx = setup({ url: '/#m=10/42/44' });
+        ctx.actions.openTrackParams([['nktk', saveNktk(route('Shared')).split('/')]], false);
+        await settle(10);
+        expect(shownKey(ctx)).toBe('Shared');
+        ctx.win.go(-1);
+        expect(ctx.state().tracks).toEqual([]);
+        ctx.win.go(1);
+        await settle(10);
+        expect(shownKey(ctx)).toBe('Shared');
+        expect(ctx.uploads).toEqual([]);
+        ctx.end();
+    });
+});
+
+describe('Share dialog', () => {
+    // presses the main button: the picture for messengers can take up to 6 s
+    const press = async (ctx: ReturnType<typeof setup>, choice: Partial<ShareChoice> = {}) => {
+        const track = ctx.state().sharing as Track;
+        const done = ctx.page.shareRoute(track, { description: track.description ?? '', ...choice });
+        await settle(7000);
+        return done;
+    };
+    const opened = async (options: Options = {}) => {
+        const ctx = setup({ tracks: [route()], ...options });
+        await ctx.page.openShare(ctx.track());
+        await settle(5000);
+        return ctx;
+    };
+    const sent = (ctx: ReturnType<typeof setup>) => parseNktk(ctx.stored[ctx.uploads.at(-1) as string])[0];
+
+    test('Look at a route', async () => {
         const ctx = setup({ tracks: [route()] });
-        for (let i = 0; i < 2; i += 1) {
-            ctx.page.open(ctx.tracks[0].id);
-            await settle(8000);
-            ctx.page.close();
-            await settle(10);
-        }
+        ctx.actions.showTrack(ctx.track());
+        await settle(5000);
+        expect(ctx.state().selected?.trackId).toBe(ctx.tracks[0].id);
+        expect(ctx.uploads).toEqual([]);
+        expect(ctx.win.url()).toMatch(/^\/#m=/u);
+        ctx.end();
+    });
+
+    test('Nothing goes to the storage before the press', async () => {
+        const ctx = await opened({ found: PHOTOS });
+        expect(ctx.state().sharing?.id).toBe(ctx.tracks[0].id);
+        // the photos and the picture for messengers start with the dialog
+        expect(ctx.state().foundPhotos?.photos).toHaveLength(4);
+        expect(ctx.prepared).toEqual([ctx.tracks[0].id]);
+        ctx.page.closeShare(ctx.track());
+        await settle(5000);
+        expect(ctx.state().sharing).toBeNull();
+        expect(ctx.uploads).toEqual([]);
+        expect(ctx.cards).toEqual([]);
+        ctx.end();
+    });
+
+    test('Copy the link', async () => {
+        const ctx = await opened();
+        expect(await press(ctx)).toBe(true);
+        expect(ctx.uploads).toHaveLength(1);
+        expect(ctx.copied).toEqual([`https://app.test/r/${ctx.uploads[0]}`]);
+        expect(ctx.notices.map(({ text }) => text)).toEqual(['Link copied']);
+        expect(ctx.cards).toEqual(ctx.uploads);
+        // the map and its address stay
+        expect(shownPage(ctx.state())).toBeNull();
+        expect(ctx.win.url()).toMatch(/^\/#m=/u);
+        ctx.end();
+    });
+
+    test('Second share of the same route', async () => {
+        const ctx = await opened();
+        await press(ctx);
+        await press(ctx);
+        expect(ctx.copied).toHaveLength(2);
         expect(ctx.uploads).toHaveLength(1);
         expect(ctx.cards).toHaveLength(1);
         ctx.end();
     });
 
-    test('a page that closes at once does not upload', async () => {
-        const ctx = setup({ tracks: [route()] });
-        ctx.page.open(ctx.tracks[0].id);
-        await settle(500);
-        ctx.page.close();
-        await settle(5000);
-        expect(ctx.uploads).toEqual([]);
+    test('Description', async () => {
+        const ctx = await opened();
+        await press(ctx, { description: '  Water at the bridge\n' });
+        expect(sent(ctx).description).toBe('Water at the bridge');
+        // the text stays with the route: the next dialog shows it
+        expect(ctx.track().description).toBe('Water at the bridge');
+        const first = ctx.copied[0];
+        await press(ctx, { description: '' });
+        expect(sent(ctx).description).toBeUndefined();
+        expect(ctx.track().description).toBeUndefined();
+        expect(ctx.copied[1]).not.toBe(first);
         ctx.end();
     });
 
-    test('Storage does not answer', async () => {
-        let status = 500;
-        const ctx = setup({ tracks: [route()], status: () => status });
-        ctx.page.open(ctx.tracks[0].id);
-        await settle(1000);
-        expect(ctx.state().routeUpload?.state).toBe('failed');
-        status = 200;
-        ctx.page.retryUpload();
-        await settle(10);
-        expect(ctx.state().routeUpload?.state).toBe('stored');
-        ctx.end();
-    });
-
-    test('Connection returns', async () => {
-        let online = false;
-        const ctx = setup({ tracks: [route()], status: () => (online ? 200 : null), online: () => online });
-        ctx.page.open(ctx.tracks[0].id);
-        await settle(1000);
-        expect(ctx.state().routeUpload?.state).toBe('offline');
-        online = true;
-        window.dispatchEvent(new Event('online'));
-        await settle(10);
-        expect(ctx.state().routeUpload?.state).toBe('stored');
-        ctx.end();
-    });
-
-    test('Route is too big', async () => {
-        const ctx = setup({ tracks: [route()], status: () => 413 });
-        ctx.page.open(ctx.tracks[0].id);
-        await settle(1000);
-        expect(ctx.state().routeUpload?.state).toBe('tooBig');
-        ctx.end();
-    });
-
-    test('the limit of the storage: the upload waits and starts itself', async () => {
-        let status = 429;
-        const ctx = setup({ tracks: [route()], status: () => status });
-        ctx.page.open(ctx.tracks[0].id);
-        await settle(1000);
-        expect(ctx.state().routeUpload?.state).toBe('waiting');
-        status = 200;
-        await settle(60_000);
-        expect(ctx.state().routeUpload?.state).toBe('stored');
-        ctx.end();
-    });
-});
-
-describe('Photos', () => {
     test('Found photos do not change the link', async () => {
-        const ctx = setup({ tracks: [route()], found: PHOTOS });
-        ctx.page.open(ctx.tracks[0].id);
-        const url = ctx.win.url();
-        await settle(1000);
-        expect(ctx.state().foundPhotos?.photos).toHaveLength(4);
-        expect(ctx.win.url()).toBe(url);
-        expect(parseNktk(Object.values(ctx.stored)[0])[0].photos).toBeUndefined();
+        const ctx = await opened({ found: PHOTOS });
+        await press(ctx);
+        expect(sent(ctx).photos).toBeUndefined();
+        expect(ctx.track().photos).toBeUndefined();
         ctx.end();
     });
 
     test('Author removes a photo', async () => {
-        const ctx = setup({ tracks: [route()], found: PHOTOS });
-        ctx.page.open(ctx.tracks[0].id);
-        await settle(1000);
-        const url = ctx.win.url();
-        ctx.page.removePhoto(ctx.track(), PHOTOS[1]);
-        await settle(2000);
-        expect(ctx.win.url()).not.toBe(url);
-        const body = ctx.stored[ctx.track().link?.key as string];
-        expect(parseNktk(body)[0].photos?.map((photo) => photo.file)).toEqual([
-            'a/ab/1.jpg',
-            'a/ab/3.jpg',
-            'a/ab/4.jpg',
-        ]);
-        ctx.notices.at(-1)?.action?.run();
-        await settle(400);
-        expect(ctx.win.url()).toBe(url);
+        const ctx = await opened({ found: PHOTOS });
+        const kept = PHOTOS.filter((_, index) => index !== 1);
+        await press(ctx, { photos: kept });
+        const files = ['a/ab/1.jpg', 'a/ab/3.jpg', 'a/ab/4.jpg'];
+        expect(sent(ctx).photos?.map((photo) => photo.file)).toEqual(files);
+        expect(ctx.track().photos?.map((photo) => photo.file)).toEqual(files);
         ctx.end();
     });
 
     test('Author removes all photos', async () => {
-        const ctx = setup({ tracks: [route()], found: PHOTOS });
-        ctx.page.open(ctx.tracks[0].id);
-        await settle(1000);
-        for (const photo of PHOTOS) {
-            ctx.page.removePhoto(ctx.track(), photo);
-        }
-        await settle(2000);
-        const key = ctx.track().link?.key as string;
+        const ctx = await opened({ found: PHOTOS });
+        await press(ctx, { photos: [] });
+        const [key] = ctx.uploads;
         ctx.end();
         const receiver = setup({ url: `/r/${key}`, stored: ctx.stored, found: PHOTOS });
         await settle();
@@ -645,52 +768,31 @@ describe('Photos', () => {
 
     test('Line changed after the choice', async () => {
         const ctx = setup({ tracks: [route('Omalo', { photos: PHOTOS })], found: PHOTOS.slice(1) });
-        ctx.page.open(ctx.tracks[0].id);
+        await ctx.page.openShare(ctx.track());
         await settle();
         expect(ctx.searches()).toBe(0);
         ctx.actions.reverse(ctx.track());
-        await settle(2000);
+        await settle(10);
         expect(ctx.searches()).toBe(1);
         expect(ctx.track().photos).toBeUndefined();
         expect(ctx.state().foundPhotos?.photos).toHaveLength(3);
-        expect(parseNktk(ctx.stored[ctx.track().link?.key as string])[0].photos).toBeUndefined();
         ctx.end();
     });
-});
 
-describe('Share', () => {
     test('Card fails', async () => {
-        const ctx = setup({ tracks: [route()], cardStatus: 500 });
-        ctx.page.open(ctx.tracks[0].id);
-        void ctx.page.share(ctx.track());
-        await settle(7000);
+        const ctx = await opened({ cardStatus: 500 });
+        expect(await press(ctx)).toBe(true);
         expect(ctx.cards).toHaveLength(1);
-        expect(ctx.copied).toEqual([`https://app.test/r/${ctx.track().link?.key}`]);
+        expect(ctx.copied).toEqual([`https://app.test/r/${ctx.uploads[0]}`]);
         expect(ctx.notices.map(({ text }) => text)).toEqual(['Link copied']);
-        ctx.end();
-    });
-
-    test('Copy the link', async () => {
-        const ctx = setup({ tracks: [route()] });
-        ctx.page.open(ctx.tracks[0].id);
-        void ctx.page.share(ctx.track());
-        await settle(7000);
-        expect(ctx.copied).toEqual([`https://app.test/r/${ctx.track().link?.key}`]);
-        expect(ctx.notices.map(({ text }) => text)).toEqual(['Link copied']);
-        // Share and the page send the route one time
-        expect(ctx.uploads).toHaveLength(1);
         ctx.end();
     });
 
     test('Share sheet', async () => {
         const shareSheet = vi.fn(async () => {});
-        const ctx = setup({ tracks: [route()], shareSheet });
-        ctx.page.open(ctx.tracks[0].id);
-        await ctx.page.share(ctx.track());
-        expect(shareSheet).toHaveBeenCalledWith({
-            title: 'Omalo',
-            url: `https://app.test/r/${ctx.track().link?.key}`,
-        });
+        const ctx = await opened({ shareSheet });
+        expect(await press(ctx)).toBe(true);
+        expect(shareSheet).toHaveBeenCalledWith({ title: 'Omalo', url: `https://app.test/r/${ctx.uploads[0]}` });
         expect(ctx.copied).toEqual([]);
         expect(ctx.notices).toEqual([]);
         ctx.end();
@@ -698,35 +800,46 @@ describe('Share', () => {
 
     test('a closed share sheet is not an error', async () => {
         const shareSheet = async () => Promise.reject(new DOMException('closed', 'AbortError'));
-        const ctx = setup({ tracks: [route()], shareSheet });
-        await ctx.page.share(ctx.track());
+        const ctx = await opened({ shareSheet });
+        // the dialog stays open
+        expect(await press(ctx)).toBe(false);
         expect(ctx.notices).toEqual([]);
         expect(ctx.copied).toEqual([]);
         ctx.end();
     });
 
-    test('Storage error on Share', async () => {
-        const ctx = setup({ tracks: [route()], status: () => 500 });
-        await ctx.page.share(ctx.track());
+    test('Storage error', async () => {
+        const ctx = await opened({ status: () => 500 });
+        expect(await press(ctx, { description: 'Two days' })).toBe(false);
         expect(ctx.notices.map(({ text }) => text)).toEqual([expect.stringMatching(/^Error making link: /u)]);
+        expect(ctx.track().description).toBe('Two days');
+        ctx.end();
+    });
+
+    test('Route is too big', async () => {
+        const ctx = await opened({ status: () => 413 });
+        expect(await press(ctx)).toBe(false);
+        expect(ctx.notices.map(({ text }) => text)).toEqual(['Error making link: track is too big']);
+        expect(ctx.copied).toEqual([]);
         ctx.end();
     });
 
     test('no access to the clipboard: the dialog has the link', async () => {
-        const ctx = setup({ tracks: [route()], writeClipboard: () => Promise.reject(new Error('denied')) });
-        void ctx.page.share(ctx.track());
-        await settle(7000);
+        const ctx = await opened({ writeClipboard: () => Promise.reject(new Error('denied')) });
+        await press(ctx);
         expect(ctx.state().copyFallback).toMatchObject({ title: 'Link to the route' });
         ctx.end();
     });
 
-    test('a saved route that is not on the map', async () => {
+    test('Saved route that is not on the map', async () => {
         const ctx = setup();
-        void ctx.page.share(Promise.resolve({ ...route('Saved'), id: 'x', visible: true, color: 0 } as Track));
-        await settle(7000);
+        const saved = { ...route('Saved'), id: 'x', visible: true, color: 0 } as Track;
+        await ctx.page.openShare(Promise.resolve(saved));
+        await settle(10);
+        await press(ctx, { description: 'Two days' });
+        expect(sent(ctx)).toMatchObject({ name: 'Saved', description: 'Two days' });
         expect(ctx.copied).toHaveLength(1);
         expect(ctx.state().tracks).toEqual([]);
-        expect(shownPage(ctx.state())).toBeNull();
         ctx.end();
     });
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseHash } from '../src/state/hash.ts';
-import { backToMap, copiedLink, expect, linkCopied, openTracks, routePage, test } from './fixtures.ts';
+import { backToMap, copiedLink, expect, linkCopied, openTracks, routePage, test, trackCard } from './fixtures.ts';
 
 // The test titles are the scenarios of the specs tracks and track-files (openspec/specs/tracks,
 // openspec/specs/track-files). The track storage and the proxy are in memory (e2e/fixtures.ts), the tests do not go to
@@ -31,7 +31,7 @@ const SHARE = /^(Copy link|Share)$/;
 
 async function track(page: import('@playwright/test').Page, name: string) {
     const row = page.getByRole('list', { name: 'Tracks' }).getByRole('button', { name, exact: true });
-    // the page of a loaded route can open after openTracks and take the place of the list: then go back again
+    // the page of a loaded route can open after openTracks and take the place of the list: then save it again
     await expect(async () => {
         await openTracks(page);
         await expect(row).toBeVisible({ timeout: 1000 });
@@ -42,7 +42,7 @@ async function track(page: import('@playwright/test').Page, name: string) {
 test('Ссылка на хранилище', async ({ page, network }) => {
     const key = paramOf('nktl');
     network.storage.set(key, TBILISI);
-    // the page of the route opens, openTracks goes back to the map
+    // the page of the route opens, openTracks saves the route and opens the list
     await page.goto(`./#l=O&nktl=${key}`);
     await expect(await track(page, 'Mtatsminda')).toBeVisible();
     await expect.poll(() => new URL(page.url()).hash).not.toContain('nktl');
@@ -55,23 +55,39 @@ test.describe('page of a route in the browser history', () => {
     // the fixture must not go back to the map after the reload
     test.use({ tracksOpen: false });
 
-    test('Forward to the page and reload of an own page', async ({ page }) => {
-        const map = './#m=12/41.7/44.8&l=O';
-        await page.goto(`${map}&nktk=${TBILISI}`);
-        await expect(routePage(page)).toBeVisible();
-        await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/r\/[\w-]{22}$/);
-        const address = page.url();
-        await page.goBack();
-        await expect(routePage(page)).toHaveCount(0);
-        await expect.poll(() => new URL(page.url()).hash).toMatch(/m=12\/41\.70*\/44\.80*/);
-        await page.goForward();
-        await expect(routePage(page)).toBeVisible();
-        expect(page.url()).toBe(address);
+    test('Reload before a save', async ({ page, network }) => {
+        network.storage.set(paramOf('nktl'), TBILISI);
+        await page.goto('./#m=12/41.7/44.8&l=O');
+        await page.goto(`./#m=12/41.7/44.8&l=O&nktl=${paramOf('nktl')}`);
+        // a reload in the first milliseconds after goto comes before the browser has the new entry of the history; a slow
+        // storage is in route-page/controller.test.ts
+        await expect.poll(() => new URL(page.url()).pathname).toBe(`/r/${paramOf('nktl')}`);
         await page.reload();
-        await expect(routePage(page).getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
-        expect(page.url()).toBe(address);
+        await expect(routePage(page)).toBeVisible();
+        await page.reload();
+        const save = routePage(page).getByRole('button', { name: 'Save', exact: true });
+        await expect(save).toBeVisible();
+        await save.click();
+        await expect(trackCard(page).getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
+        // the address is the map now, and the reload opens no page
+        await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+        await expect.poll(() => new URL(page.url()).hash).not.toContain('nktl');
+        await page.waitForTimeout(500);
+        await page.reload();
         await openTracks(page);
         await expect(page.getByRole('list', { name: 'Tracks' }).getByRole('listitem')).toHaveCount(1);
+        await expect(routePage(page)).toHaveCount(0);
+    });
+
+    test('Close without a save', async ({ page, network }) => {
+        network.storage.set(paramOf('nktl'), TBILISI);
+        await page.goto(`./#m=12/41.7/44.8&l=O&nktl=${paramOf('nktl')}`);
+        await expect(routePage(page)).toBeVisible();
+        await page.getByRole('button', { name: 'Back to the map' }).click();
+        await expect(page.getByText('Route not saved')).toBeVisible();
+        await expect(trackCard(page)).toHaveCount(0);
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(trackCard(page).getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
     });
 });
 
@@ -130,18 +146,16 @@ test.describe('page of a route', () => {
             await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         }
         await page.goto(`./#m=12/41.7/44.8&l=O&nktk=${TBILISI}`);
-        const own = routePage(page);
-        // the address is there at once, the route goes to the storage in the background
-        await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/r\/[\w-]{22}$/);
-        const first = page.url();
-        await own.getByRole('button', { name: 'Add a description' }).click();
-        await own.getByRole('textbox', { name: 'Description' }).fill('Steep at the start');
-        await own.getByRole('button', { name: 'Save', exact: true }).click();
-        await expect.poll(() => page.url()).not.toBe(first);
-        await own.getByRole('button', { name: SHARE }).click();
+        await backToMap(page);
+        await trackCard(page).getByRole('button', { name: 'Share' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Share route' });
+        await dialog.getByRole('textbox', { name: 'Description' }).fill('Steep at the start');
+        expect([...network.storage.keys()]).toEqual([]);
+        await dialog.getByRole('button', { name: SHARE }).click();
         await linkCopied(page);
+        await expect(dialog).toHaveCount(0);
         const link = await copiedLink(page, network);
-        expect(new URL(page.url()).pathname).toBe(new URL(link).pathname);
+        expect(new URL(page.url()).pathname).toBe('/');
         const other = await browser.newContext();
         try {
             await network.attach(other);
@@ -179,19 +193,21 @@ test.describe('page of a route', () => {
             };
         });
         await page.goto(`./#m=12/41.7/44.8&l=O&nktk=${TBILISI}`);
+        await backToMap(page);
+        await trackCard(page).getByRole('button', { name: 'Share' }).click();
         // the author removes one of the four found photos: the choice goes into the link
-        const own = routePage(page);
-        const photosOf = (at: typeof page) => at.getByRole('list', { name: 'Photos nearby' }).getByRole('button');
-        await expect(photosOf(page)).toHaveCount(4);
-        const found = page.url();
-        await photosOf(page).first().click();
-        await page.getByRole('button', { name: 'Remove photo' }).click();
-        await page.getByRole('button', { name: 'Close', exact: true }).click();
-        await expect(photosOf(page)).toHaveCount(3);
-        await expect.poll(() => page.url()).not.toBe(found);
-        await own.getByRole('button', { name: SHARE }).click();
+        const dialog = page.getByRole('dialog', { name: 'Share route' });
+        const chosen = dialog.getByRole('list', { name: 'Photos nearby' }).getByRole('listitem');
+        await expect(chosen).toHaveCount(4);
+        await dialog
+            .getByRole('button', { name: /^Remove / })
+            .first()
+            .click();
+        await expect(chosen).toHaveCount(3);
+        await dialog.getByRole('button', { name: SHARE }).click();
         await linkCopied(page);
         const link = await copiedLink(page, network);
+        const photosOf = (at: typeof page) => at.getByRole('list', { name: 'Photos nearby' }).getByRole('button');
         const other = await browser.newContext();
         try {
             await network.attach(other);

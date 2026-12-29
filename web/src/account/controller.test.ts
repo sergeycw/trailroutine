@@ -61,7 +61,7 @@ function setup(
         api: createAccountApi(URL, service.fetch(URL, noNetwork)),
         notify: (text, _type, action) => notices.push({ text, action }),
         mapHash: () => '#m=10/42.65/44.62',
-        openRoute: (trackId) => store.getState().openRoutePage(trackId),
+        openRoute: (track) => store.getState().selectTrack(track.id),
         openPage: (url) => pages.push(url),
         storage,
         session,

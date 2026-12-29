@@ -43,18 +43,24 @@ export interface TrackData {
     photos?: readonly RoutePhoto[];
     // the address of the page for this state of the route; updateTrack drops it when the string of the link changes
     link?: RouteLink;
+    // the user saved this route from its link: such a route keeps the way to the page with the text and the photos of
+    // the author. Only the autosave keeps it, as `saved`
+    fromLink?: true;
 }
 
-// The field of the page does not take more, and a longer text of a foreign link is cut
+// The dialog «Share route» does not take more, and a longer text of a foreign link is cut
 export const DESCRIPTION_LIMIT = 2000;
 
 export interface RouteLink {
     // the key of the string in the track storage: /r/<key>
     key: string;
-    // the route came by this link and nobody changed it
+    // the route came by a link, and nobody saved it (isReceived)
     received?: boolean;
     // the storage has the string
     stored?: boolean;
+    // the track parameters of the address by which a received route came, while the storage does not have its string:
+    // the page keeps them in the address, so a reload shows the page again and nothing is uploaded
+    source?: string;
 }
 
 // nktk is the string of the last save (routeString in account/saved-route.ts): the track has unsaved changes when its
@@ -105,9 +111,15 @@ export function geoData(name: string, fields: Partial<GeoData> = {}): GeoData {
     return { name, segments: [], points: [], ...fields };
 }
 
-// the tracks of the user, without the line of the ruler
+// the tracks of the user, without the line of the ruler and without a route that somebody only looks at
 export function keptTracks(tracks: readonly Track[]): Track[] {
-    return tracks.filter((track) => !track.temporary);
+    return tracks.filter((track) => !track.temporary && !isReceived(track));
+}
+
+// A route on the page of its link before «Save» (design card-for-own-routes): it is in the store, because the map
+// draws tracks, and the page that closes removes it (route-page/controller.ts)
+export function isReceived(track: Pick<GeoData, 'link' | 'saved'>): boolean {
+    return track.link?.received === true && !track.saved;
 }
 
 export function isEmpty(data: TrackData): boolean {

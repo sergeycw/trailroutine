@@ -28,12 +28,16 @@ export const HALF_SHEET = 0.62;
 // The room that a fit of the map keeps free: the line must be in the part of the map that the page does not cover. On
 // the right is the column of the map buttons, on a phone only the round button of the full map. MapLibre does not fit
 // into a negative room, so a narrow window has smaller margins.
-export function fitPadding(page: 'none' | 'page' | 'full-map') {
-    if (page === 'none') {
+export function fitPadding(cover: 'none' | 'card' | 'page' | 'full-map') {
+    // on a phone the card of the track is at the bottom of the map (TrackCard.tsx)
+    if (cover === 'card' && isSheet()) {
+        return { top: 72, left: 40, right: 64, bottom: 180 };
+    }
+    if (cover === 'none' || cover === 'card') {
         return 40;
     }
     if (isSheet()) {
-        return page === 'full-map'
+        return cover === 'full-map'
             ? { top: 72, left: 32, right: 72, bottom: 240 }
             : { top: 56, left: 48, right: 48, bottom: window.innerHeight * HALF_SHEET + 28 };
     }

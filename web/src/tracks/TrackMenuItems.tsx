@@ -12,7 +12,7 @@ interface MenuItemsProps {
     onRename: (track: Track) => void;
 }
 
-// the items that the row of the list shares with the «More» menu of the page of the route (RoutePage.tsx)
+// the items that the row of the list shares with the «More» menu of the card
 export function TrackEditItems({ track, onRename }: MenuItemsProps) {
     const actions = useTrackActions();
     const editing = useRouteEditing();

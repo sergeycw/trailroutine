@@ -54,8 +54,8 @@ export interface AccountDeps {
     notify: Notify;
     // the parameters of the map for the return from Google: the address of the page of a route has none
     mapHash: () => string;
-    // opens the page of a track and shows its line on the map
-    openRoute: (trackId: string) => void;
+    // selects a track; `fit` moves the map to it
+    openRoute: (track: Track, fit?: boolean) => void;
     // goes to the Google page in this tab
     openPage: (url: string) => void;
     storage: Storage | null;
@@ -365,7 +365,8 @@ export function createAccount(deps: AccountDeps) {
         if (!track) {
             return { kind: 'list' };
         }
-        deps.openRoute(track.id);
+        // the user left from this place of the map and comes back to it
+        deps.openRoute(track, false);
         return { kind: 'save', trackId: track.id, asNew: purpose.asNew };
     }
 
@@ -615,13 +616,13 @@ export function createAccount(deps: AccountDeps) {
             const linked = () => keptTracks(store.getState().tracks).find((track) => track.saved?.id === route.id);
             const existing = linked();
             if (existing) {
-                deps.openRoute(existing.id);
+                deps.openRoute(existing);
                 return;
             }
             const data = await loadRoute(route);
             if (data) {
                 const link = { id: route.id, nktk: routeString(data) };
-                deps.openRoute(store.getState().addTracks([{ ...data, saved: link }])[0].id);
+                deps.openRoute(store.getState().addTracks([{ ...data, saved: link }])[0]);
             }
         },
 

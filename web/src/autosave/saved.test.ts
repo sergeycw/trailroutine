@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SegmentRoute } from '@/routing/line';
-import type { Track } from '@/tracks/model';
+import { isReceived, type Track } from '@/tracks/model';
 import { fromSaved, SAVED_VERSION, toSaved } from './saved';
 
 const A = { lat: 41.690001234567, lng: 44.780009876543 };
@@ -27,6 +27,23 @@ describe('трек → запись → трек', () => {
         expect(restored.description).toBe('Take water');
         const [plain] = fromSaved(toSaved([track({ segments: [[A, C]] })])) ?? [];
         expect(plain.description).toBeUndefined();
+    });
+
+    test('Link of a route', () => {
+        const link = { key: 'abcdefghij_KLMNOP-1234', stored: true };
+        const [own] = fromSaved(toSaved([track({ link, segments: [[A, C]] })])) ?? [];
+        expect(own.link).toEqual(link);
+        expect(own.fromLink).toBeUndefined();
+        const [saved] = fromSaved(toSaved([track({ link, fromLink: true, segments: [[A, C]] })])) ?? [];
+        expect(saved).toMatchObject({ link, fromLink: true });
+    });
+
+    test('Page of a track that the previous version saved', () => {
+        const link = { key: 'abcdefghij_KLMNOP-1234', stored: true, received: true as const };
+        const saved = toSaved([track({ segments: [[A, C]] })]);
+        const [restored] = fromSaved({ ...saved, tracks: [{ ...saved.tracks[0], link }] }) ?? [];
+        expect(restored.link?.received).toBeUndefined();
+        expect(isReceived(restored)).toBe(false);
     });
 
     test('photos stay in the track, an empty choice too', () => {

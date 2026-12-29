@@ -135,9 +135,11 @@ test('Ссылка при сохранённом списке', async ({ page, n
     await expect.poll(() => savedTracks(page)).toBe(1);
     // a new document, not a hash change: about:blank between the navigations
     await page.goto('about:blank');
-    // the page of the route opens, and the fixture `page` goes back to the map and opens the list
     await page.goto('./#l=O&nktl=narikalanarikalanarik1');
-    await expect(await trackNames(page)).toHaveCount(2);
+    // the page of the route can open after the list and take its place: then trackNames saves the route and opens the list
+    await expect(async () => {
+        await expect(await trackNames(page)).toHaveCount(2, { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     expect(
         await (await trackNames(page)).evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label'))),
     ).toEqual(['Actions for Mtatsminda', 'Actions for Narikala']);

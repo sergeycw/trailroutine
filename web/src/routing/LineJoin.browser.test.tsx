@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import '@/index.css';
 import { drawABC, link, OTHER, render, rows, segmentsOnMap, states, Z } from '@/test/line-tools';
 import {
+    cardOf,
     chooseFromMenu,
     click,
     editPanel,
@@ -13,7 +14,6 @@ import {
     fire,
     near,
     P,
-    pageOf,
     pressEscape,
     rightClick,
     waypoints,
@@ -97,7 +97,7 @@ describe('Склейка отрезков', () => {
         expect(features<LineString>(map, EDIT_PREVIEW)).toHaveLength(0);
         // a click on the line of another track is now not a join: the edit ends, and that track is selected
         await click(map, OTHER[1]);
-        await expect.element(pageOf('Other')).toBeVisible();
+        await expect.element(cardOf('Other')).toBeVisible();
         expect(waypoints(map)).toHaveLength(0);
     });
 });

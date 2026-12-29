@@ -33,8 +33,6 @@ export interface RouteEditingDeps {
     // the named places that the map has loaded (map/places.ts) and the date: the name of a new track comes from them
     places?: () => readonly Place[];
     now?: () => Date;
-    // opens the page of a track (route-page/controller.ts)
-    openPage?: (trackId: string) => void;
 }
 
 // The place of one end of a line: found one time for a point, when the user puts the end there and the map shows it.
@@ -75,7 +73,6 @@ export function createRouteEditing({
     storage,
     places = () => [],
     now = () => new Date(),
-    openPage,
 }: RouteEditingDeps) {
     const state = () => store.getState();
     const sessions = new WeakMap<readonly LatLng[], Session>();
@@ -261,8 +258,8 @@ export function createRouteEditing({
             if (isTemporary(finished.trackId)) {
                 state().removeTracks([finished.trackId]);
             }
-            // the track stays selected after the edit: its page has the numbers and «Share» (spec route-page, «Page
-            // opens»); a track that the cleanup removed or that is hidden is not selected
+            // the track stays selected after the edit: its card has the numbers and the link (spec tracks, «Track
+            // card»); a track that the cleanup removed or that is hidden is not selected
             state().selectTrack(finished.trackId, findSegment(finished)?.index ?? null);
         }
     }
@@ -457,7 +454,7 @@ export function createRouteEditing({
             addSegment(track.id);
         },
         // «Save as track»: the measured line becomes an ordinary track with a palette color and a name as of «New
-        // track», and the edit ends: its page shows that the track is in the list
+        // track», and the edit ends: its card shows that the track is in the list
         keepMeasurement() {
             const measured = current && isTemporary(current.trackId) ? line() : null;
             if (!measured || measured.waypoints.length < 2) {
@@ -474,15 +471,7 @@ export function createRouteEditing({
             const [track] = state().addTracks([
                 geoData(name, { segments: [points], routes: [route], measureTicksShown: true }),
             ]);
-            openPage?.(track.id);
-        },
-        // the user ends the edit: the page of the route opens. stop() is for the other ends, for example a new edit
-        finish() {
-            const trackId = current?.trackId;
-            stop();
-            if (trackId !== undefined) {
-                openPage?.(trackId);
-            }
+            state().selectTrack(track.id, 0);
         },
         isEditing: (trackId?: string) => current !== null && (trackId === undefined || current.trackId === trackId),
         drawing: () => drawing,

@@ -51,8 +51,8 @@ interface RenderOptions {
     // the return from the sign-in with Google, and the address to which the app goes for it
     signInReturn?: ComponentProps<typeof App>['signInReturn'];
     openPage?: ComponentProps<typeof App>['openPage'];
-    // The page of the route of a link stays open. By default renderApp goes back to the map: a link with one track is
-    // the usual way of a test to put a track on the map
+    // The page of the route of a link stays open. By default renderApp presses its «Save»: a link with one track is the
+    // usual way of a test to put a track on the map
     routePage?: boolean;
     // the path of the address before the app starts, for example /r/<key>
     path?: string;
@@ -86,10 +86,11 @@ export async function press(button: Locator) {
 }
 
 const backButton = () => page.getByRole('button', { name: 'Back to the map' });
+const saveButton = () => page.getByTestId('route-page').getByRole('button', { name: 'Save', exact: true });
 
-// Go from the page of a route to the map
+// Go from the page of a route to the map and keep the route: without «Save» a route of a link is not in the list
 export async function leavePage() {
-    await press(backButton());
+    await press(saveButton().query() ? saveButton() : backButton());
     await expect.element(backButton()).not.toBeInTheDocument();
 }
 

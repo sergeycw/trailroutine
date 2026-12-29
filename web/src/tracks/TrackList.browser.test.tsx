@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@/index.css';
-import { backToMap, pageOf } from '@/test/map-events';
+import { cardOf } from '@/test/map-events';
 import { renderApp, tracksButton } from '@/test/render-app';
 import { setupApp, tiles } from '@/test/setup-app';
 import { lines, listMenu, points, rows, track } from '@/test/track-list';
@@ -208,8 +208,7 @@ describe('Вид ожидания прокладки', () => {
         await expect.element(tracksButton().getByLabelText('Loading tracks')).toBeInTheDocument();
         expect(tracksButton().element().querySelector('[data-testid="route-thread"]')).toBeNull();
         release();
-        await expect.element(pageOf('route')).toBeVisible();
-        await backToMap();
+        await expect.element(cardOf('route')).toBeVisible();
         await expect.element(tracksButton().getByLabelText('Loading tracks')).not.toBeInTheDocument();
     });
 });

@@ -7,7 +7,7 @@ import type { Track } from '@/tracks/model';
 
 export type ShownPage = { track: Track } | LinkPage;
 
-// An edit of the line and the point tool use the whole map: the page goes away for that time and then comes back
+// An edit of the line and the point tool use the whole map: the page goes away, and their end closes it
 export function isPageHidden(state: Pick<AppState, 'routeEdit' | 'pointTool'>): boolean {
     return state.routeEdit !== null || state.pointTool !== null;
 }
@@ -31,8 +31,3 @@ export function pageTrack(state: AppState): Track | null {
 
 export const usePageTrack = () => useAppStore(pageTrack);
 export const usePageShown = () => useAppStore((state) => shownPage(state) !== null);
-
-// The route came by a link and nobody changed it. A route of the account is mine also after a load by its link
-export function isReceived(track: Pick<Track, 'link' | 'saved'>): boolean {
-    return track.link?.received === true && !track.saved;
-}

@@ -22,8 +22,9 @@ import { type AppState, type AppStore, createAppStore, savedSelection } from './
 // view direction come in series), and l=, r= of the search placemark and the Street View mode in n2= (immediately)
 // through history.replaceState: it does not send hashchange, so there is no loop; hashchange (the user edits the
 // address) moves the map and switches the layers. Track parameters (nktk, nktl, nktu, nktp, nktj) are read at start and
-// on hashchange and immediately removed from the address, as bindHashStateReadOnly of the old client does; App loads
-// them (design add-web-tracks, «Стор»).
+// on hashchange and removed from the address, as bindHashStateReadOnly of the old client does; App loads them (design
+// add-web-tracks, «Стор»). During the request of a link they are back in the address: a reload must not lose the link
+// (design card-for-own-routes).
 
 export interface AddressWindow {
     location: { hash: string; pathname: string; search: string };
@@ -82,7 +83,12 @@ function samePlacemark(a: Placemark | null, b: Placemark | null): boolean {
 export type TrackParams = [key: TrackParam, values: string[]][];
 
 // fitView: at start, the address had no valid m=: the map shows the loaded tracks in full
-export type TrackParamsHandler = (params: TrackParams, fitView: boolean) => void;
+// hold: puts the parameters back into the address for the time of a request, so a reload before the answer does not lose
+// the link; the function that it returns removes them again, before the tracks open
+export type TrackParamsHandler = (params: TrackParams, fitView: boolean, hold: () => () => void) => void;
+
+// Only the track parameters of the address
+const trackSource = (hash: string) => formatHash(new Map([...parseHash(hash)].filter(([key]) => isTrackParam(key))));
 
 // l= has the user selection, not the fallback basemap (design add-outdoor-basemap): a reload tries the selected basemap
 // again (by default OpenFreeMap Outdoor), and a link from the address bar gives the selection, not a temporary
@@ -111,6 +117,8 @@ export function bindAppStore(
     onTrackParams: TrackParamsHandler = () => {},
 ): () => void {
     let viewTimer: ReturnType<typeof setTimeout> | undefined;
+    // the track parameters whose request goes on, and the address of the map without them
+    let held: { source: string; fitView: boolean; map: string } | null = null;
 
     // the state of the history entry belongs to route-page/address.ts
     function replaceHash(hash: string) {
@@ -118,7 +126,7 @@ export function bindAppStore(
         win.history.replaceState(win.history.state ?? null, '', url);
     }
 
-    // track parameters from the address, and immediately out of it; empty ones (`nktk` without `=`) are removed too
+    // track parameters from the address, and out of it (a request puts them back, see hold); empty ones (`nktk` without `=`) are removed too
     function takeTrackParams(): TrackParams {
         let params = parseHash(win.location.hash);
         const found: TrackParams = [];
@@ -138,6 +146,35 @@ export function bindAppStore(
         return found;
     }
 
+    function hold(source: string, fitView: boolean): () => void {
+        if (shortLinkKey(win.location.pathname) !== null) {
+            return () => {};
+        }
+        const mine = { source, fitView, map: win.location.hash };
+        held = mine;
+        writeAddress();
+        return () => {
+            if (held !== mine) {
+                return;
+            }
+            held = null;
+            // the page of another route can have the address now, with the parameters of its own link
+            if (trackSource(win.location.hash) === source) {
+                replaceHash(mapHash(store.getState(), mine.map));
+            }
+        };
+    }
+
+    function addressHash(): string {
+        if (!held) {
+            return mapHash(store.getState(), win.location.hash);
+        }
+        held.map = `#${mapHash(store.getState(), held.map)}`;
+        // m= next to a link without a view would stop the fit of the map after a reload
+        const params = parseHash(held.map);
+        return `${formatHash(held.fitView ? withParam(params, 'm', null) : params)}&${held.source}`;
+    }
+
     function writeAddress() {
         clearTimeout(viewTimer);
         viewTimer = undefined;
@@ -146,9 +183,15 @@ export function bindAppStore(
         if (shortLinkKey(win.location.pathname) !== null) {
             return;
         }
-        const hash = mapHash(store.getState(), win.location.hash);
+        const hash = addressHash();
         if (hash !== win.location.hash.replace(/^#/u, '')) {
             replaceHash(hash);
+        }
+    }
+
+    function openTrackParams(params: TrackParams, fitView: boolean) {
+        if (params.length) {
+            onTrackParams(params, fitView, () => hold(formatHash(new Map(params)), fitView));
         }
     }
 
@@ -158,7 +201,14 @@ export function bindAppStore(
     }
 
     function onHashChange() {
-        const trackParams = takeTrackParams();
+        // the address with the link that loads now (the user edited another part): do not load it two times
+        const again = trackSource(win.location.hash) === held?.source ? held : null;
+        const taken = takeTrackParams();
+        const trackParams = again ? [] : taken;
+        held = again;
+        if (held) {
+            held.map = win.location.hash;
+        }
         const params = parseHash(win.location.hash);
         const state = store.getState();
         const view = parseView(params.get('m'));
@@ -190,9 +240,7 @@ export function bindAppStore(
         const fitView = parseView(params.get('m')) === null;
         // an address without m= or l= (or with invalid ones): put the current state back into it
         writeAddress();
-        if (trackParams.length) {
-            onTrackParams(trackParams, fitView);
-        }
+        openTrackParams(trackParams, fitView);
     }
 
     const unsubscribe = store.subscribe((state, prev) => {
@@ -232,9 +280,7 @@ export function bindAppStore(
     // the old client writes m= and l= to the address immediately: so a link from the address bar is always complete
     writeAddress();
     persist();
-    if (trackParams.length) {
-        onTrackParams(trackParams, fitView);
-    }
+    openTrackParams(trackParams, fitView);
 
     return () => {
         clearTimeout(viewTimer);

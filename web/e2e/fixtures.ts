@@ -265,10 +265,10 @@ export async function openTracks(page: Page) {
         return;
     }
     // The page of a route takes the place of the top bar, also some time after the start, when the track of the link is
-    // loaded: go back to the map, then open the list
+    // loaded: save the route, then open the list
     await expect(async () => {
         if (await back.count()) {
-            await back.click({ timeout: 5_000 });
+            await (await wayToMap(page)).click({ timeout: 5_000 });
         }
         if ((await button.getAttribute('aria-expanded', { timeout: 2_000 })) !== 'true') {
             await button.click({ timeout: 5_000 });
@@ -281,10 +281,23 @@ export function routePage(page: Page) {
     return page.getByRole('complementary', { name: 'Route', exact: true });
 }
 
+// A route of a link stays in the list only after «Save»; the page of a saved route has no such button
+async function wayToMap(page: Page) {
+    // a page that still loads has no «Save» yet, and its close button drops the route
+    await expect(routePage(page).getByText('Loading the route…')).toHaveCount(0);
+    const save = routePage(page).getByRole('button', { name: 'Save', exact: true });
+    return (await save.count()) ? save : page.getByRole('button', { name: 'Back to the map' });
+}
+
+export function trackCard(page: Page) {
+    return page.getByTestId('track-card');
+}
+
 // One route in the address opens its page in the place of the top bar (src/route-page): the tests that check the list
-// or the map wait for the page and go back first
+// or the map wait for the page and save the route first
 export async function backToMap(page: Page) {
-    await page.getByRole('button', { name: 'Back to the map' }).click();
+    await expect(routePage(page)).toBeVisible();
+    await (await wayToMap(page)).click();
     await expect(routePage(page)).toHaveCount(0);
 }
 

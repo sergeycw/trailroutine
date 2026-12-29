@@ -1,27 +1,20 @@
 import { BookmarkIcon, LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LabelTooltip } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import type { Track } from '@/tracks/model';
 import { useAccount, useAccountState } from './context';
 import { isInAccount } from './controller';
 import { hasUnsavedChanges } from './saved-route';
 import { saveError } from './texts';
 
-// The save of a route on its page (spec account-interface, «Save a track in the account», «Unsaved
+// The save of a route in its card (spec account-interface, «Save a track in the account», «Unsaved
 // changes», «Failed save»)
 
 export const useInAccount = (track: Track) => useAccountState((state) => isInAccount(track, state));
 
-// labelled: the main button of a route that came by a link (RoutePage.tsx)
-export function SaveBookmark({
-    track,
-    labelled = false,
-    className,
-}: {
-    track: Track;
-    labelled?: boolean;
-    className?: string;
-}) {
+// the small button next to the name
+export function SaveBookmark({ track }: { track: Track }) {
     const account = useAccount();
     const saved = useInAccount(track);
     const saving = useAccountState((state) => state.saves[track.id]?.state === 'saving');
@@ -30,9 +23,9 @@ export function SaveBookmark({
     return (
         <LabelTooltip label={label} side="bottom">
             <Button
-                variant={labelled ? 'default' : 'secondary'}
-                size={labelled ? 'default' : 'icon'}
-                className={className}
+                variant="ghost"
+                size="icon-xs"
+                className="touch:-my-2.5"
                 aria-label={label}
                 aria-busy={saving}
                 data-testid="save-bookmark"
@@ -42,9 +35,8 @@ export function SaveBookmark({
                 {saving ? (
                     <LoaderCircleIcon className="animate-spin" />
                 ) : (
-                    <BookmarkIcon className={saved ? 'fill-current' : undefined} />
+                    <BookmarkIcon className={cn(saved && 'fill-primary text-primary')} />
                 )}
-                {labelled && 'Save'}
             </Button>
         </LabelTooltip>
     );

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@/index.css';
-import { pageOf } from '@/test/map-events';
+import { cardOf } from '@/test/map-events';
 import { GPX, json, options, optionTitles, placemark, render, searchField, searchNetwork } from '@/test/search-app';
 import { setupApp } from '@/test/setup-app';
 import mapyczJson from './fixtures/mapycz-mtatsminda.json';
@@ -48,7 +48,7 @@ describe('Строка поиска', () => {
         await page.getByTestId('search-hint').getByRole('button', { name: 'Open file' }).click();
         expect(opened).toBe(1);
         await userEvent.upload(input, new File([GPX], 'walk.gpx'));
-        await expect.element(pageOf('walk')).toBeVisible();
+        await expect.element(cardOf('walk')).toBeVisible();
     });
 
     test('Горячая клавиша', async () => {

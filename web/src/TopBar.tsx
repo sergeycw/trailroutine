@@ -14,6 +14,7 @@ import { SearchBox } from '@/search/SearchBox';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from '@/tracks/actions-context';
 import { PointPanel } from '@/tracks/PointPanel';
+import { TrackCard } from '@/tracks/TrackCard';
 import { TrackList, TracksButton } from '@/tracks/TrackList';
 import { FirstVisitCard } from './FirstVisitCard';
 
@@ -143,6 +144,7 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
             )}
             {/* the card of the selected track is always right under the bar, also with the list open: the editor
                 and the point panel have their own row for the same track */}
+            {!page && !lineEdited && !pointMode && <TrackCard />}
             {!page && panel === 'tracks' && <TrackList />}
             {!page && panel === 'saved' && <SavedRoutes />}
         </div>

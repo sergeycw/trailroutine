@@ -3,7 +3,7 @@ import { page } from 'vitest/browser';
 import { config } from '@/config';
 import '@/index.css';
 import { type FakeAccount, fakeAccount } from '@/test/fake-account';
-import { backToMap, P, pageOf, routePage } from '@/test/map-events';
+import { cardOf, P } from '@/test/map-events';
 import { openTracks, renderApp } from '@/test/render-app';
 import { setupApp, tiles } from '@/test/setup-app';
 import type { LatLng } from '@/tracks/model';
@@ -53,7 +53,7 @@ export function app(
     });
 }
 
-export const withTrack = { hash: `&nktk=${line('Walk', WEST)}`, routePage: true, tracksOpen: false };
+export const withTrack = { hash: `&nktk=${line('Walk', WEST)}`, tracksOpen: false };
 export const signedInService = () => fakeAccount({ email: EMAIL, routes: ROUTES });
 export const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
 export const bookmark = () => page.getByTestId('save-bookmark');
@@ -71,19 +71,16 @@ export const enterCode = (code: string) => page.getByRole('textbox', { name: 'Co
 
 // from the saved routes back to the tracks of the map
 export async function openMapTracks() {
-    if (routePage().query()) {
-        await backToMap();
-    }
     if (savedPanel().query()) {
         await button('Back').click();
     }
     await openTracks();
 }
 
-export async function openPageOf(name: string) {
+export async function openCardOf(name: string) {
     await openMapTracks();
     await mapRows().getByRole('button', { name, exact: true }).click();
-    await expect.element(pageOf(name)).toBeVisible();
+    await expect.element(cardOf(name)).toBeVisible();
 }
 
 export async function openSaved() {

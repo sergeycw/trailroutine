@@ -47,7 +47,7 @@ describe('Профиль высот трека и отрезка', () => {
         const { map, api } = await render(trackLink('Walk', [SOUTH, NORTH]));
         // the page of the track from the link asked for the elevations of the whole track
         await expect.poll(() => api.requests).toHaveLength(1);
-        // the menu of a line is the menu of the edited track: «Edit» of the page starts the edit of the segment
+        // the menu of a line is the menu of the edited track: «Edit» of the card starts the edit of the segment
         await editTrack(map, P(41.705, 44.79));
         await rightClick(map, P(41.705, 44.79));
         await chooseFromMenu('Show elevation profile for segment');

@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
 import {
+    cardOf,
     click,
     editPanel,
     editTrack,
@@ -12,9 +13,8 @@ import {
     legs,
     newTrack,
     P,
-    pageOf,
     pressEscape,
-    routePage,
+    trackCard,
     waypoints,
 } from '@/test/map-events';
 import { A, B, badge, C, D, line, pendingLeg, render, VIEW } from '@/test/route-editor';
@@ -29,29 +29,26 @@ setupApp();
 
 describe('Начало и конец редактирования', () => {
     test('Начать редактирование', async () => {
-        const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}`, undefined, undefined, {
-            routePage: true,
-            tracksOpen: false,
-        });
+        const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}`);
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
-        await routePage().getByRole('button', { name: 'Edit', exact: true }).click();
+        await trackCard().getByRole('button', { name: 'Edit', exact: true }).click();
         await expect.element(editPanel()).toBeVisible();
         await expect.element(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
         await expect.element(page.getByRole('button', { name: 'Redo' })).toBeDisabled();
         await expect.element(page.getByRole('button', { name: 'Done, finish editing' })).toBeVisible();
         await expect.poll(() => waypoints(map)).toHaveLength(2);
-        // the page gives its place to the editor row
-        await expect.element(routePage()).not.toBeInTheDocument();
+        // the card gives its place to the editor row
+        await expect.element(trackCard()).not.toBeInTheDocument();
     });
 
     test('Клик по линии не начинает редактирование', async () => {
         const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}`);
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
         await click(map, D);
-        await expect.element(routePage()).not.toBeInTheDocument();
+        await expect.element(trackCard()).not.toBeInTheDocument();
         await click(map, B);
-        // the click opens the page of the route
-        await expect.element(pageOf('Walk')).toBeVisible();
+        // the click opens the card of the route
+        await expect.element(cardOf('Walk')).toBeVisible();
         await expect.element(editPanel()).not.toBeInTheDocument();
         expect(waypoints(map)).toHaveLength(0);
     });
@@ -63,19 +60,18 @@ describe('Начало и конец редактирования', () => {
         await expect.element(editPanel()).not.toBeInTheDocument();
         await expect.poll(() => waypoints(map)).toHaveLength(0);
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
-        // the page of the route has the numbers and «Share»
-        await expect.element(pageOf('Walk')).toBeVisible();
+        // the card of the route has the numbers and the link button
+        await expect.element(cardOf('Walk')).toBeVisible();
     });
 
     test('Клик по линии другого трека', async () => {
         const OTHER = P(41.684, 44.79);
         const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}/${line('Other', [D, OTHER])}`);
         await editTrack(map, B);
-        // the page moved the map to its route
         map.jumpTo({ center: [B.lng, B.lat], zoom: 12 });
         await click(map, P((D.lat + OTHER.lat) / 2, (D.lng + OTHER.lng) / 2));
         await expect.element(editPanel()).not.toBeInTheDocument();
-        await expect.element(pageOf('Other')).toBeVisible();
+        await expect.element(cardOf('Other')).toBeVisible();
         await expect.poll(() => waypoints(map)).toHaveLength(0);
     });
 

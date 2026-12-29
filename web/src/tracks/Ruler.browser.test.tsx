@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
-import { backToMap, click, features, P, pressEscape, routePage, waypoints } from '@/test/map-events';
+import { click, features, P, pressEscape, trackCard, waypoints } from '@/test/map-events';
 import { memoryAutosave } from '@/test/memory-autosave';
 import { openTracks, renderApp } from '@/test/render-app';
 import { setupApp, tiles } from '@/test/setup-app';
@@ -46,7 +46,7 @@ describe('Линейка', () => {
         await expect.poll(() => [...lines(map), ...waypoints(map), ...tickLabels(map)]).toHaveLength(0);
         await expect.element(page.getByTestId('search-bar')).toBeVisible();
         await expect.element(page.getByRole('button', { name: 'Tracks', exact: true })).toBeVisible();
-        expect(routePage().elements()).toHaveLength(0);
+        expect(trackCard().elements()).toHaveLength(0);
 
         await page.getByRole('button', { name: 'Measure distance' }).click();
         await click(map, A);
@@ -61,8 +61,7 @@ describe('Линейка', () => {
         const { map } = await measure();
         await panel().getByRole('button', { name: 'Save as track' }).click();
         await expect.element(panel()).not.toBeInTheDocument();
-        await expect.element(routePage()).toBeVisible();
-        await backToMap();
+        await expect.element(trackCard()).toBeVisible();
         await openTracks();
         await expect.element(page.getByRole('button', { name: 'Tracks 1' })).toBeVisible();
         await expect.element(rows().getByTestId('track-length')).toHaveTextContent('1.20 km');

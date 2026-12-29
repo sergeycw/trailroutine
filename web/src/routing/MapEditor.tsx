@@ -28,9 +28,9 @@ import { type LinePlace, placePoint, shortcutRemoved, toolOrigin } from './line-
 // and document handlers are attached one time, and the current state is read from the store at the time of the event.
 //
 // - click: on a waypoint (an end waypoint starts drawing from its end, the last placed waypoint ends drawing); while
-//   drawing, a new point (Alt: a straight leg); without drawing, a click on a track line opens the page of the
-//   route (it has «Edit»: a click does not start editing, the owner 2026-12-14, design selected-track-card), a click
-//   past the lines ends editing or clears the selection;
+//   drawing, a new point (Alt: a straight leg); without drawing, a click on a track line selects the track (its card
+//   has «Edit»: a click does not start editing, the owner 2026-12-14, design selected-track-card), a click past the
+//   lines ends editing or clears the selection;
 // - a press on a waypoint starts a drag; a press on the line (not while drawing) inserts a point and drags it;
 //   preventDefault on mousedown/touchstart turns off MapLibre map panning for this gesture (ui/handler/map_event.ts);
 // - a double click on a waypoint removes it, preventDefault stops the zoom;
@@ -214,7 +214,7 @@ function bind(
     map: MaplibreMap,
     store: AppStore,
     editing: RouteEditing,
-    page: Pick<RoutePage, 'open' | 'close'>,
+    page: Pick<RoutePage, 'close'>,
     actions: TrackActions,
     streetView: StreetView,
 ): () => void {
@@ -239,7 +239,7 @@ function bind(
 
     // What is under the menu: a waypoint or a leg of the edited line, a track point, another segment of the edited
     // track (its editing starts). A line of a track that is not in editing has no menu: the track is selected
-    // ('selected'), and its page has the actions (design selected-track-card). Else the empty map. null: no menu here.
+    // ('selected'), and its card has the actions (design selected-track-card). Else the empty map. null: no menu here.
     function menuTarget(point: ScreenPoint, latlng: LatLng): MenuTarget | 'selected' | null {
         let edit = state().routeEdit;
         const place = edit && placeAt(edit, point, latlng);
@@ -281,13 +281,12 @@ function bind(
     }
 
     // a click, a right click or a long press on a line of a track that is not in editing: the edit of another track
-    // ends, the page of the route opens. The segment first: «Edit» of the page starts with it
+    // ends, the track is selected
     function selectOnMap(track: { trackId: string; segment: number }) {
         if (state().routeEdit) {
             editing.stop();
         }
         state().selectTrack(track.trackId, track.segment);
-        page.open(track.trackId);
     }
 
     // true: the gesture is taken (a menu is open or a track is selected), the browser menu must not open
@@ -777,9 +776,9 @@ function bind(
             selectOnMap(track);
             return;
         }
-        // a click past the lines ends the edit (the page of its route opens), and without an edit clears the selection
+        // a click past the lines ends the edit (its track stays selected), and without an edit clears the selection
         if (edit) {
-            editing.finish();
+            editing.stop();
             return;
         }
         // a group of places opens (far-places.ts); the selected track stays, the user only looks closer
@@ -903,7 +902,7 @@ function bind(
             editing.stopDrawing();
             setPreview(null);
         } else {
-            editing.finish();
+            editing.stop();
             setPreview(null);
         }
         event.preventDefault();

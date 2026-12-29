@@ -210,7 +210,7 @@ describe('параметры треков', () => {
     test('Ссылка без вида: параметр уходит из адреса, карта покажет треки целиком', () => {
         const onTrackParams = vi.fn();
         const { win } = start('nktk=abc/def&l=O', memoryStorage(), onTrackParams);
-        expect(onTrackParams).toHaveBeenCalledExactlyOnceWith([['nktk', ['abc', 'def']]], true);
+        expect(onTrackParams).toHaveBeenCalledExactlyOnceWith([['nktk', ['abc', 'def']]], true, expect.any(Function));
         expect(win.location.hash).toBe('#l=O&m=8/49.73868/33.45886');
     });
 
@@ -223,6 +223,7 @@ describe('параметры треков', () => {
                 ['nktp', ['41', '44', 'x']],
             ],
             false,
+            expect.any(Function),
         );
         expect(win.location.hash).toBe('#m=10/41.00000/44.00000&p=1&l=Of');
     });
@@ -232,7 +233,40 @@ describe('параметры треков', () => {
         const { win } = start('m=10/41/44&l=O', memoryStorage(), onTrackParams);
         expect(onTrackParams).not.toHaveBeenCalled();
         win.navigate('m=10/41.00000/44.00000&l=O&nktp=41.7/44.8/Tbilisi');
-        expect(onTrackParams).toHaveBeenCalledExactlyOnceWith([['nktp', ['41.7', '44.8', 'Tbilisi']]], false);
+        expect(onTrackParams).toHaveBeenCalledExactlyOnceWith(
+            [['nktp', ['41.7', '44.8', 'Tbilisi']]],
+            false,
+            expect.any(Function),
+        );
+        expect(win.location.hash).toBe('#m=10/41.00000/44.00000&l=O');
+    });
+
+    test('the address holds the link while its request goes on', () => {
+        const releases: (() => void)[] = [];
+        const onTrackParams = vi.fn((_params, _fitView, hold) => void releases.push(hold()));
+        const { win, store } = start('nktl=key&l=O&p=1', memoryStorage(), onTrackParams);
+        // no m=: after a reload the map must still go to the route
+        expect(win.location.hash).toBe('#l=O&p=1&nktl=key');
+        store.getState().setPlacemark({ lat: 41.7, lng: 44.8, title: 'x' });
+        expect(win.location.hash).toBe('#l=O&p=1&r=41.700000/44.800000/x&nktl=key');
+        // an edit of another part of the address does not load the link again
+        win.navigate('l=O&p=2&nktl=key');
+        expect(onTrackParams).toHaveBeenCalledTimes(1);
+        releases[0]();
+        expect(win.location.hash).toBe('#l=O&p=2&m=8/49.73868/33.45886');
+        releases[0]();
+        expect(win.location.hash).toBe('#l=O&p=2&m=8/49.73868/33.45886');
+    });
+
+    test('another link takes the place of the link that loads', () => {
+        const releases: (() => void)[] = [];
+        const { win } = start('m=10/41/44&l=O&nktl=first', memoryStorage(), (_params, _fitView, hold) => {
+            releases.push(hold());
+        });
+        win.navigate('m=10/41.00000/44.00000&l=O&nktl=second');
+        releases[0]();
+        expect(win.location.hash).toBe('#m=10/41.00000/44.00000&l=O&nktl=second');
+        releases[1]();
         expect(win.location.hash).toBe('#m=10/41.00000/44.00000&l=O');
     });
 

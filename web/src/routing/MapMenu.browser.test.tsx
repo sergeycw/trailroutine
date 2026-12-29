@@ -6,6 +6,7 @@ import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import { fakeRouter } from '@/test/fake-router';
 import {
+    cardOf,
     chooseFromMenu,
     click,
     editPanel,
@@ -16,9 +17,7 @@ import {
     near,
     newTrack,
     P,
-    pageOf,
     rightClick,
-    routePage,
     waypoints,
 } from '@/test/map-events';
 import { renderApp } from '@/test/render-app';
@@ -141,15 +140,15 @@ describe('Point from the map menu', () => {
     test('Point in the selected track', async () => {
         const { map } = await render(`&nktk=${link('First', 44.78)}/${link('Second', 44.788)}`);
         await page.getByRole('button', { name: 'Second', exact: true }).click();
-        await expect.element(pageOf('Second')).toBeVisible();
-        // the map shows the whole track: a point past the line, over the sheet of the page
+        await expect.element(cardOf('Second')).toBeVisible();
+        // the map shows the whole track: a point past the line
         await rightClick(map, map.unproject([60, 60]));
         await chooseFromMenu('Add point here');
         await expect.element(nameField()).toHaveValue('001');
         // the menu is closed, and the focus stays in the field: the user types the name at once
         await expect.element(mapMenu()).not.toBeInTheDocument();
         await expect.element(nameField()).toHaveFocus();
-        await expect.element(pageOf('Second')).toBeVisible();
+        await expect.element(cardOf('Second')).toBeVisible();
         expect(pointsOnMap(map)).toHaveLength(1);
     });
 
@@ -177,8 +176,7 @@ describe('Point from the map menu', () => {
         await userEvent.keyboard('{Enter}');
         await expect.poll(() => pointsOnMap(map).map((point) => point.name)).toEqual(['001', '002']);
         expect(new Set(pointsOnMap(map).map((point) => point.track)).size).toBe(1);
-        // the points do not open the page of their track: the user goes on with the map
-        await expect.element(routePage()).not.toBeInTheDocument();
+        await expect.element(page.getByTestId('track-card-stats')).toHaveTextContent('2 points');
         await expect.element(page.getByRole('button', { name: 'Omalo, points', exact: true })).toBeVisible();
     });
 });
