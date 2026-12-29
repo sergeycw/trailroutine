@@ -283,6 +283,8 @@ export function routePage(page: Page) {
 
 // A route of a link stays in the list only after «Save»; the page of a saved route has no such button
 async function wayToMap(page: Page) {
+    // a page that still loads has no «Save» yet, and its close button drops the route
+    await expect(routePage(page).getByText('Loading the route…')).toHaveCount(0);
     const save = routePage(page).getByRole('button', { name: 'Save', exact: true });
     return (await save.count()) ? save : page.getByRole('button', { name: 'Back to the map' });
 }
