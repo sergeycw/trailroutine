@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 // Up to this width the page is a sheet under the map. A phone on its side has no height for a sheet: it gets the
-// column on the left.
+// panel on the left.
 const SHEET = '(max-width: 639px)';
 
 function subscribe(onChange: () => void) {
@@ -14,11 +14,15 @@ export const isSheet = () => window.matchMedia(SHEET).matches;
 
 export const useSheet = () => useSyncExternalStore(subscribe, isSheet);
 
-// the width of the column on the left; pageWidth has the same numbers for the fit of the map
-export const PAGE_WIDTH = 'clamp(360px, 40vw, 640px)';
-const pageWidth = () => Math.min(640, Math.max(360, window.innerWidth * 0.4));
+// the width of the panel on the left; pageWidth has the same numbers for the fit of the map
+export const PAGE_WIDTH = 'clamp(360px, 32vw, 440px)';
+const pageWidth = () => Math.min(440, Math.max(360, window.innerWidth * 0.32));
 
-// the part of the window under the sheet in its usual position, also in SHEET_HEIGHTS of PageSheet.tsx
+// the gap between the page and the edges of the window, px: top-3, left-3 and bottom-3 in the classes
+export const PAGE_GAP = 12;
+
+// the part of the window under the sheet in its usual position with the gap below it, also in SHEET_HEIGHTS of
+// PageSheet.tsx
 export const HALF_SHEET = 0.62;
 
 // The room that a fit of the map keeps free: the line must be in the part of the map that the page does not cover. On
@@ -34,7 +38,7 @@ export function fitPadding(page: 'none' | 'page' | 'full-map') {
             : { top: 56, left: 48, right: 48, bottom: window.innerHeight * HALF_SHEET + 28 };
     }
     const height = Math.min(60, window.innerHeight / 8);
-    return { top: height, left: pageWidth() + 40, right: 84, bottom: height };
+    return { top: height, left: PAGE_GAP + pageWidth() + 40, right: 84, bottom: height };
 }
 
 // a CSS variable of the document while the component is on the screen: the map controls read it (index.css)

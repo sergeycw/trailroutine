@@ -57,7 +57,7 @@ export function SaveRow({ track }: { track: Track }) {
     if (save?.state === 'failed') {
         return (
             <div
-                className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-sm bg-destructive/10 py-0.5 pr-1 pl-2 text-sm"
+                className="-mx-2 flex min-h-9 shrink-0 items-center gap-1.5 rounded-sm bg-destructive/10 py-0.5 pr-1 pl-2 text-sm"
                 role="alert"
             >
                 <TriangleAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />
@@ -74,7 +74,7 @@ export function SaveRow({ track }: { track: Track }) {
     const saving = save?.state === 'saving';
     return (
         <div
-            className="flex min-h-9 shrink-0 items-center gap-1 rounded-sm bg-amber-500/15 py-0.5 pr-1 pl-2 text-sm"
+            className="-mx-2 flex min-h-9 shrink-0 items-center gap-1 rounded-sm bg-amber-500/15 py-0.5 pr-1 pl-2 text-sm"
             data-testid="unsaved-changes"
         >
             <span className="mr-0.5 size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />

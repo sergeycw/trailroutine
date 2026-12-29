@@ -1,19 +1,30 @@
-import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+    type PointerEvent as ReactPointerEvent,
+    type RefObject,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { useAppStore, useAppStoreApi } from '@/state/context';
 import type { ProfileData } from '@/state/store';
 import { cursorInfo, profileSections } from './format';
-import { distanceAt, gridValues, indexAtDistance, pointAt, SLOPE_CLASSES, slopeClass } from './profile';
+import { distanceAt, distanceValues, gridValues, indexAtDistance, pointAt, SLOPE_CLASSES, slopeClass } from './profile';
 
 // The profile graph is our own SVG (design add-web-elevation-profile, «График: свой SVG»): a polyline through the
 // sample points above a fill of the sections in the color of the slope step (design slope-profile), the scale on the
-// left, the cursor and the selection on top. The X axis is the distance, not the point index: at the segment ends the
+// left, the distance scale below, the cursor and the selection on top. The X axis is the distance, not the point index: at the segment ends the
 // sample step is shorter. Mouse: a move sets the cursor, a press with a move makes a selection, a click removes the
 // selection, a double click moves the map to this point, the wheel zooms 1–10× (the scroll is native). Finger (change
 // profile-touch-gestures): a move sets the cursor, a long press and a move make a selection, a tap removes the
 // selection, two fingers zoom 1–10× and scroll (the graph is touch-action: none, so the app scrolls it itself).
 
 const PAD_TOP = 8;
-const PAD_BOTTOM = 4;
+// the room of the distance scale under the line, px
+const PAD_BOTTOM = 15;
+// the room for one mark of the distance scale, px
+const MARK_WIDTH = 48;
 const MAX_ZOOM = 10;
 // the mouse move after which a press is a selection, not a click
 const DRAG_THRESHOLD = 3;
@@ -49,8 +60,7 @@ interface Size {
     height: number;
 }
 
-function useSize<T extends HTMLElement>() {
-    const ref = useRef<T>(null);
+function useSize(ref: RefObject<HTMLElement | null>): Size {
     const [size, setSize] = useState<Size>({ width: 0, height: 0 });
     useLayoutEffect(() => {
         const element = ref.current;
@@ -62,8 +72,8 @@ function useSize<T extends HTMLElement>() {
         const observer = new ResizeObserver(update);
         observer.observe(element);
         return () => observer.disconnect();
-    }, []);
-    return [ref, size] as const;
+    }, [ref]);
+    return size;
 }
 
 interface Scale {
@@ -135,12 +145,38 @@ function paths(data: ProfileData, width: number, height: number, scale: Scale) {
     return { line: line.join(''), fills: fills.map((parts) => parts.join('')) };
 }
 
+// Round distances under the graph. They are a part of the picture, so they follow the zoom and the scroll. The last mark
+// has the unit; at the right edge it ends there, not in its middle.
+function DistanceScale({ total, width, height }: { total: number; width: number; height: number }) {
+    const marks = distanceValues(total, width, MARK_WIDTH);
+    // 0.1 + 0.2: the text has only the digits that a step needs
+    const text = (meters: number) => String(Number((meters / 1000).toPrecision(6)));
+    return marks.map((mark, i) => {
+        const last = i === marks.length - 1;
+        const x = (mark / total) * (width - 1);
+        const atEdge = x > width - MARK_WIDTH / 2;
+        return (
+            <text
+                key={mark}
+                x={atEdge ? width : x}
+                y={height - 2}
+                textAnchor={atEdge ? 'end' : 'middle'}
+                className="fill-muted-foreground text-[10px] tabular-nums"
+                data-testid="profile-distance"
+            >
+                {last ? `${text(mark)} km` : text(mark)}
+            </text>
+        );
+    });
+}
+
 export function ProfileGraph({ data }: { data: ProfileData }) {
     const store = useAppStoreApi();
     const cursor = useAppStore((state) => state.profileCursor);
     const selection = useAppStore((state) => state.profileSelection);
-    const [frameRef, frame] = useSize<HTMLDivElement>();
     const scrollRef = useRef<HTMLDivElement>(null);
+    // of the scroll area, not of its parent: the scroll bar of a zoomed graph must not cover the distance scale
+    const frame = useSize(scrollRef);
     const contentRef = useRef<HTMLDivElement>(null);
     const [zoom, setZoom] = useState(1);
     // the zoom and the scroll that are not in the DOM yet: two wheel events before a render count from them, not
@@ -401,7 +437,7 @@ export function ProfileGraph({ data }: { data: ProfileData }) {
                     </span>
                 ))}
             </div>
-            <div ref={frameRef} className="relative min-w-0 flex-1">
+            <div className="relative min-w-0 flex-1">
                 <div ref={scrollRef} className="absolute inset-0 overflow-x-auto overflow-y-hidden">
                     {/* biome-ignore lint/a11y/noStaticElementInteractions: the graph is for mouse and finger, as in
                         the old client; the profile numbers are available as text in the summary */}
@@ -454,24 +490,26 @@ export function ProfileGraph({ data }: { data: ProfileData }) {
                                     />
                                 </>
                             )}
+                            {width > 1 && <DistanceScale total={total} width={width} height={height} />}
                         </svg>
                         {/* the selection dims the graph around it: the step colors inside stay true (design
                             slope-profile, «Выделение») */}
                         {selection && (
                             <>
                                 <div
-                                    className="pointer-events-none absolute inset-y-0 left-0 bg-background/65"
-                                    style={{ width: xOf(selection[0]) }}
+                                    className="pointer-events-none absolute top-0 left-0 bg-background/65"
+                                    style={{ width: xOf(selection[0]), bottom: PAD_BOTTOM }}
                                     data-testid="profile-dim"
                                 />
                                 <div
-                                    className="pointer-events-none absolute inset-y-0 right-0 bg-background/65"
-                                    style={{ left: xOf(selection[1]) }}
+                                    className="pointer-events-none absolute top-0 right-0 bg-background/65"
+                                    style={{ left: xOf(selection[1]), bottom: PAD_BOTTOM }}
                                     data-testid="profile-dim"
                                 />
                                 <div
-                                    className="pointer-events-none absolute inset-y-0 border-foreground/50 border-x"
+                                    className="pointer-events-none absolute top-0 border-foreground/50 border-x"
                                     style={{
+                                        bottom: PAD_BOTTOM,
                                         left: xOf(selection[0]),
                                         width: Math.max(xOf(selection[1]) - xOf(selection[0]), 1),
                                     }}
@@ -482,8 +520,8 @@ export function ProfileGraph({ data }: { data: ProfileData }) {
                         {info && (
                             <>
                                 <div
-                                    className="pointer-events-none absolute inset-y-0 w-px bg-foreground/70"
-                                    style={{ left: cursorX }}
+                                    className="pointer-events-none absolute top-0 w-px bg-foreground/70"
+                                    style={{ left: cursorX, bottom: PAD_BOTTOM }}
                                     data-testid="profile-cursor"
                                 />
                                 <div

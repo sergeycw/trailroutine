@@ -72,7 +72,7 @@ export function RouteView3d({
         <>
             {/* stays in the page: a new line of the same route needs a new view. An element without a size takes a gap
                 of the column, and the margin gives it back */}
-            <div ref={place} className="-mb-4 shrink-0" />
+            <div ref={place} className="-mb-3 shrink-0" />
             {draw && (
                 <div
                     ref={box}

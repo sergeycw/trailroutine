@@ -52,7 +52,7 @@ export function Description({ track, editable }: { track: Track; editable: boole
         };
         return (
             <form
-                className="flex shrink-0 flex-col gap-2"
+                className="-mx-2 flex shrink-0 flex-col gap-2"
                 onSubmit={(event) => {
                     event.preventDefault();
                     save(text);
@@ -63,7 +63,7 @@ export function Description({ track, editable }: { track: Track; editable: boole
                     // biome-ignore lint/a11y/noAutofocus: the field opens on a press of the user
                     autoFocus
                     aria-label="Description"
-                    className="field-sizing-content max-h-80 min-h-24 w-full resize-none rounded-sm border border-primary bg-transparent px-2.5 py-2 text-base leading-relaxed outline-none focus-visible:ring-3 focus-visible:ring-ring/20 md:text-sm touch:text-base"
+                    className="field-sizing-content max-h-80 min-h-24 w-full resize-none rounded-sm border border-primary bg-transparent px-2 py-2 text-base leading-relaxed outline-none focus-visible:ring-3 focus-visible:ring-ring/20 md:text-sm touch:text-base"
                     maxLength={DESCRIPTION_LIMIT}
                     value={text}
                     onChange={(event) => setText(event.target.value)}
@@ -90,7 +90,7 @@ export function Description({ track, editable }: { track: Track; editable: boole
             <button
                 ref={opener}
                 type="button"
-                className="min-h-9 shrink-0 rounded-sm border border-dashed px-2.5 text-left text-muted-foreground text-sm hover:bg-accent touch:min-h-11"
+                className="-mx-2 min-h-9 shrink-0 rounded-sm border border-dashed px-2 text-left text-muted-foreground text-sm hover:bg-accent touch:min-h-11"
                 onClick={() => setText('')}
             >
                 Add a description
@@ -102,7 +102,7 @@ export function Description({ track, editable }: { track: Track; editable: boole
             ref={opener}
             type="button"
             title="Edit the description"
-            className="-mx-2.5 shrink-0 cursor-text select-text whitespace-pre-wrap break-words rounded-sm px-2.5 py-1 text-left text-sm leading-relaxed hover:bg-accent"
+            className="-mx-2 shrink-0 cursor-text select-text whitespace-pre-wrap break-words rounded-sm px-2 py-1 text-left text-sm leading-relaxed hover:bg-accent"
             onClick={() => setText(track.description ?? '')}
         >
             {track.description}

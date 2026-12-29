@@ -37,18 +37,16 @@ function placeClass(index: number, count: number): string {
     return SMALL[count]?.[index - 1] ?? '';
 }
 
-// sheet: on a phone the photos are one row that scrolls. onRemove: the author removes a photo from the route.
+// The block goes nearer to the edge of the page than the text, and its corners follow the corners of the page. onRemove: the author removes a photo from the route.
 export function RoutePhotos({
     photos,
     searching = false,
-    sheet = false,
     data,
     onShowPoint,
     onRemove,
 }: {
     photos: readonly RoutePhoto[];
     searching?: boolean;
-    sheet?: boolean;
     data: ProfileData | null;
     onShowPoint: (point: LatLng) => void;
     onRemove?: (photo: RoutePhoto) => void;
@@ -58,9 +56,7 @@ export function RoutePhotos({
     const [open, setOpen] = useState<string | null>(null);
     useEffect(() => () => setPhotoPoint(null), [setPhotoPoint]);
 
-    const list = sheet
-        ? '-mx-4 flex shrink-0 gap-1.5 overflow-x-auto overscroll-x-contain px-4'
-        : 'grid aspect-2/1 shrink-0 grid-cols-4 grid-rows-2 gap-1.5';
+    const list = '-mx-2 grid aspect-2/1 shrink-0 grid-cols-4 grid-rows-2 gap-1 overflow-hidden rounded-sm';
     if (searching) {
         return (
             <div className={list} aria-hidden="true" data-testid="photos-searching">
@@ -68,7 +64,7 @@ export function RoutePhotos({
                     <div
                         // biome-ignore lint/suspicious/noArrayIndexKey: equal places without content
                         key={index}
-                        className={cn('rounded-sm bg-muted', sheet ? 'h-23 w-33 shrink-0' : placeClass(index, GRID))}
+                        className={cn('rounded-[4px] bg-muted', placeClass(index, GRID))}
                     />
                 ))}
             </div>
@@ -79,20 +75,17 @@ export function RoutePhotos({
         return null;
     }
     const index = shown.findIndex(({ file }) => file === open);
-    const tiles = sheet ? shown : shown.slice(0, GRID);
+    const tiles = shown.slice(0, GRID);
     const more = shown.length - tiles.length;
 
     return (
         <>
             <ul aria-label="Photos nearby" className={list}>
                 {tiles.map((photo, place) => (
-                    <li
-                        key={photo.file}
-                        className={cn('relative min-h-0', sheet ? 'shrink-0' : placeClass(place, tiles.length))}
-                    >
+                    <li key={photo.file} className={cn('relative min-h-0', placeClass(place, tiles.length))}>
                         <button
                             type="button"
-                            className="block size-full overflow-hidden rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                            className="block size-full overflow-hidden rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                             onClick={() => setOpen(photo.file)}
                             onPointerEnter={(event) => event.pointerType === 'mouse' && setPhotoPoint(photo)}
                             onPointerLeave={(event) => event.pointerType === 'mouse' && setPhotoPoint(null)}
@@ -103,11 +96,11 @@ export function RoutePhotos({
                                 src={photoUrl(photo, 500)}
                                 alt={photoTitle(photo)}
                                 loading="lazy"
-                                className={cn('bg-muted object-cover', sheet ? 'h-23 w-33' : 'size-full')}
+                                className="size-full bg-muted object-cover"
                                 onError={() => setBroken((files) => new Set(files).add(photo.file))}
                             />
                             {more > 0 && place === tiles.length - 1 && (
-                                <span className="absolute inset-0 flex items-center justify-center rounded-sm bg-black/50 font-medium text-lg text-white">
+                                <span className="absolute inset-0 flex items-center justify-center rounded-[4px] bg-black/50 font-medium text-lg text-white">
                                     +{more}
                                 </span>
                             )}

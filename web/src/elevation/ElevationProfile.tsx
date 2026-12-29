@@ -134,7 +134,7 @@ function SlopeLegend() {
 const TALL_TARGET = 'touch:-mt-2 touch:-mb-3';
 
 // The graph with the legend and the source of the data: the panel at the bottom and the page of a route
-// (SharedRoute.tsx) show it. The parent gives the height.
+// (RoutePage.tsx) show it. The parent gives the height.
 export function ProfileBody({ data }: { data: ProfileData | null }) {
     const profile = useElevationProfile();
     return (
