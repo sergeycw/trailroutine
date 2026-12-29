@@ -48,7 +48,7 @@ describe('Строка поиска', () => {
         await page.getByTestId('search-hint').getByRole('button', { name: 'Open file' }).click();
         expect(opened).toBe(1);
         await userEvent.upload(input, new File([GPX], 'walk.gpx'));
-        await expect.element(pageOf('walk.gpx')).toBeVisible();
+        await expect.element(pageOf('walk')).toBeVisible();
     });
 
     test('Горячая клавиша', async () => {

@@ -60,14 +60,14 @@ describe('Page opens', () => {
     test('Page of one file', async () => {
         const { map } = await renderApp(tiles, '#l=O', { fetch: backend().fetch, tracksOpen: false });
         await openFiles(gpxFile('hike', LINE));
-        await expect.element(heading('hike.gpx')).toBeVisible();
+        await expect.element(heading('hike')).toBeVisible();
         await expect.poll(() => map.getCenter().lat).toBeCloseTo(42.39, 0);
     });
 
     test('Several files', async () => {
         await renderApp(tiles, '#l=O', { fetch: backend().fetch });
         await openFiles(gpxFile('one', LINE), gpxFile('two', LINE.slice(1)));
-        await expect.element(row('two.gpx')).toBeVisible();
+        await expect.element(row('two')).toBeVisible();
         await expect.element(routePage()).not.toBeInTheDocument();
         expect(location.pathname).not.toMatch(/^\/r\//u);
     });

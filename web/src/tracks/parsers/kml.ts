@@ -1,6 +1,7 @@
+import { nameInFile } from '../import-name';
 import { type GeoData, type GeoError, geoData, type LatLng, type Waypoint } from '../model';
 import { decodeXml } from './text';
-import { elements, nodeText, parseXml } from './xml';
+import { childText, elements, nodeText, parseXml } from './xml';
 import { unzip } from './zip-entries';
 
 // KML and KMZ (parsers/kml.js of the old client): LineString and gx:Track are segments,
@@ -9,6 +10,9 @@ import { unzip } from './zip-entries';
 interface KmlContent {
     segments: LatLng[][];
     points: Waypoint[];
+    // names of the placemarks with lines and of the root Document or Folder
+    lineNames: (string | null)[];
+    wholeName: string | null;
     error?: GeoError;
 }
 
@@ -73,12 +77,22 @@ function parseKmlContent(text: string): KmlContent | null {
         }
         points.push({ lat, lng, name: nodeText(elements(placemark, 'name')[0]) ?? '' });
     }
-    return { segments, points, error };
+    const lineNames = elements(dom, 'Placemark')
+        .filter((placemark) => elements(placemark, 'LineString').length || elements(placemark, 'gx_Track').length)
+        .map((placemark) => childText(placemark, 'name'));
+    const root = Array.from(elements(dom, 'kml')[0].childNodes).find((child) =>
+        ['Document', 'Folder'].includes(child.nodeName),
+    ) as Element | undefined;
+    return { segments, points, lineNames, wholeName: root ? childText(root, 'name') : null, error };
 }
 
 export function parseKml(bytes: Uint8Array, name: string): GeoData[] | null {
     const content = parseKmlContent(decodeXml(bytes));
-    return content && [geoData(name, content)];
+    if (!content) {
+        return null;
+    }
+    const { segments, points, lineNames, wholeName, error } = content;
+    return [geoData(name, { segments, points, error, nameInFile: nameInFile(lineNames, wholeName) })];
 }
 
 // KMZ is a ZIP with doc.kml: all .kml files of the archive make one track with the file name. In the old client,
@@ -91,6 +105,8 @@ export function parseKmz(bytes: Uint8Array, name: string): GeoData[] | null {
         return null;
     }
     const result = geoData(name);
+    const lineNames: (string | null)[] = [];
+    let wholeName: string | null = null;
     for (const entry of entries) {
         if (!/\.kml$/iu.test(entry.name)) {
             continue;
@@ -100,7 +116,13 @@ export function parseKmz(bytes: Uint8Array, name: string): GeoData[] | null {
             result.error ??= content.error;
             result.segments.push(...content.segments);
             result.points.push(...content.points);
+            lineNames.push(...content.lineNames);
+            // the other files of the archive are parts that doc.kml links to
+            if (entry.name === 'doc.kml') {
+                wholeName = content.wholeName;
+            }
         }
     }
+    result.nameInFile = nameInFile(lineNames, wholeName);
     return [result];
 }

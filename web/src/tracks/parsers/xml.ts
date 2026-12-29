@@ -27,6 +27,11 @@ export function elements(parent: Document | Element, tag: string): Element[] {
     return Array.from(parent.getElementsByTagName(tag));
 }
 
+// The text of the direct child: metadata has the name of the author deeper, and a folder has the names of its placemarks
+export function childText(parent: Element, tag: string): string | null {
+    return nodeText(Array.from(parent.childNodes).find((child) => child.nodeName === tag) as Element | undefined);
+}
+
 // Node text without child elements (xmlGetNodeText of the old client): text and CDATA of the direct children
 export function nodeText(node: Element | undefined): string | null {
     if (!node) {
