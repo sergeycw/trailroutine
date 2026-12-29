@@ -1,4 +1,4 @@
-[![check web](https://github.com/sergeycw/trailroutine/actions/workflows/check-web.yml/badge.svg)](https://github.com/sergeycw/trailroutine/actions/workflows/check-web.yml)
+[![deploy pages](https://github.com/sergeycw/trailroutine/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/sergeycw/trailroutine/actions/workflows/deploy-pages.yml)
 
 # trailroutine
 

@@ -25,7 +25,7 @@ env:
 
 permissions:
   contents: read
-  # gh run list in job changes: finds the last successful deploy
+  # job changes: gh run list finds the last successful deploy, gh api finds the artifact of the web tests
   actions: read
 
 jobs:
@@ -44,6 +44,7 @@ jobs:
       account: ${{ steps.diff.outputs.account }}
       elevation: ${{ steps.diff.outputs.elevation }}
       guard: ${{ steps.diff.outputs.guard }}
+      web_tested: ${{ steps.web-tested.outputs.web_tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,6 +76,27 @@ jobs:
             # site: all, except the Workers, documents and other workflows: the app web/, functions/, engine files
             echo "pages=$(echo "$changed" | grep -vE '^(workers/(cors-proxy|tracks|feedback|account|elevation|guard)/|docs/|openspec/|\.github/)|\.md$' | grep -q . && echo true || echo false)"
           } | tee -a "$GITHUB_OUTPUT"
+      # Did a pull request test this code of web/ (check-web.yml, job test)? The artifact counts only if its run is from
+      # a branch of this repository: a fork can change check-web.yml in its pull request and upload any name without the
+      # tests. Each error gives false, and false only means that the job web-tests runs the tests again.
+      - id: web-tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          key=$(sh scripts/web-tests-key.sh) || key=none
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&name=web-tested-$key" --jq '
+            [.artifacts[] | select(.expired == false)
+              | select(.workflow_run.head_repository_id == (env.GITHUB_REPOSITORY_ID | tonumber))] | length') || found=0
+          if [ "$found" -gt 0 ]; then web_tested=true; else web_tested=false; fi
+          echo "web tests key $key, artifacts: $found"
+          echo "web_tested=$web_tested" | tee -a "$GITHUB_OUTPUT"
+
+  # The tests of the app for code that no pull request tested: a merge on top of a newer web/, a pull request from a
+  # fork, an expired artifact. In all other cases the result of the pull request is sufficient, and the job is skipped.
+  web-tests:
+    needs: changes
+    if: needs.changes.outputs.pages == 'true' && needs.changes.outputs.web_tested != 'true'
+    uses: ./.github/workflows/web-tests.yml
 
   cors-proxy:
     needs: changes
@@ -224,11 +246,13 @@ jobs:
 
   # Pages after the Workers: on a contract change the new client must not go to the old service,
   # and the binding GUARD must not point to a Worker that does not exist.
-  # If a Worker deploy fails, Pages do not deploy; skipped Workers do not block it.
+  # If a Worker deploy or the web tests fail, Pages do not deploy; skipped jobs do not block it.
   pages:
-    needs: [changes, cors-proxy, tracks, feedback, account, elevation, guard]
+    needs: [changes, web-tests, cors-proxy, tracks, feedback, account, elevation, guard]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.pages == 'true' }}
     runs-on: ubuntu-latest
+    outputs:
+      asset: ${{ steps.asset.outputs.asset }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -249,17 +273,11 @@ jobs:
           docker create --name brouter "$BROUTER_IMAGE"
           BROUTER_CONTAINER=brouter sh experiments/wasm/cheerpj/build.sh
       # The app web/ goes to the root of build/ (openspec/specs/web-client, design switch-to-web-app); its build puts
-      # the engine files from experiments/wasm/cheerpj/ there too (plugin engineFiles). Vitest and e2e as in
-      # check-web.yml (lint and types are also there, on the PR), e2e on the build that goes to publication; if they
-      # fail, Pages do not publish.
+      # the engine files from experiments/wasm/cheerpj/ there too (plugin engineFiles). Its tests are not here: a pull
+      # request ran them for the same code, or the job web-tests did (archive faster-deploy).
       - name: web install
         working-directory: web
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-      - name: web test
-        working-directory: web
-        run: npm test
+        run: npm ci
       # The Maps JavaScript API key for the Street View window goes only to this step (the dependency install and the
       # tests run without it; spec clone-deploy, «Ключ Google только шагу сборки»). Without the secret the key is empty,
       # the mode without a key; with the secret the key is in the bundle, and the referrer and API restrictions in
@@ -274,14 +292,10 @@ jobs:
           VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
       - name: check engine files are in the build
         run: test -f build/brouter-wasm/lib/brouter.jar && test -f build/brouter-wasm/profiles/lookups.dat
-      # The Debug ID links a bundle file to its map in Sentry. The step injects it before e2e, so e2e check exactly what
-      # deploys; it does not need a token. Only build/assets: the engine files in brouter-wasm have no maps
+      # The Debug ID links a bundle file to its map in Sentry. The step does not need a token. Only
+      # build/assets: the engine files in brouter-wasm have no maps
       - name: inject sentry debug ids
         run: npx --yes $SENTRY_CLI sourcemaps inject build/assets
-      - name: web e2e
-        working-directory: web
-        # only Chromium: the project ipad-webkit runs in check-web.yml before the merge
-        run: npm run e2e -- --project=chromium
       # The Sentry token goes only to this step: a Vite plugin would upload the maps from the build, where the
       # dependency code runs (design add-error-tracking, «Карты исходников»). Without the token the step skips the
       # upload; a failed upload (Sentry failure, no SENTRY_ORG) does not stop the deploy: the stack in Sentry has no
@@ -307,6 +321,12 @@ jobs:
       # (requirement «Бандл без адресов автора» in openspec/specs/clone-deploy). On a PR check-web.yml checks the same.
       - name: check no author hosts in the build
         run: node scripts/check-no-author-hosts.mjs build
+      # the hash in this name changes with the app: the job smoke waits until production serves it
+      - id: asset
+        run: |
+          asset=$(grep -o 'assets/index-[^"]*\.js' build/index.html | head -1)
+          test -n "$asset"
+          echo "asset=$asset" | tee -a "$GITHUB_OUTPUT"
       - run: npx --yes $WRANGLER pages deploy build --project-name nakarte-routing --branch master
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -365,4 +385,5 @@ jobs:
       || needs.changes.outputs.elevation == 'true' || needs.changes.outputs.guard == 'true') }}
     uses: ./.github/workflows/prod-check.yml
     with:
-      settle_seconds: 60
+      # empty when only Workers deployed: then there is no new version of the site to wait for
+      version_asset: ${{ needs.pages.outputs.asset }}

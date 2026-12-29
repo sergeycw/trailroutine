@@ -42,6 +42,8 @@ export default mergeConfig(
     defineConfig({
         plugins: [fixtureBytes()],
         test: {
+            // one retry in CI only, for the same reason as in playwright.config.ts
+            retry: process.env.CI ? 1 : 0,
             projects: [
                 {
                     extends: true,

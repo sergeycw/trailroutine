@@ -1,0 +1,88 @@
+name: web tests
+
+# All the tests of the app web/ (openspec/specs/web-client): lint, types, Vitest (unit and browser mode), build, check of
+# the bundle for the author hosts, Playwright e2e. The tests do not go to the network. check-web.yml calls it on a pull
+# request, and deploy-pages.yml calls it only for code that no pull request tested (scripts/web-tests-key.sh).
+# Each group is a separate job, and the long groups are in shards: the time of the check is the time of the longest job.
+# All jobs run on Ubuntu: GitHub gives it to a public repository without a charge.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # known vulnerabilities of the production dependencies fail the check (security audit, P3)
+      - run: npm audit --omit=dev
+      - run: npx biome ci
+      - run: npm run typecheck
+
+  unit:
+    # Vitest gives each shard an equal number of files, not an equal time: one large file makes its shard the longest
+    strategy:
+      # a failure in one shard must not hide the failures in the others
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # the Playwright browsers are not cached: its documentation recommends this (playwright.dev/docs/ci)
+      - run: npx playwright install --with-deps chromium
+      - run: npm test -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  e2e:
+    # The project ipad-webkit also runs on Ubuntu, not macOS, although the macOS WebKit is nearer to Safari. On
+    # 2026-12-28 GitHub had no free arm64 macOS machine for hours (each job was cancelled after 15 minutes with no step
+    # started), and on the Intel ones the map was too slow for the tests. Until 2026-11-07 the Linux WebKit did not open
+    # the Base UI menus (PR 210); with the current Playwright all the tests pass there. If only this project fails, run
+    # it on a Mac before the fix
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, ipad-webkit]
+        shard: [1, 2]
+        include:
+          - project: chromium
+            browser: chromium
+          - project: ipad-webkit
+            browser: webkit
+    name: e2e (${{ matrix.project }}, ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # fake DSN (the DSN format, not a secret): the e2e of the error tracker run only on a build with a DSN, a stub
+      # replaces the Sentry intake (e2e/clone-monitoring.spec.ts)
+      - run: npm run build
+        env:
+          VITE_SENTRY_DSN: https://public@o0.ingest.sentry.io/0
+      - run: node ../scripts/check-no-author-hosts.mjs ../build
+      - run: npm run e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2
