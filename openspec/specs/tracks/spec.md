@@ -854,12 +854,12 @@ For a track whose every leg has the numbers of the router, the ascent and the de
 
 ### Requirement: Saved in this browser
 
-The app SHALL tell the user where the tracks are stored: the text «Only in this browser» in the track card, and in the footer of the track list when no card shows. The text SHALL show only while the autosave stores the tracks. The text SHALL NOT show in the card of a track that is saved in the account, and SHALL NOT show in the footer when each track of the list is saved in the account.
+The app SHALL tell the user where the tracks are stored: the text «Only in this browser» in the footer of the track list. The track card SHALL NOT have this text. The text SHALL show only while the autosave stores the tracks. The text SHALL NOT show when each track of the list is saved in the account.
 
-#### Scenario: Text in the card and in the list
+#### Scenario: Text in the list and not in the card
 
-- **WHEN** the autosave works and a track is selected
-- **THEN** the card has the text «Only in this browser» one time on the screen; after the selection is cleared, the footer of the open track list has it
+- **WHEN** the autosave works, a track is selected and the track list is open
+- **THEN** the footer of the list has the text «Only in this browser», and the card does not have it
 
 #### Scenario: Storage does not work
 

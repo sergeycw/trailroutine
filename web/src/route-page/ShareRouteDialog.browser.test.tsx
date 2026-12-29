@@ -193,6 +193,34 @@ describe('Choice of photos', () => {
         await expect.element(photos()).toBeVisible();
     });
 
+    test('Link before the end of the search', async () => {
+        const many = Array.from({ length: 60 }, (_, index) => ({ ...PHOTOS[index % 4], file: `a/ab/${index}.jpg` }));
+        const { options, searches, copied, sent } = setup(() => {
+            const { geosearch } = commonsAnswer(many).query;
+            const { pages } = commonsAnswer(PHOTOS).query;
+            return searches.length > 2 ? new Promise(() => {}) : { query: { geosearch, pages } };
+        });
+        await openOwn(PLAIN, options);
+        await share();
+        await expect.element(photos()).toBeVisible();
+        await expect.element(dialog().getByRole('status')).toHaveTextContent('Looking for more…');
+        await inDialog('Copy link').click();
+        await expect.poll(() => copied).toHaveLength(1);
+        // a part of the photos is not the choice of the author: the page of this link looks for all of them
+        expect(sent().photos).toBeUndefined();
+    });
+
+    test('Photos of the dialog are in the link', async () => {
+        const { options, copied, sent } = setup(() => commonsAnswer(PHOTOS));
+        await openOwn(PLAIN, options);
+        await share();
+        await expect.element(photos()).toBeVisible();
+        await expect.element(dialog().getByRole('status')).not.toBeInTheDocument();
+        await inDialog('Copy link').click();
+        await expect.poll(() => copied).toHaveLength(1);
+        expect(sent().photos?.map(({ file }) => file)).toEqual(PHOTOS.map(({ file }) => file));
+    });
+
     test('Author removes a photo', async () => {
         const { options, copied, searches, sent } = setup(() => commonsAnswer(PHOTOS));
         await openOwn(PLAIN, options);

@@ -736,11 +736,32 @@ describe('Share dialog', () => {
         ctx.end();
     });
 
-    test('Found photos do not change the link', async () => {
+    test('Photos of the dialog are in the link', async () => {
         const ctx = await opened({ found: PHOTOS });
-        await press(ctx);
-        expect(sent(ctx).photos).toBeUndefined();
+        await press(ctx, { foundPhotos: PHOTOS });
+        expect(sent(ctx).photos).toHaveLength(4);
+        // the route itself does not change: a route of the account gets no «Unsaved changes»
         expect(ctx.track().photos).toBeUndefined();
+        // the key of the link stays with the route, so the own link shows the card and makes no copy
+        const [key] = ctx.uploads;
+        expect(ctx.track().link).toEqual({ key, stored: true });
+        await ctx.page.openKey(key);
+        expect(ctx.state().tracks).toHaveLength(1);
+        expect(ctx.state().selected?.trackId).toBe(ctx.track().id);
+        ctx.end();
+        const receiver = setup({ url: `/r/${key}`, stored: ctx.stored, found: PHOTOS.slice(2) });
+        await settle();
+        expect(receiver.state().tracks[0].photos).toHaveLength(4);
+        expect(receiver.searches()).toBe(0);
+        receiver.end();
+    });
+
+    test('Received route goes on with the same link', async () => {
+        const link = { key: 'A'.repeat(22), stored: true };
+        const ctx = await opened({ tracks: [route('Omalo', { link, fromLink: true })], found: PHOTOS });
+        await press(ctx, { foundPhotos: PHOTOS });
+        expect(ctx.copied.at(-1)).toContain(link.key);
+        expect(ctx.uploads).toEqual([]);
         ctx.end();
     });
 

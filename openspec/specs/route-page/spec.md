@@ -429,12 +429,22 @@ The search of photos SHALL start when the dialog «Share route» opens. While it
 
 ### Requirement: Photos in a link
 
-The photos that the app found SHALL NOT be in the link when the author removed none of them: the page of the receiver finds them again. When the author removed a photo, the link SHALL hold the photos that are left. When the author removed all photos, the page SHALL have no photo block. The choice SHALL stay with the track, and a change of the line SHALL delete it.
+When the search of the dialog is complete, the link SHALL hold the photos that the dialog shows. Before the end of the search the link SHALL have no photos, and its page looks for them. Found photos SHALL NOT change the route of the author. When the author removed photos, the link SHALL hold the photos that are left, or no photo block when none is left. This choice SHALL stay with the track until the line changes. A received route without a change SHALL give the same link again.
 
-#### Scenario: Found photos do not change the link
+#### Scenario: Photos of the dialog are in the link
 
-- **WHEN** the search finds five photos and the author removes none
-- **THEN** the link is the same as without the search
+- **WHEN** the search is complete, the dialog shows five photos, and the author copies the link
+- **THEN** the page of the link shows these five photos and sends no search to Wikimedia Commons, and a route of the account does not get «Unsaved changes»
+
+#### Scenario: Link before the end of the search
+
+- **WHEN** the author copies the link while the dialog looks for more photos
+- **THEN** the link has no photos, and its page looks for them
+
+#### Scenario: Received route goes on with the same link
+
+- **WHEN** a person saved a route from a link and copies its link without a change
+- **THEN** the clipboard gets the first link
 
 #### Scenario: Author removes a photo
 
