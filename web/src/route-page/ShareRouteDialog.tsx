@@ -28,9 +28,12 @@ function ShareForm({ track }: { track: Track }) {
             return;
         }
         setBusy(true);
+        const removedSome = kept.length < photos.length;
         const done = await page.shareRoute(track, {
             description,
-            photos: kept.length < photos.length ? kept : undefined,
+            photos: removedSome ? kept : undefined,
+            // before the end of the search the author sees only a part of the photos: the page of the link looks for all
+            foundPhotos: removedSome || searching || track.photos ? undefined : photos,
         });
         setBusy(false);
         if (done) {

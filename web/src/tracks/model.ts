@@ -39,7 +39,7 @@ export interface TrackData {
     description?: string;
     // photos that the author chose (design route-page), in the order of the line: only after the author removed one of
     // the found photos. An empty list means that the author removed them all, no field means that the page shows what
-    // it finds. They belong to the line: a change of segments drops them, as routes (updateTrack of the store)
+    // it finds. A track of a link also has the found photos that its author saw (design share-shown-photos). They belong to the line: a change of segments drops them, as routes (updateTrack of the store)
     photos?: readonly RoutePhoto[];
     // the address of the page for this state of the route; updateTrack drops it when the string of the link changes
     link?: RouteLink;

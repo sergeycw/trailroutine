@@ -30,8 +30,11 @@ export function systemShareSheet(): ShareSheet | null {
 // What the author changed in the dialog
 export interface ShareChoice {
     description: string;
-    // undefined: the author removed no photo, and the page finds the photos itself
+    // the photos that are left after the author removed one: the choice stays with the route
     photos?: readonly RoutePhoto[];
+    // the found photos of the dialog without a change of the author: only the link gets them. In the route they would
+    // give «Unsaved changes» to a route of the account after each link (design share-shown-photos)
+    foundPhotos?: readonly RoutePhoto[];
 }
 
 export interface RoutePageDeps {
@@ -302,7 +305,7 @@ export function createRoutePage(deps: RoutePageDeps) {
 
     // The main button of the dialog. The text and the photos stay with the route, so the next link has them too. A
     // saved route that is not on the map gives them only to the link. true: the user has the link
-    function shareRoute(route: Track, { description, photos }: ShareChoice): Promise<boolean> {
+    function shareRoute(route: Track, { description, photos, foundPhotos }: ShareChoice): Promise<boolean> {
         const listed = findTrack(route.id);
         const text = description.trim() || undefined;
         const changes = {
@@ -310,13 +313,23 @@ export function createRoutePage(deps: RoutePageDeps) {
             ...(photos ? { photos } : {}),
         };
         const changed = Object.keys(changes).length > 0;
+        const onlyInLink = foundPhotos?.length ? { photos: foundPhotos } : null;
         if (!listed) {
-            return share(changed ? { ...route, ...changes, link: undefined } : route);
+            return share(changed || onlyInLink ? { ...route, ...changes, ...onlyInLink, link: undefined } : route);
         }
         if (changed) {
             state().updateTrack(route.id, changes);
         }
         const track = findTrack(route.id) ?? listed;
+        // a route that came by a link and did not change goes on with the same link: a second key would make a copy of
+        // the route when this person opens the first link again
+        const sameLink = track.fromLink && track.link;
+        if (onlyInLink && !sameLink && !isRouting(track)) {
+            const sent = { ...track, ...onlyInLink, link: undefined };
+            const link = { key: routeKey(sent) };
+            state().updateTrack(track.id, { link });
+            return share({ ...sent, link });
+        }
         if (track.link || isRouting(track)) {
             return share(track);
         }

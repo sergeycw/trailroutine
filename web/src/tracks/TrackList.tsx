@@ -34,7 +34,6 @@ import { useTrackActions } from './actions-context';
 import { ColorPicker } from './ColorPicker';
 import { formatLength, tracksLength } from './geometry';
 import { keptTracks, type Track } from './model';
-import { SAVED_HINT, SAVED_TEXT } from './TrackCard';
 import { RenameTrackDialog } from './TrackDialogs';
 import { TrackMenuItems } from './TrackMenuItems';
 
@@ -141,10 +140,7 @@ export function TrackList() {
     const actions = useTrackActions();
     const allTracks = useAppStore((state) => state.tracks);
     const tracks = useMemo(() => keptTracks(allTracks), [allTracks]);
-    // the track card under the top bar has the same text: one of the two is enough on the screen (TopBar)
-    const inBrowser = useAppStore(
-        (state) => state.tracksSaved && !(state.selected && !state.routeEdit && !state.pointTool),
-    );
+    const inBrowser = useAppStore((state) => state.tracksSaved);
     // the text is about the tracks that are nowhere else
     const allInAccount = useAccountState((state) => tracks.every((track) => isInAccount(track, state)));
     const saved = inBrowser && !(tracks.length > 0 && allInAccount);
@@ -247,10 +243,10 @@ export function TrackList() {
             {saved && (
                 <p
                     className="px-3 pt-0.5 pb-0.5 text-muted-foreground text-xs"
-                    title={SAVED_HINT}
+                    title="Tracks stay in this browser. To take a track to another device, share a link or save a file"
                     data-testid="tracks-saved"
                 >
-                    {SAVED_TEXT}
+                    Only in this browser
                 </p>
             )}
             <AccountRow />

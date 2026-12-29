@@ -377,14 +377,12 @@ describe('Colors and fonts of the UI kit', () => {
 });
 
 describe('Only in this browser', () => {
-    test('Text in the card and in the list', async () => {
-        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
-        await expect.element(trackCard().getByText('Only in this browser')).toBeVisible();
-        // one copy on the screen: the open list does not repeat the text of the card
-        expect(page.getByTestId('tracks-saved').query()).toBeNull();
-        await click(map, PAST);
+    test('Text in the list and not in the card', async () => {
+        await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
         await openTracks();
         await expect.element(page.getByTestId('tracks-saved')).toHaveTextContent('Only in this browser');
+        await expect.element(trackCard()).toBeVisible();
+        expect(trackCard().getByText('Only in this browser').query()).toBeNull();
     });
 });
 
