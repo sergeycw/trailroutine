@@ -4,6 +4,7 @@ import { expect } from 'vitest';
 import { page } from 'vitest/browser';
 import { EDIT_LEGS, EDIT_WAYPOINTS } from '@/routing/edit-style';
 import type { LatLng } from '@/tracks/model';
+import { leavePage, press } from './render-app';
 
 // Mouse and keyboard on a real MapLibre map for the browser tests of the editor: synthetic events on the canvas at
 // map.project. So both MapLibre and the drag handlers on window get them (design add-web-route-editor).
@@ -93,7 +94,7 @@ export const pressEscape = () => key({ key: 'Escape', code: 'Escape' });
 export const near = (a: LatLng, b: LatLng) => Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
 
 export async function newTrack(map: MaplibreMap, points: LatLng[]) {
-    await page.getByRole('button', { name: 'New track' }).first().click();
+    await press(page.getByRole('button', { name: 'New track' }).first());
     for (const point of points) {
         await click(map, point);
     }
@@ -112,14 +113,13 @@ export function routePage() {
 export const pageOf = (name: string) => routePage().getByRole('heading', { name, exact: true });
 
 export async function backToMap() {
-    // on a phone the button is over the map, not in the sheet
-    await page.getByRole('button', { name: 'Back to the map' }).click();
+    await leavePage();
     await expect.element(routePage()).not.toBeInTheDocument();
 }
 
 // «Done» of the editor opens the page of the route
 export async function finishEdit() {
-    await editPanel().getByRole('button', { name: /^Done/ }).click();
+    await press(editPanel().getByRole('button', { name: /^Done/ }));
     await expect.element(editPanel()).not.toBeInTheDocument();
 }
 
@@ -127,7 +127,7 @@ export async function finishEdit() {
 // «Начало и конец редактирования»)
 export async function editTrack(map: MaplibreMap, at: LatLng) {
     await click(map, at);
-    await routePage().getByRole('button', { name: 'Edit', exact: true }).click();
+    await press(routePage().getByRole('button', { name: 'Edit', exact: true }));
     await expect.element(editPanel()).toBeVisible();
 }
 
