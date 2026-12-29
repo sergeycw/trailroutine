@@ -2,7 +2,7 @@ import { expect, openTracks, routePage, test } from './fixtures.ts';
 
 // The optional sign-in and the saved routes on the build (spec account-interface). The account service is in memory
 // (network.account), Google is a page that signs in and goes back. Test names are the scenarios of the spec; the
-// states of the windows are in src/account/account.browser.test.tsx.
+// states of the windows are in src/account/SignIn.browser.test.tsx.
 
 const SITE = 'https://trailroutine.com';
 // saveNktk({name: 'Mtatsminda', …}): the same track as in elevation-profile.spec.ts

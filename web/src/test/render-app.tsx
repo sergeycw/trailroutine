@@ -1,7 +1,7 @@
 import type { MapRef } from '@vis.gl/react-maplibre';
 import { type ComponentProps, createRef } from 'react';
 import { expect } from 'vitest';
-import { page } from 'vitest/browser';
+import { cdp, type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { App } from '@/App';
 import { PROFILE_LAYERS } from '@/elevation/style';
@@ -77,17 +77,32 @@ const ROUTING_ACTIVITY_KEY = 'nakarte-web:routing-activity';
 // The track list button of the top bar: «Tracks» and the number of tracks
 export const tracksButton = () => page.getByRole('button', { name: /^Tracks( \d+)?$/ });
 
+// A press of a button on the way of a test to its subject. The browser gives it at once. A click of Playwright waits for
+// frames of the page, and with the map in software WebGL on a CI runner that was up to 6 s for one click. A click that
+// is the subject of a test stays `locator.click()`: only it finds a button under another element.
+export async function press(button: Locator) {
+    await expect.element(button).toBeEnabled();
+    (button.element() as HTMLElement).click();
+}
+
+const backButton = () => page.getByRole('button', { name: 'Back to the map' });
+
+// Go from the page of a route to the map
+export async function leavePage() {
+    await press(backButton());
+    await expect.element(backButton()).not.toBeInTheDocument();
+}
+
 // Open the track list if it is closed. The page of a route covers the button: the way goes over the map
 export async function openTracks() {
     const button = tracksButton();
-    const back = page.getByRole('button', { name: 'Back to the map' });
-    await expect.poll(() => button.query() ?? back.query()).not.toBeNull();
-    if (back.query()) {
-        await back.click();
+    await expect.poll(() => button.query() ?? backButton().query()).not.toBeNull();
+    if (backButton().query()) {
+        await leavePage();
     }
     await expect.element(button).toBeVisible();
     if (button.element().getAttribute('aria-expanded') !== 'true') {
-        await button.click();
+        await press(button);
     }
     await expect.element(page.getByTestId('track-list')).toBeVisible();
 }
@@ -95,6 +110,17 @@ export async function openTracks() {
 // Expand the map attribution: in renderApp it is collapsed, as on each visit after the first one (a link of a collapsed
 // attribution has no role)
 export const openAttribution = () => page.getByTitle('Toggle attribution').click();
+
+// Camera moves and appearances without animation, as in e2e (playwright.config.ts): a test waits for the end of each of
+// them, and on a CI runner each frame of the map is slow
+export const reduceMotion = (reduce = true) =>
+    cdp().send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : '' }],
+    });
+
+// The mouse of the browser stays where the last click of the test before left it: an element of the next App that comes
+// under it is in the state :hover
+const parkMouse = () => cdp().send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
 
 type TilesFile = Parameters<typeof registerTileProtocols>[2];
 
@@ -127,6 +153,8 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
         localStorage.setItem(ROUTING_ACTIVITY_KEY, '');
     }
     await fixtureTerrain(tiles, options.placesFile, options.trailsFile);
+    await reduceMotion();
+    await parkMouse();
     const mapRef = createRef<MapRef>();
     const screen = await render(
         <PlanRouteViewContext value={options.planRouteView ?? (async () => null)}>
@@ -148,11 +176,15 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
             />
         </PlanRouteViewContext>,
     );
+    await expect.poll(() => mapRef.current).not.toBeNull();
+    // `idle` of the map comes only after the fade of the tiles and the labels (300 ms): the prop `fadeDuration` of
+    // MapLibre is not a prop of App, so the test sets the field behind it
+    if (mapRef.current) {
+        mapRef.current.getMap()._fadeDuration = 0;
+    }
     await expect.poll(() => mapRef.current?.getMap().loaded(), { timeout: 10_000 }).toBe(true);
-    const back = page.getByRole('button', { name: 'Back to the map' });
-    if (!options.routePage && document.querySelector('[data-testid="route-page"]')) {
-        await back.click();
-        await expect.element(back).not.toBeInTheDocument();
+    if (!options.routePage && backButton().query()) {
+        await leavePage();
     }
     if (options.tracksOpen !== false) {
         await openTracks();
