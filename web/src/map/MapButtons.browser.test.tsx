@@ -156,7 +156,7 @@ describe('Последнее положение при заходе', () => {
         // the browser answers with another position a bit later: the map moves to it
         const calls = fakeGeolocation({ position: { lat: 41.8, lng: 44.9, accuracy: 30 } });
         localStorage.setItem(POSITION_KEY, '{"lat":41.69,"lng":44.78}');
-        const { map } = await renderApp(tiles, '');
+        const { map } = await renderApp(tiles, '#l=O');
         expect(calls.current).toBe(1);
         await expect.poll(() => near(map.getCenter(), P(41.8, 44.9))).toBe(true);
         // the default zoom is the same as for the initial view (config.ts)
@@ -166,7 +166,7 @@ describe('Последнее положение при заходе', () => {
     test('без ответа браузера — запомненное положение', async () => {
         fakeGeolocation({});
         localStorage.setItem(POSITION_KEY, '{"lat":41.69,"lng":44.78}');
-        const { map } = await renderApp(tiles, '');
+        const { map } = await renderApp(tiles, '#l=O');
         expect(near(map.getCenter(), P(41.69, 44.78))).toBe(true);
     });
 
@@ -180,7 +180,7 @@ describe('Последнее положение при заходе', () => {
 
     test('без запомненного положения браузер не спрашивается', async () => {
         const calls = fakeGeolocation({ position: { lat: 41.8, lng: 44.9, accuracy: 30 } });
-        await renderApp(tiles, '');
+        await renderApp(tiles, '#l=O');
         expect(calls.current).toBe(0);
     });
 });
