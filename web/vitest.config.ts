@@ -92,6 +92,9 @@ export default mergeConfig(
                         // workers and 295 s with 3 (2026-12-29), and 10 caused timeouts. 3 is also the default on a CI
                         // runner with 4 cores
                         maxWorkers: 3,
+                        // Vitest runs projects of one group together and stops if their maxWorkers differ. Not visible on
+                        // a runner with 4 cores: there both are 3
+                        sequence: { groupOrder: 1 },
                         browser: {
                             enabled: true,
                             provider: playwright(),
