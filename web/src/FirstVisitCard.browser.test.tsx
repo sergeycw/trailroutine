@@ -21,7 +21,7 @@ afterEach(async () => {
     expect(tiles.external, 'requests past localhost and the tiles').toEqual([]);
 });
 
-const VIEW = '#m=14/41.695/44.785';
+const VIEW = '#m=14/41.695/44.785&l=O';
 const GPX = '<gpx><trk><trkseg><trkpt lat="41.69" lon="44.78"/><trkpt lat="41.70" lon="44.79"/></trkseg></trk></gpx>';
 const card = () => page.getByTestId('first-visit-card');
 const visit = (hash = VIEW, options = {}) =>
