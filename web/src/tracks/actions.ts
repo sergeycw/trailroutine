@@ -8,8 +8,9 @@ import type { AppStore } from '@/state/store';
 import type { TrackParams } from '@/state/sync';
 import { EmptyTrackError, type ExportedFile, exportGpxWithElevations, exportTrack, saveFile } from './export';
 import { boundsOf, wrapLng } from './geometry';
+import { withReadableName } from './import-name';
 import { prepareImport } from './import-result';
-import { loadFromUrl } from './import-url';
+import { loadFromUrl, matchTrackLink } from './import-url';
 import { loadTrackParam } from './links';
 import { type GeoData, geoData, keptTracks, type LatLng, type Track, type TrackColor, type Waypoint } from './model';
 import { parseGeoFile } from './parsers';
@@ -299,12 +300,18 @@ export function createTrackActions({
             load(
                 Promise.all(
                     files.map(async (file) => parseGeoFile(file.name, new Uint8Array(await file.arrayBuffer()))),
-                ).then((parsed) => parsed.flat()),
+                ).then((parsed) => parsed.flat().map(withReadableName)),
                 state().routeEdit === null,
             ),
         // from the search box: a result selection moves the map, so the view goes to the track
-        // (design search-track-links)
-        openUrl: (url: string) => load(loadFromUrl(url.trim(), sources), true),
+        // (design search-track-links). A direct link to a file gives the same name as the file from the disk; the names
+        // from the services and from the links of the old client (nktu, nktj) stay as they are
+        openUrl: (url: string) => {
+            const link = url.trim();
+            const loaded = loadFromUrl(link, sources);
+            const isFile = matchTrackLink(link)?.file;
+            return load(isFile ? loaded.then((data) => data.map(withReadableName)) : loaded, true);
+        },
         openTrackParams: (params: TrackParams, fitView: boolean) =>
             load(
                 Promise.all(params.map(([key, values]) => loadTrackParam(key, values, sources))).then((loaded) =>

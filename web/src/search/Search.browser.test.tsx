@@ -107,7 +107,7 @@ describe('Строка поиска', () => {
         await page.getByTestId('search-hint').getByRole('button', { name: 'Open file' }).click();
         expect(opened).toBe(1);
         await userEvent.upload(input, new File([GPX], 'walk.gpx'));
-        await expect.element(pageOf('walk.gpx')).toBeVisible();
+        await expect.element(pageOf('walk')).toBeVisible();
     });
 
     test('Горячая клавиша', async () => {
@@ -319,7 +319,7 @@ describe('Выбор ссылки на трек', () => {
         await render('', network.fetch);
         await searchField().fill('https://example.test/files/route.gpx');
         await options().first().click();
-        await expect.element(pageOf('route.gpx')).toBeVisible();
+        await expect.element(pageOf('route')).toBeVisible();
         // the page of the loaded track also asks the elevation API and Wikimedia Commons
         expect(network.requests.filter((url) => url.startsWith(config.corsProxyUrl))).toEqual([
             `${config.corsProxyUrl}https/example.test/files/route.gpx`,

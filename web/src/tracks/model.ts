@@ -69,6 +69,10 @@ export type GeoError = 'CORRUPT' | 'UNSUPPORTED' | 'NETWORK' | 'INVALID_URL' | (
 
 export interface GeoData extends TrackData {
     error?: GeoError;
+    // a meaningful name from the content of a GPX or KML file; `name` is the file name until import-name.ts changes it
+    nameInFile?: string;
+    // the real file name, if `name` is not it any more
+    fileName?: string;
 }
 
 export interface Track extends TrackData {

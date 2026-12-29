@@ -70,7 +70,7 @@ describe('First visit card', () => {
         await card().getByRole('button', { name: 'open a file' }).click();
         expect(opened).toBe(1);
         await userEvent.upload(input, new File([GPX], 'walk.gpx'));
-        await expect.element(page.getByTestId('route-page').getByRole('heading', { name: 'walk.gpx' })).toBeVisible();
+        await expect.element(page.getByTestId('route-page').getByRole('heading', { name: 'walk' })).toBeVisible();
         expect(card().query()).toBeNull();
     });
 });
