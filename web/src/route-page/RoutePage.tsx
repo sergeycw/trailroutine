@@ -1,4 +1,13 @@
-import { ArrowLeftIcon, DownloadIcon, EllipsisIcon, Maximize2Icon, PencilIcon, Share2Icon, XIcon } from 'lucide-react';
+import {
+    ArrowLeftIcon,
+    DownloadIcon,
+    EllipsisIcon,
+    LinkIcon,
+    Maximize2Icon,
+    PencilIcon,
+    Share2Icon,
+    XIcon,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { SaveBookmark, SaveRow } from '@/account/SaveOnPage';
 import { useBottomPanels } from '@/bottom-panels';
@@ -237,15 +246,15 @@ function Actions({ track, hasLines }: { track: Track; hasLines: boolean }) {
                 <DownloadIcon />
                 GPX
             </Button>
-            <LabelTooltip label="Share" side="bottom">
+            <LabelTooltip label={page.shareName} side="bottom">
                 <Button
                     variant="secondary"
                     size="icon"
-                    aria-label="Share"
+                    aria-label={page.shareName}
                     disabled={pending}
                     onClick={() => void page.share(track)}
                 >
-                    <Share2Icon />
+                    {page.sharesBySheet ? <Share2Icon /> : <LinkIcon />}
                 </Button>
             </LabelTooltip>
             {!received && <SaveBookmark track={track} />}

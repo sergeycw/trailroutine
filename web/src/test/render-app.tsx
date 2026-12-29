@@ -56,7 +56,7 @@ interface RenderOptions {
     routePage?: boolean;
     // the path of the address before the app starts, for example /r/<key>
     path?: string;
-    // the share sheet of the system; by default none, as in Chromium on a desktop
+    // the share sheet of the system; by default none, as on a computer
     shareSheet?: ComponentProps<typeof App>['shareSheet'];
     // the 3D view on the page of a route; by default none, as for a flat route
     planRouteView?: PlanRouteView;

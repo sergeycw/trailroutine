@@ -73,7 +73,7 @@
 
 #### Scenario: Copy link в клоне
 
-- **WHEN** пользователь клона нажимает «Share» на странице трека и открывает ссылку
+- **WHEN** пользователь клона нажимает «Copy link» на странице трека и открывает ссылку
 - **THEN** запросы `POST` и `GET /track/{key}` уходят на Worker клона, а не на `tracks.nakarte.me`
 
 #### Scenario: Ссылка nakarte.me с nktl

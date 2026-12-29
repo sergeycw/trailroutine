@@ -102,7 +102,7 @@ function RouteRow({ route, onRename }: RouteRowProps) {
                 <DropdownMenuContent align="end" className="w-auto">
                     <DropdownMenuItem onClick={() => onRename(route)}>Rename</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => void page.share(account.routeToShare(route))}>
-                        Share
+                        {page.shareName}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onClick={() => account.deleteRoute(route)}>

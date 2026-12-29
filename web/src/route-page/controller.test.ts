@@ -7,7 +7,7 @@ import { geoData, type Track, type TrackData } from '@/tracks/model';
 import { parseNktk, saveNktk } from '@/tracks/nktk';
 import type { RoutePhoto } from '@/tracks/photos';
 import { trackKey } from '@/tracks/share';
-import { createRoutePage, type ShareSheet } from './controller';
+import { createRoutePage, type ShareSheet, systemShareSheet } from './controller';
 import { shownPage } from './page';
 
 // The page, the address of the map (state/sync.ts) and the track actions together, over a window with a history
@@ -214,6 +214,27 @@ beforeEach(() => {
 afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+});
+
+describe('System share sheet', () => {
+    const browser = (share: unknown, coarse: boolean) => {
+        vi.stubGlobal('navigator', { share });
+        vi.stubGlobal('window', {
+            matchMedia: (query: string) => ({ matches: query === '(pointer: coarse)' && coarse }),
+        });
+    };
+
+    test('only a phone with a share sheet uses it', async () => {
+        const share = vi.fn(async () => {});
+        browser(share, false);
+        expect(systemShareSheet()).toBeNull();
+        browser(undefined, true);
+        expect(systemShareSheet()).toBeNull();
+        browser(share, true);
+        const data = { title: 'Omalo', url: 'https://app.test/r/key' };
+        await systemShareSheet()?.(data);
+        expect(share).toHaveBeenCalledWith(data);
+    });
 });
 
 describe('Address of the page', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
@@ -79,6 +79,35 @@ describe('Page opens', () => {
         await expect.element(button('Edit')).toBeVisible();
         await expect.element(editPanel()).not.toBeInTheDocument();
         expect(pathKey()).toBeDefined();
+    });
+
+    test('Download after a new track', async () => {
+        const { map } = await renderApp(tiles, '#m=12/42.39/45.6&l=O', { fetch: backend().fetch, tracksOpen: false });
+        await newTrack(map, [LINE[0], LINE[2]]);
+        expect(
+            editPanel()
+                .getByRole('button', { name: /save|download|gpx/i })
+                .query(),
+        ).toBeNull();
+        await finishEdit();
+        await expect.element(button('GPX')).toBeVisible();
+    });
+
+    test('Download after an edit', async () => {
+        const saved: string[] = [];
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+            saved.push(this.download);
+        });
+        try {
+            await openOwn(PLAIN);
+            await button('Edit').click();
+            await expect.element(editPanel()).toBeVisible();
+            await finishEdit();
+            await button('GPX').click();
+            await expect.poll(() => saved).toEqual([`${ROUTE.name}.gpx`]);
+        } finally {
+            vi.restoreAllMocks();
+        }
     });
 
     test('Restored tracks', async () => {

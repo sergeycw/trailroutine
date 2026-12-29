@@ -2,8 +2,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useTrackActions } from './actions-context';
 import type { Track } from './model';
 
-// Files of one track: menu items shared by the track menu in the list and the «Save track» menu of the editor. The link
-// of one route is only on its page (design route-page).
+// Files of one track in the track menu of the list. The link of one route is only on its page (design route-page).
 export function TrackExportItems({ track }: { track: Track }) {
     const actions = useTrackActions();
     return (

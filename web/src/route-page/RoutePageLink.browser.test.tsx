@@ -141,11 +141,23 @@ describe('Link of the page', () => {
         const writeClipboard = vi.fn(async (text: Promise<string>) => void (await text));
         const { fetch, stored } = backend();
         await openOwn(PLAIN, { fetch, writeClipboard });
-        await button('Share').click();
+        expect(button('Share').query()).toBeNull();
+        await button('Copy link').click();
         await expect.element(page.getByText('Link copied')).toBeVisible();
         const link = await writeClipboard.mock.calls[0][0];
         expect(link).toBe(`${location.origin}/r/${pathKey()}`);
         expect(stored.has(pathKey() ?? '')).toBe(true);
+    });
+
+    test('Share sheet', async () => {
+        const shareSheet = vi.fn(async () => {});
+        await openOwn(PLAIN, { shareSheet });
+        expect(button('Copy link').query()).toBeNull();
+        await button('Share').click();
+        await expect
+            .poll(() => shareSheet.mock.calls)
+            .toEqual([[{ title: ROUTE.name, url: `${location.origin}/r/${pathKey()}` }]]);
+        expect(page.getByText('Link copied').query()).toBeNull();
     });
 
     test('Unknown key', async () => {

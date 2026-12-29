@@ -28,8 +28,12 @@ class NoRoute extends Error {}
 
 export type ShareSheet = (data: { title: string; url: string }) => Promise<void>;
 
+// Only for a finger: browsers on a computer can have a share sheet too, but there one press must copy the link (the owner
+// 2026-12-29, design calm-editor-and-copy-link)
 export function systemShareSheet(): ShareSheet | null {
-    return typeof navigator.share === 'function' ? (data) => navigator.share(data) : null;
+    return typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches
+        ? (data) => navigator.share(data)
+        : null;
 }
 
 export interface RoutePageDeps {
@@ -41,7 +45,7 @@ export interface RoutePageDeps {
     window: PageWindow;
     origin: () => string;
     writeClipboard: (text: Promise<string>) => Promise<void>;
-    // the share sheet of the system; null where the browser has none
+    // the share sheet of the system; null: the link goes to the clipboard
     shareSheet: ShareSheet | null;
     // the tracks of the autosave are in the list
     restored: Promise<unknown>;
@@ -383,6 +387,9 @@ export function createRoutePage(deps: RoutePageDeps) {
         },
         // a promise: a saved route that is not on the map; null: its load failed and gave a notice
         share,
+        // each button that calls share() takes its name and its icon from here, so it says what the press does
+        shareName: shareSheet ? 'Share' : 'Copy link',
+        sharesBySheet: shareSheet !== null,
         // the first removal makes the found photos the choice of the author: from here they are in the link
         removePhoto(track: Track, photo: RoutePhoto) {
             const { foundPhotos } = state();

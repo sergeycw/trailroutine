@@ -1,7 +1,6 @@
-import { CheckIcon, DownloadIcon, LoaderCircleIcon, Redo2Icon, Undo2Icon, XIcon } from 'lucide-react';
+import { CheckIcon, Redo2Icon, Undo2Icon, XIcon } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { meters } from '@/elevation/format';
 import { useProfileAscent } from '@/elevation/profile-ascent';
@@ -10,7 +9,6 @@ import { useAppStore } from '@/state/context';
 import { useTrackActions } from '@/tracks/actions-context';
 import { ColorPicker } from '@/tracks/ColorPicker';
 import { formatLength, tracksLength } from '@/tracks/geometry';
-import { TrackExportItems } from '@/tracks/TrackExportItems';
 import { useRouteEditing } from './editing-context';
 import { formatDuration } from './format';
 import { routePending, routeStats } from './line';
@@ -19,9 +17,9 @@ import { TrackNameInput } from './TrackNameInput';
 
 // The line editor in the top row instead of the search (mock-up 4a, design polish-web-ui; before: a bar at the bottom
 // center, decision of the owner 2026-10-09): color palette, name field and track length, routing activity, Undo, Redo,
-// «Save track», the check mark «Finish editing» (name, color and export without an exit from editing: design
-// editor-name-share and editor-row-cleanup). A phone needs the check mark: it has no Escape. Below 640 px the row is two
-// lines (design phone-pass): the name with the numbers and the check mark, and under them the tools; in one line the
+// the check mark «Finish editing» (name and color without an exit from editing: design editor-name-share). There is no
+// download here, it comes after the edit (the owner 2026-12-29, design calm-editor-and-copy-link). A phone needs the
+// check mark: it has no Escape. Below 640 px the row is two lines (design phone-pass): the name with the numbers and the check mark, and under them the tools; in one line the
 // name and the numbers were cut. The hint for the Join and Shortcut choice is not here but at the point on the map, as
 // in the mock-up (ToolHintOnMap, design editor-hint-at-point).
 export function EditPanel() {
@@ -29,7 +27,6 @@ export function EditPanel() {
     const edit = useAppStore((state) => state.routeEdit);
     const track = useAppStore((state) => state.tracks.find((item) => item.id === state.routeEdit?.trackId));
     const tool = useAppStore((state) => state.lineTool);
-    const loading = useAppStore((state) => state.loadingTracks > 0);
     const activity = useAppStore((state) => state.routingActivity);
     const engineStatus = useSyncExternalStore(editing.subscribeEngine, editing.engineStatus);
     const actions = useTrackActions();
@@ -115,27 +112,6 @@ export function EditPanel() {
                             <Redo2Icon />
                         </Button>
                     </LabelTooltip>
-                    <DropdownMenu>
-                        <LabelTooltip label="Save track" side="bottom">
-                            <DropdownMenuTrigger
-                                render={
-                                    <Button
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        aria-label="Save track"
-                                        aria-busy={loading || undefined}
-                                    />
-                                }
-                            >
-                                {/* «Save as GPX» waits for the elevation API, and in the editor there is no Tracks button
-                            with a spinner (design trim-track-menus) */}
-                                {loading ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
-                            </DropdownMenuTrigger>
-                        </LabelTooltip>
-                        <DropdownMenuContent align="end" className="w-auto">
-                            <TrackExportItems track={track} />
-                        </DropdownMenuContent>
-                    </DropdownMenu>
                     {edit.isNew && !tool && (
                         <LabelTooltip label="Discard track" side="bottom">
                             <Button variant="ghost" size="icon-sm" aria-label="Discard track" onClick={discard}>

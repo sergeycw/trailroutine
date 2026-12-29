@@ -156,7 +156,7 @@ The `Tracks` panel SHALL show the tracks under the label «On the map» and the 
 
 ### Requirement: Actions with a saved route
 
-A route of the list SHALL have a menu with `Rename`, `Share` and `Delete from account`. `Share` SHALL load the saved route and give the link to its page: through the share sheet of the system where the browser has one, else to the clipboard. The link SHALL give a copy that later changes do not touch. The item SHALL NOT put the route on the map and SHALL NOT change the route in the account.
+A route of the list SHALL have a menu with `Rename`, the item of the link and `Delete from account`. The item of the link SHALL have the name and the action of the button on the page (`route-page`, «Share button»), and it SHALL load the saved route first. The link SHALL give a copy that later changes do not touch. The item SHALL NOT put the route on the map and SHALL NOT change the route in the account.
 
 #### Scenario: Rename
 
@@ -165,12 +165,12 @@ A route of the list SHALL have a menu with `Rename`, `Share` and `Delete from ac
 
 #### Scenario: Share a saved route
 
-- **WHEN** the user presses `Share` of a route, and the browser has no share sheet
+- **WHEN** the user presses `Copy link` of a route on a computer
 - **THEN** the clipboard has the short link `/r/<key>`, and the route does not appear on the map
 
 #### Scenario: A saved route does not load for sharing
 
-- **WHEN** the user presses `Share` of a route and there is no connection
+- **WHEN** the user presses the item of the link of a route and there is no connection
 - **THEN** a message says that the route is not loaded, and nothing is copied
 
 #### Scenario: Delete a route

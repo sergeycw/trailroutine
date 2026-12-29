@@ -111,9 +111,15 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
         // profile button and the bottom panels (--bottom-inset); clicks between the panels go to the map
         <div
             className={cn(
-                'pointer-events-none absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-5rem-var(--bottom-inset))] w-[min(30rem,calc(100vw-var(--button-column)))] flex-col items-start gap-2',
+                'pointer-events-none absolute top-3 left-3 z-10 flex max-h-[calc(100dvh-5rem-var(--bottom-inset))] flex-col items-start gap-2',
+                lineEdited
+                    ? 'w-fit min-w-[min(30rem,calc(100vw-var(--button-column)))] max-w-[calc(100vw-var(--button-column))]'
+                    : 'w-[min(30rem,calc(100vw-var(--button-column)))]',
+                // The row of the editor grows with the numbers of the route: at a fixed width the time was cut. The numbers
+                // go away while a leg waits for the router: 34rem has room for long numbers, so Undo does not move then
+                lineEdited && !measuring && 'min-w-[min(34rem,calc(100vw-var(--button-column)))]',
                 // the 44 px tools of the editor take the room of the track name
-                lineEdited && 'touch:w-[min(42rem,calc(100vw-var(--button-column)))]',
+                lineEdited && 'touch:min-w-[min(42rem,calc(100vw-var(--button-column)))]',
             )}
             data-testid="top-bar"
         >
