@@ -11,10 +11,10 @@ A small change needs 22–27 minutes from a ready pull request to production. Th
 - The deploy does not run the tests again when the mark for the same code exists. Without the mark it runs all the tests before the publication.
 - The deploy does not trust a mark from a fork.
 - After the publication, the check of production waits for the new version, not for a fixed 60 seconds.
-- In CI, a failed test of the app gets one retry.
+- In CI, a failed test of the app gets one retry. The browser tests use 3 workers.
 - The badge in `README.md` shows the deploy, because `check web` has no runs on `master`.
 
-Not in this change: the split of the largest test files (a separate pull request), the tests of the Workers, paid runners.
+Not in this change: the split of the largest test files (pull request 306), the tests of the Workers, paid runners.
 
 ## Capabilities
 

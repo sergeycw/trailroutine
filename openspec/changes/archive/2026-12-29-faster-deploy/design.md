@@ -38,7 +38,7 @@ The repository is public. A pull request from a fork can change `check-web.yml` 
 
 Vitest is in 4 shards, and each e2e project is in 2. Both projects took almost the same time, thus a split of only one gives nothing. In total there are 9 jobs. GitHub runs up to 20 jobs in parallel on the free plan, so a new push to a pull request cancels its previous run.
 
-Vitest divides the files by their number, not by their time. The largest files now make one shard longer than the others. The split of these files is a separate change.
+Vitest divides the files by their number, not by their time. Pull request 306 split the largest files, so no file decides the time of a shard. The browser tests use 3 workers: they share one Chromium with one GPU process, and 10 workers were only 4% faster than 3 and caused timeouts.
 
 ### The deploy does not run e2e on the exact published build
 
