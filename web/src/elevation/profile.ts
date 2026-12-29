@@ -300,6 +300,18 @@ export function gridValues(min: number, max: number): number[] {
     return Array.from({ length: count }, (_, i) => (first + i) * step);
 }
 
+// The marks of the distance scale, m: a round step with at least `spacing` px between the marks. Without the zero: the
+// start of the line is the left edge of the graph.
+export function distanceValues(total: number, width: number, spacing: number): number[] {
+    if (!(total > 0) || width < spacing) {
+        return [];
+    }
+    const least = (total * spacing) / width;
+    const power = 10 ** Math.floor(Math.log10(least));
+    const step = ([1, 2, 5].find((factor) => factor * power >= least) ?? 10) * power;
+    return Array.from({ length: Math.floor(total / step) }, (_, i) => (i + 1) * step);
+}
+
 // The point on the profile line at a fractional index: linear between the adjacent sample points
 // (setCursorPosition of the old client)
 export function pointAt(points: readonly LatLng[], index: number): LatLng {

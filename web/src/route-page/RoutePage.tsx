@@ -8,7 +8,7 @@ import {
     Share2Icon,
     XIcon,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { SaveBookmark, SaveRow } from '@/account/SaveOnPage';
 import { useBottomPanels } from '@/bottom-panels';
 import { ROUND_BUTTON } from '@/components/round-button';
@@ -43,11 +43,12 @@ import { RenameTrackDialog } from '@/tracks/TrackDialogs';
 import { DeleteItem, DistanceMarksItem, TrackEditItems } from '@/tracks/TrackMenuItems';
 import { useRoutePage } from './context';
 import { Description } from './Description';
-import { PAGE_WIDTH, useRootVariable, useSheet } from './layout';
+import { PAGE_GAP, PAGE_WIDTH, useRootVariable, useSheet } from './layout';
 import { PageSheet, type SheetPosition } from './PageSheet';
 import { isPageHidden, isReceived, usePageTrack } from './page';
 import { nearestOnLine } from './place';
 import { RoutePhotos } from './RoutePhotos';
+import { RouteTitle } from './RouteTitle';
 
 // The page of one route (spec route-page; design route-page): its numbers, photos, description, elevation profile and
 // points next to the live map. The author and a person with the link see the same page; a route that came by a link and
@@ -86,7 +87,8 @@ function Figures({ track, data }: { track: Track; data: ProfileData | null }) {
     const activity = routed ? getActivity(routeActivity(track.routes)) : null;
     return (
         <div className="flex shrink-0 flex-col gap-1" data-testid="route-figures">
-            <dl className="flex flex-wrap gap-x-6 gap-y-2">
+            {/* all four numbers take the full width, as the photos below them */}
+            <dl className="flex flex-wrap gap-x-6 gap-y-2 has-[>:nth-child(4)]:justify-between has-[>:nth-child(4)]:gap-x-3">
                 <Figure label="Length" value={`${pending ? '≈ ' : ''}${formatLength(tracksLength(track.segments))}`} />
                 <Figure label="Ascent" value={height(known?.ascent ?? routed?.ascent)} />
                 <Figure label="Descent" value={height(known?.descent ?? routed?.descent)} />
@@ -183,7 +185,7 @@ function LinkState({ track }: { track: Track }) {
     const tooBig = upload.state === 'tooBig';
     return (
         <div
-            className="flex min-h-9 shrink-0 items-center gap-2 rounded-sm bg-amber-500/15 py-1 pr-1 pl-3 text-sm"
+            className="-mx-2 flex min-h-9 shrink-0 items-center gap-2 rounded-sm bg-amber-500/15 py-1 pr-1 pl-2 text-sm"
             role="status"
         >
             <span className="min-w-0 flex-1">
@@ -205,7 +207,7 @@ function BackButton({ round }: { round?: boolean }) {
             <Button
                 variant="ghost"
                 size={round ? 'icon-lg' : 'icon'}
-                className={round ? `${ROUND_BUTTON} absolute top-3 left-3 z-20` : '-ml-1.5 shrink-0 rounded-full'}
+                className={round ? `${ROUND_BUTTON} absolute top-3 left-3 z-20` : 'shrink-0'}
                 aria-label="Back to the map"
                 onClick={page.close}
             >
@@ -215,6 +217,7 @@ function BackButton({ round }: { round?: boolean }) {
     );
 }
 
+// The row of actions. The panel and the sheet only give it a place: the set of the buttons changes here
 function Actions({ track, hasLines }: { track: Track; hasLines: boolean }) {
     const page = useRoutePage();
     const actions = useTrackActions();
@@ -243,7 +246,8 @@ function Actions({ track, hasLines }: { track: Track; hasLines: boolean }) {
                 </Button>
             )}
             <Button variant="secondary" onClick={() => void actions.saveGpx(track)}>
-                <DownloadIcon />
+                {/* buttons for a finger are wider, and the narrow page has no room for the icon */}
+                <DownloadIcon className="touch:hidden" />
                 GPX
             </Button>
             <LabelTooltip label={page.shareName} side="bottom">
@@ -312,24 +316,9 @@ function Content({
     const { photos, searching, few } = usePagePhotos(track);
     const hasLines = track.segments.some((points) => points.length > 1);
     const received = isReceived(track);
-    const heading = useRef<HTMLHeadingElement>(null);
-    // the button or the row that opened the page is not on the screen any more: a keyboard goes on from the page
-    useEffect(() => heading.current?.focus({ preventScroll: true }), []);
     return (
         <>
-            <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
-                <div className="flex min-w-48 flex-1 items-center gap-1.5">
-                    {!sheet && <BackButton />}
-                    <h2
-                        ref={heading}
-                        tabIndex={-1}
-                        className="min-w-0 flex-1 break-words font-heading font-medium text-xl leading-tight outline-none"
-                    >
-                        {track.name}
-                    </h2>
-                </div>
-                {!sheet && <Actions track={track} hasLines={hasLines} />}
-            </div>
+            <RouteTitle name={track.name} />
             <LinkState track={track} />
             <SaveRow track={track} />
             {hasLines && <Figures track={track} data={data} />}
@@ -337,7 +326,6 @@ function Content({
             <RoutePhotos
                 photos={photos}
                 searching={searching}
-                sheet={sheet}
                 data={data}
                 onShowPoint={onShowPoint}
                 onRemove={received ? undefined : (photo) => page.removePhoto(track, photo)}
@@ -348,12 +336,12 @@ function Content({
                     segments={track.segments}
                     color={trackColor(track.color)}
                     name={track.name}
-                    className={sheet ? 'h-50' : 'aspect-2/1'}
+                    className="-mx-2 aspect-2/1"
                 />
             )}
             <Description track={track} editable={!received} />
             {hasLines && (
-                <div className="flex h-52 shrink-0 flex-col">
+                <div className="flex h-44 shrink-0 flex-col">
                     <ProfileBody data={data} />
                 </div>
             )}
@@ -362,17 +350,21 @@ function Content({
     );
 }
 
-function Column({ children }: { children: ReactNode }) {
-    // the scale, the attribution and the panorama stand to the right of the page (index.css)
-    useRootVariable('--page-inset', PAGE_WIDTH);
+// header: the row that stays in its place while the page scrolls
+function Panel({ header, children }: { header?: ReactNode; children: ReactNode }) {
+    // the scale, the attribution and the panorama stand to the right of the page with their own margins (index.css)
+    useRootVariable('--page-inset', `calc(${PAGE_WIDTH} + ${PAGE_GAP}px)`);
     return (
         <aside
             aria-label="Route"
             data-testid="route-page"
-            className="absolute inset-y-0 left-0 z-20 flex flex-col gap-4 overflow-y-auto overscroll-contain bg-background p-4 shadow-lg"
+            className="glass absolute top-3 left-3 z-20 flex max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-lg [--glass:var(--glass-dense)]"
             style={{ width: PAGE_WIDTH }}
         >
-            {children}
+            {header && <div className="flex shrink-0 items-center justify-between gap-1.5 px-2 pt-2">{header}</div>}
+            <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-2.5 pb-3.5">
+                {children}
+            </div>
         </aside>
     );
 }
@@ -439,7 +431,13 @@ function TrackPage({ track }: { track: Track }) {
     };
     const content = <Content track={track} sheet={sheet} onShowPoint={onShowPoint} />;
     if (!sheet) {
-        return <Column>{content}</Column>;
+        const header = (
+            <>
+                <BackButton />
+                <Actions track={track} hasLines={hasLines} />
+            </>
+        );
+        return <Panel header={header}>{content}</Panel>;
     }
     // a phone has no place for the sheet and the panorama together
     if (panorama) {
@@ -479,7 +477,7 @@ function LinkStatePage({ link }: { link: LinkPage }) {
     const page = useRoutePage();
     const sheet = useSheet();
     const content = (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center" role="status">
+        <div className="flex flex-col items-center justify-center gap-4 py-8 text-center" role="status">
             <p className={link.state === 'loading' ? 'text-muted-foreground text-sm' : 'font-heading text-xl'}>
                 {LINK_TEXTS[link.state]}
             </p>
@@ -492,7 +490,7 @@ function LinkStatePage({ link }: { link: LinkPage }) {
         </div>
     );
     if (!sheet) {
-        return <Column>{content}</Column>;
+        return <Panel>{content}</Panel>;
     }
     return (
         <PageSheet position="half" onPosition={() => {}} onFullMap={page.close}>
