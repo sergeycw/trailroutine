@@ -22,8 +22,9 @@ import { type AppState, type AppStore, createAppStore, savedSelection } from './
 // view direction come in series), and l=, r= of the search placemark and the Street View mode in n2= (immediately)
 // through history.replaceState: it does not send hashchange, so there is no loop; hashchange (the user edits the
 // address) moves the map and switches the layers. Track parameters (nktk, nktl, nktu, nktp, nktj) are read at start and
-// on hashchange and immediately removed from the address, as bindHashStateReadOnly of the old client does; App loads
-// them (design add-web-tracks, «Стор»).
+// on hashchange and removed from the address, as bindHashStateReadOnly of the old client does; App loads them (design
+// add-web-tracks, «Стор»). During the request of a link they are back in the address: a reload must not lose the link
+// (design card-for-own-routes).
 
 export interface AddressWindow {
     location: { hash: string; pathname: string; search: string };
@@ -125,7 +126,7 @@ export function bindAppStore(
         win.history.replaceState(win.history.state ?? null, '', url);
     }
 
-    // track parameters from the address, and immediately out of it; empty ones (`nktk` without `=`) are removed too
+    // track parameters from the address, and out of it (a request puts them back, see hold); empty ones (`nktk` without `=`) are removed too
     function takeTrackParams(): TrackParams {
         let params = parseHash(win.location.hash);
         const found: TrackParams = [];
