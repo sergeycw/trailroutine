@@ -80,6 +80,25 @@ describe('Профиль высот трека и отрезка', () => {
     });
 });
 
+describe('Distance scale of the elevation profile', () => {
+    test('Distance scale', async () => {
+        await render(trackLink('Walk', [SOUTH, NORTH]));
+        await openTrackProfile('Walk');
+        const marks = page.getByTestId('profile-distance');
+        await expect.poll(() => marks.elements().length).toBeGreaterThan(1);
+        const texts = marks.elements().map((element) => element.textContent ?? '');
+        expect(texts.filter((text) => text.endsWith(' km'))).toEqual([texts.at(-1)]);
+        const values = texts.map(Number.parseFloat);
+        for (const [i, value] of values.entries()) {
+            expect(value).toBeCloseTo(values[0] * (i + 1), 6);
+        }
+        const boxes = marks.elements().map((element) => element.getBoundingClientRect());
+        for (let i = 1; i < boxes.length; i++) {
+            expect(boxes[i].left).toBeGreaterThan(boxes[i - 1].right);
+        }
+    });
+});
+
 describe('Кнопка профиля высот', () => {
     test('Открыть профиль кнопкой', async () => {
         const { map } = await render(trackLink('Walk', [SOUTH]));

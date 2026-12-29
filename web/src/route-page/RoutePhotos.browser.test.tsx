@@ -155,15 +155,15 @@ const view = () => routePage().getByRole('img', { name: `3D view of ${ROUTE.name
 
 describe('3D view of a route', () => {
     test('Route without photos', async () => {
-        for (const [width, height, size] of [
-            [1280, 720, 0.5],
-            [390, 844, null],
+        for (const [width, height] of [
+            [1280, 720],
+            [390, 844],
         ] as const) {
             await page.viewport(width, height);
             await openLink(ROUTE, found([]), planned());
             await expect.element(view()).toBeVisible();
             const box = view().element().getBoundingClientRect();
-            expect(box.height).toBeCloseTo(size ? box.width * size : 200, 0);
+            expect(box.height).toBeCloseTo(box.width / 2, 0);
             await cleanup();
         }
     });
@@ -310,6 +310,26 @@ describe('Photos of a received route', () => {
         expect(viewerButton('Remove photo').query()).toBeNull();
         await viewerButton('Close').click();
         await expect.poll(() => viewer().query()).toBeNull();
+    });
+
+    test('Many photos', async () => {
+        const many = [...PHOTOS, ...PHOTOS.map((photo) => ({ ...photo, file: photo.file.replace('.jpg', ' 2.jpg') }))];
+        for (const [width, height] of [
+            [1280, 720],
+            [390, 844],
+        ] as const) {
+            await cleanup();
+            await page.viewport(width, height);
+            await openLink({ ...ROUTE, photos: many });
+            await expect.element(row()).toBeVisible();
+            const buttons = row().getByRole('button');
+            expect(buttons.all()).toHaveLength(5);
+            const [first, second] = buttons.elements().map((element) => element.getBoundingClientRect());
+            expect(first.height).toBeGreaterThan(second.height * 1.9);
+            await expect.element(buttons.nth(4)).toHaveTextContent('+3');
+            await buttons.nth(4).click();
+            await expect.element(viewer().getByText('5 / 8')).toBeVisible();
+        }
     });
 
     test('Place of a photo', async () => {

@@ -3,6 +3,7 @@ import { distance } from '@/tracks/geometry';
 import { cursorInfo } from './format';
 import {
     distanceAt,
+    distanceValues,
     elevationAt,
     gridValues,
     indexAtDistance,
@@ -150,6 +151,25 @@ describe('gridValues', () => {
         expect(gridValues(100, 200)).toEqual([100, 150, 200]);
         expect(gridValues(1230, 2080)).toEqual([1000, 1500, 2000, 2500]);
         expect(gridValues(100, 100)).toEqual([100, 101, 102]);
+    });
+});
+
+describe('distanceValues', () => {
+    it('Distance scale: round steps, no zero, room for each label', () => {
+        expect(distanceValues(2000, 400, 48)).toEqual([500, 1000, 1500, 2000]);
+        expect(distanceValues(23_400, 400, 48)).toEqual([5000, 10_000, 15_000, 20_000]);
+        expect(distanceValues(900, 400, 48)).toEqual([200, 400, 600, 800]);
+        for (const total of [130, 1999, 17_300, 312_000]) {
+            const values = distanceValues(total, 380, 48);
+            expect(values.length).toBeGreaterThan(1);
+            expect((values[0] / total) * 380).toBeGreaterThanOrEqual(48);
+            expect(values.at(-1)).toBeLessThanOrEqual(total);
+        }
+    });
+
+    it('no scale without a length or without room', () => {
+        expect(distanceValues(0, 400, 48)).toEqual([]);
+        expect(distanceValues(2000, 40, 48)).toEqual([]);
     });
 });
 
