@@ -2,6 +2,7 @@
 
 - [x] 1.1 Remove the menu «Save track» from `EditPanel.tsx`; keep `TrackExportItems.tsx`
 - [x] 1.2 Tests in `RoutePage.browser.test.tsx`: «Download after a new track», «Download after an edit»; remove the tests of the menu
+- [x] 1.3 The row on a computer has room for long numbers (`TopBar.tsx`), test «Name and numbers on a computer»
 
 ## 2. Button of the link
 

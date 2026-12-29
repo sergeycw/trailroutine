@@ -14,6 +14,15 @@ The editor row SHALL have no download of the track. After the end of an edit, th
 - **WHEN** the user edits a track that existed before, presses «Finish editing» and then `GPX`
 - **THEN** the browser saves `<name of the track>.gpx`
 
+### Requirement: Editor row on a computer
+
+In a window 640 px wide or wider, the editor row SHALL show the length, the ascent and the time without a cut: it grows with them up to the column of the map buttons, and only the track name SHALL be cut. The buttons of the row SHALL NOT move when the numbers of the router come or go.
+
+#### Scenario: Name and numbers on a computer
+
+- **WHEN** a track with 10712 m of ascent and 48 h 40 min is in edit in a window 1024 px wide, and its name is longer than the row
+- **THEN** the numbers are visible without a cut, and the row ends before the column of the map buttons
+
 ## MODIFIED Requirements
 
 ### Requirement: Editor row on a narrow screen
