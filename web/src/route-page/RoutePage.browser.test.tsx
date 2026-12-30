@@ -63,7 +63,7 @@ describe('Page opens', () => {
         await expect.element(routePage().getByText(/Take water\./)).toBeVisible();
         await expect.element(button('GPX')).toBeVisible();
         // the route is in the list already
-        expect(button('Save').query()).toBeNull();
+        expect(button('Add to tracks').query()).toBeNull();
         expect(trackCard().query()).toBeNull();
         expect(pathKey()).toBe(trackKey(saveNktk(ROUTE)));
     });

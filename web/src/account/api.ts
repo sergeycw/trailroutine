@@ -41,8 +41,8 @@ export const MAX_NAME_LENGTH = 255;
 export const MAX_NKTK_LENGTH = 1_900_000;
 export const MAX_OUTLINE_LENGTH = 1000;
 
-// A save of a large route on a slow phone network needs time; without a limit a dead connection would keep the
-// bookmark in the waiting state for minutes
+// A save of a large route on a slow phone network needs time; without a limit a dead connection would keep
+// «Save» in the waiting state for minutes
 const TIMEOUT = 45_000;
 
 export interface SavedRoute {

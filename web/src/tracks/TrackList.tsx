@@ -9,9 +9,8 @@ import {
     LoaderCircleIcon,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { AccountRow } from '@/account/AccountRow';
+import { AccountEntry } from '@/account/AccountEntry';
 import { useAccountState } from '@/account/context';
-import { isInAccount } from '@/account/controller';
 import { useInAccount } from '@/account/SaveInCard';
 import { PRESSED, ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
@@ -148,9 +147,8 @@ export function TrackList() {
     const allTracks = useAppStore((state) => state.tracks);
     const tracks = useMemo(() => keptTracks(allTracks), [allTracks]);
     const inBrowser = useAppStore((state) => state.tracksSaved);
-    // the text is about the tracks that are nowhere else
-    const allInAccount = useAccountState((state) => tracks.every((track) => isInAccount(track, state)));
-    const saved = inBrowser && !(tracks.length > 0 && allInAccount);
+    // with an account, the bookmarks of the rows show which tracks are saved
+    const signedOut = useAccountState((state) => state.status === 'out');
     const [renaming, setRenaming] = useState<Track | null>(null);
     // follows the checkboxes, not the last press of the eye button: one checkbox can change at any time
     const anyVisible = tracks.some((track) => track.visible);
@@ -163,7 +161,7 @@ export function TrackList() {
             className="pointer-events-auto w-full gap-1 rounded-lg py-1.5 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
             data-testid="track-list"
         >
-            <div className="flex items-center gap-1 px-1.5">
+            <div className="flex items-center gap-1 max-sm:gap-0 px-1.5">
                 <RoutingButton />
                 <LabelTooltip label="Open file" side="bottom">
                     <Button
@@ -191,6 +189,8 @@ export function TrackList() {
                         <Button
                             variant="ghost"
                             size="icon-sm"
+                            // phones narrower than 390 px have no room for it next to «Saved 128»: there it is in the menu
+                            className="max-[24.375rem]:hidden"
                             aria-label={visibilityLabel}
                             onClick={() => actions.setAllVisible(!anyVisible)}
                         >
@@ -198,17 +198,26 @@ export function TrackList() {
                         </Button>
                     </LabelTooltip>
                 )}
+                <div className="ml-auto">
+                    <AccountEntry />
+                </div>
                 <DropdownMenu>
                     <LabelTooltip label="Menu" side="bottom">
                         <DropdownMenuTrigger
-                            render={
-                                <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Tracks menu" />
-                            }
+                            render={<Button variant="ghost" size="icon-sm" aria-label="Tracks menu" />}
                         >
                             <EllipsisIcon />
                         </DropdownMenuTrigger>
                     </LabelTooltip>
                     <DropdownMenuContent align="end" className="w-auto">
+                        {tracks.length > 0 && (
+                            <DropdownMenuItem
+                                className="min-[24.375rem]:hidden"
+                                onClick={() => actions.setAllVisible(!anyVisible)}
+                            >
+                                {visibilityLabel}
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onClick={actions.copyAllLink}>Copy link for all tracks</DropdownMenuItem>
                         <DropdownMenuItem onClick={actions.copyVisibleLink}>
                             Copy link for visible tracks
@@ -248,7 +257,7 @@ export function TrackList() {
             )}
             {/* nothing else says where the tracks live: they do not go to another browser or device by themselves
                 (design selected-track-card) */}
-            {saved && (
+            {inBrowser && signedOut && (
                 <p
                     className="px-3 pt-0.5 pb-0.5 text-muted-foreground text-xs"
                     title="Tracks stay in this browser. To take a track to another device, share a link or save a file"
@@ -257,7 +266,6 @@ export function TrackList() {
                     Only in this browser
                 </p>
             )}
-            <AccountRow />
             {renaming && <RenameTrackDialog track={renaming} onClose={() => setRenaming(null)} />}
         </Card>
     );

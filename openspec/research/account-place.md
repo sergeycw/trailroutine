@@ -5,7 +5,7 @@ Research of 2026-12-30. A tester gave two comments, and the owner agrees with bo
 1. The row `Save to your account` under the track list looks strange and takes much space.
 2. It is not clear how to save a route to the account.
 
-Status: the owner has not decided yet. Marks: **[owner]** is a decision of the owner, **[agent]** is a proposal or a judgement of the agent. The present look comes from [my-routes](my-routes.md) (variant D, 2026-12-25). This document judges that decision again, with the comments of a real person.
+Status: done. The owner selected flow A on 2026-12-30, see [Decision](#decision-of-the-owner). «Now» and «present» in this document are the state before that change. Marks: **[owner]** is a decision of the owner, **[agent]** is a proposal or a judgement of the agent. The present look comes from [my-routes](my-routes.md) (variant D, 2026-12-25). This document judges that decision again, with the comments of a real person.
 
 Fixed limits **[owner]**: the interface is clean and the map gets the maximum space. Sign-in is optional, and there is no request to the account service before it. Old links, tracks in the browser and saved routes continue to work. `Share route` is a separate action and needs no account.
 
@@ -139,7 +139,18 @@ Do not do these things:
 
 Weak points of this recommendation: we did not test the flows with people. One tester is a small sample. The light `Save` can still be too quiet; the test is to ask two or three new persons to keep a route.
 
-## Questions for the owner
+## Decision of the owner
+
+The change is [save-button-with-a-word](../changes/archive/2026-12-30-save-button-with-a-word/design.md).
+
+- Flow A **[owner]**.
+- Edits: the button `Save changes`, and `Save as new route` in the menus. No automatic save **[owner]**.
+- The page of a route from a link: `Add to tracks` **[owner]**.
+- A press on `Saved` does nothing, and the saved routes open after `Sign in` **[agent]**.
+
+Different from the text of flow A: `Save as new route` shows only for a route with edits, and the menu of the card has no `Save to account`, because the button is next to it. The header with `Saved 128` does not fit below 390 px, so there the eye is in `Tracks menu`.
+
+## Questions that the owner got
 
 1. **Which flow?** A (S, recommended). B (M, longer panel). C (M, a permanent button on the map). D (L, new rules for data).
 2. **Where is `Save as new` when a route has edits?** In the menu `...` (recommended: no second row, but it is easier to overwrite the original). Or keep the amber row with both buttons (one more row in the card, both choices visible).

@@ -4,7 +4,16 @@ import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import { config } from '@/config';
 import mapyczJson from '@/search/fixtures/mapycz-mtatsminda.json';
-import { app, bookmark, button, openMapTracks, setupAccount, signedInService, withTrack } from '@/test/account-app';
+import {
+    app,
+    button,
+    openMapTracks,
+    saveButton,
+    savedMark,
+    setupAccount,
+    signedInService,
+    withTrack,
+} from '@/test/account-app';
 import { type FakeAccount, fakeAccount } from '@/test/fake-account';
 import { heatmapButton } from '@/test/layer-switcher';
 import { click, editTrack, newTrack, routePage, trackCard } from '@/test/map-events';
@@ -88,8 +97,8 @@ describe('Path of a route', () => {
     test('Save of a route', async () => {
         const service = signedInService();
         await app(service, { ...withTrack, signedIn: true, statisticsOrigin: config.siteOrigin });
-        await bookmark().click();
-        await expect.element(bookmark()).toHaveAttribute('data-saved');
+        await saveButton().click();
+        await expect.element(savedMark()).toBeVisible();
         await expect.poll(() => counted(service)).toContain('route-saved');
         expect(service.statistics.filter(({ path }) => path === '/statistics/account').at(-1)?.events).toEqual([
             'route-saved',
@@ -150,7 +159,7 @@ describe('Features', () => {
         const service = fakeAccount();
         await app(service, { statisticsOrigin: config.siteOrigin });
         await openMapTracks();
-        await page.getByTestId('account-row').getByRole('button', { name: 'Sign in' }).click();
+        await button('Sign in').click();
         await expect.poll(() => counted(service)).toEqual(['sign-in-opened']);
         expect(service.statistics.every(({ path }) => path === '/statistics')).toBe(true);
     });

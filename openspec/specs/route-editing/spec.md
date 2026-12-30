@@ -615,7 +615,7 @@ The numbers of a routed leg SHALL stay in the route markup: they SHALL survive a
 #### Scenario: Numbers in a link
 
 - **WHEN** a routed track with numbers is opened by its link
-- **THEN** the page of the route shows the same time, and after `Save` the card shows the same ascent and descent
+- **THEN** the page of the route shows the same time, and after `Add to tracks` the card shows the same ascent and descent
 
 #### Scenario: Link without numbers
 

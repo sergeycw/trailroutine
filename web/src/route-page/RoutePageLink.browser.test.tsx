@@ -40,9 +40,9 @@ describe('Received routes', () => {
     test('Received route', async () => {
         await open([ROUTE]);
         await expect.element(heading(ROUTE.name)).toBeVisible();
-        await expect.element(button('Save')).toBeVisible();
+        await expect.element(button('Add to tracks')).toBeVisible();
         await expect.element(button('GPX')).toBeVisible();
-        expect(page.getByTestId('save-bookmark').query()).toBeNull();
+        expect(page.getByTestId('save-route').query()).toBeNull();
         await expect.element(routePage().getByText(/Steep at the start\./)).toBeVisible();
         // a link and the text of the author are not for a change here
         for (const name of ['Share', 'Copy link', 'More', 'Edit', 'Add a description']) {
@@ -51,12 +51,12 @@ describe('Received routes', () => {
         expect(routePage().getByRole('textbox').query()).toBeNull();
     });
 
-    test('Save a received route', async () => {
+    test('Add a received route', async () => {
         const autosave = memoryAutosave();
         await open([ROUTE], { autosave });
         await expect.element(heading(ROUTE.name)).toBeVisible();
         expect(JSON.stringify(await autosave.load()) ?? '').not.toContain('Dartlo');
-        await button('Save').click();
+        await button('Add to tracks').click();
         await expect.element(cardOf(ROUTE.name)).toBeVisible();
         await expect.element(routePage()).not.toBeInTheDocument();
         await expect.poll(() => location.hash).toMatch(/m=/);
@@ -66,7 +66,7 @@ describe('Received routes', () => {
         await expect.element(row(ROUTE.name)).toBeVisible();
     });
 
-    test('Close without a save', async () => {
+    test('Close without an add', async () => {
         const autosave = memoryAutosave();
         const { map } = await open([ROUTE], { autosave });
         await expect.element(heading(ROUTE.name)).toBeVisible();
@@ -75,9 +75,9 @@ describe('Received routes', () => {
         expect(trackCard().query()).toBeNull();
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(0);
         await expect.element(page.getByRole('button', { name: 'Tracks', exact: true })).toBeVisible();
-        await expect.element(page.getByText('Route not saved')).toBeVisible();
+        await expect.element(page.getByText('Route not added')).toBeVisible();
         expect(JSON.stringify(await autosave.load()) ?? '').not.toContain('Dartlo');
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.getByRole('button', { name: 'Add', exact: true }).click();
         await expect.element(cardOf(ROUTE.name)).toBeVisible();
         expect(routePage().query()).toBeNull();
         await expect.poll(async () => JSON.stringify(await autosave.load())).toContain('Dartlo');
@@ -93,7 +93,7 @@ describe('Description', () => {
 });
 
 describe('Link of the page', () => {
-    test('Reload before a save', async () => {
+    test('Reload before an add', async () => {
         const autosave = memoryAutosave();
         const mine = { ...PLAIN, name: 'Mine' };
         await openOwn(mine, { autosave });

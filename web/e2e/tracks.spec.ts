@@ -55,7 +55,7 @@ test.describe('page of a route in the browser history', () => {
     // the fixture must not go back to the map after the reload
     test.use({ tracksOpen: false });
 
-    test('Reload before a save', async ({ page, network }) => {
+    test('Reload before an add', async ({ page, network }) => {
         network.storage.set(paramOf('nktl'), TBILISI);
         await page.goto('./#m=12/41.7/44.8&l=O');
         await page.goto(`./#m=12/41.7/44.8&l=O&nktl=${paramOf('nktl')}`);
@@ -65,9 +65,9 @@ test.describe('page of a route in the browser history', () => {
         await page.reload();
         await expect(routePage(page)).toBeVisible();
         await page.reload();
-        const save = routePage(page).getByRole('button', { name: 'Save', exact: true });
-        await expect(save).toBeVisible();
-        await save.click();
+        const add = routePage(page).getByRole('button', { name: 'Add to tracks' });
+        await expect(add).toBeVisible();
+        await add.click();
         await expect(trackCard(page).getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
         // the address is the map now, and the reload opens no page
         await expect.poll(() => new URL(page.url()).pathname).toBe('/');
@@ -79,14 +79,14 @@ test.describe('page of a route in the browser history', () => {
         await expect(routePage(page)).toHaveCount(0);
     });
 
-    test('Close without a save', async ({ page, network }) => {
+    test('Close without an add', async ({ page, network }) => {
         network.storage.set(paramOf('nktl'), TBILISI);
         await page.goto(`./#m=12/41.7/44.8&l=O&nktl=${paramOf('nktl')}`);
         await expect(routePage(page)).toBeVisible();
         await page.getByRole('button', { name: 'Back to the map' }).click();
-        await expect(page.getByText('Route not saved')).toBeVisible();
+        await expect(page.getByText('Route not added')).toBeVisible();
         await expect(trackCard(page)).toHaveCount(0);
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.getByRole('button', { name: 'Add', exact: true }).click();
         await expect(trackCard(page).getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
     });
 });

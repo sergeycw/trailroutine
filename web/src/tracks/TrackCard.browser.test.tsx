@@ -174,7 +174,7 @@ describe('Loaded track is selected', () => {
         await renderApp(tiles, `${VIEW}&nktk=${link('Kazbek', [WEST])}`, { routePage: true, tracksOpen: false });
         await expect.element(pageOf('Kazbek')).toBeVisible();
         expect(trackCard().query()).toBeNull();
-        await routePage().getByRole('button', { name: 'Save', exact: true }).click();
+        await routePage().getByRole('button', { name: 'Add to tracks' }).click();
         await expect.element(cardOf('Kazbek')).toBeVisible();
         await expect.element(cardStats()).toHaveTextContent('1.00 km');
         expect(routePage().query()).toBeNull();
@@ -238,13 +238,13 @@ describe('Track card', () => {
         await page.viewport(1280, 720);
         try {
             await renderApp(tiles, `${VIEW}&nktk=${link('Climb', [WEST])}`, { fetch: elevations });
-            await expect
-                .poll(names)
-                .toEqual(['Save to your account', 'Close', 'Edit', 'Profile', 'GPX', 'Share', 'More', 'Delete']);
+            await expect.poll(names).toEqual(['Save', 'Close', 'Edit', 'Profile', 'GPX', 'Share', 'More', 'Delete']);
             const menu = await menuNames();
             expect(menu).toContain('Rename');
             expect(menu).not.toContain('Route page');
             expect(menu).not.toContain('Delete');
+            // only an edited route of the account has a second save
+            expect(menu).not.toContain('Save as new route');
             await userEvent.keyboard('{Escape}');
             const profile = trackCard().getByRole('button', { name: 'Profile' });
             await profile.click();
@@ -265,9 +265,7 @@ describe('Track card', () => {
                 fetch: elevations,
                 shareSheet: async () => {},
             });
-            await expect
-                .poll(names)
-                .toEqual(['Save to your account', 'Close', 'Edit', 'Profile', 'GPX', 'Share', 'More', 'Delete']);
+            await expect.poll(names).toEqual(['Save', 'Close', 'Edit', 'Profile', 'GPX', 'Share', 'More', 'Delete']);
             // one row
             const middles = ['Edit', 'Profile', 'GPX', 'Share', 'More', 'Delete'].map((name) => {
                 const box = trackCard().getByRole('button', { name, exact: true }).element().getBoundingClientRect();

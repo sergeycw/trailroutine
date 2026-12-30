@@ -281,12 +281,12 @@ export function routePage(page: Page) {
     return page.getByRole('complementary', { name: 'Route', exact: true });
 }
 
-// A route of a link stays in the list only after «Save»; the page of a saved route has no such button
+// A route of a link stays in the list only after «Add to tracks»; the page of a saved route has no such button
 async function wayToMap(page: Page) {
-    // a page that still loads has no «Save» yet, and its close button drops the route
+    // a page that still loads has no «Add to tracks» yet, and its close button drops the route
     await expect(routePage(page).getByText('Loading the route…')).toHaveCount(0);
-    const save = routePage(page).getByRole('button', { name: 'Save', exact: true });
-    return (await save.count()) ? save : page.getByRole('button', { name: 'Back to the map' });
+    const add = routePage(page).getByRole('button', { name: 'Add to tracks' });
+    return (await add.count()) ? add : page.getByRole('button', { name: 'Back to the map' });
 }
 
 export function trackCard(page: Page) {
@@ -294,7 +294,7 @@ export function trackCard(page: Page) {
 }
 
 // One route in the address opens its page in the place of the top bar (src/route-page): the tests that check the list
-// or the map wait for the page and save the route first
+// or the map wait for the page and add the route first
 export async function backToMap(page: Page) {
     await expect(routePage(page)).toBeVisible();
     await (await wayToMap(page)).click();

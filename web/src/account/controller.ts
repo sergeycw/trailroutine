@@ -224,7 +224,8 @@ export function createAccount(deps: AccountDeps) {
             set({ dialog: { kind: 'close' } });
             return;
         }
-        store.getState().setTracksPanel('tracks');
+        // the user signed in for the saved routes: signedIn loads them
+        store.getState().setTracksPanel('saved');
     }
 
     function routed(trackId: string): Promise<Track | undefined> {
@@ -324,7 +325,7 @@ export function createAccount(deps: AccountDeps) {
             }
             // an edit during the request is an unsaved change after it
             const nktk = routeString(track);
-            // the row «Unsaved changes» goes away, and this is enough: a notice is for a route that is new in the list
+            // «Save changes» becomes «Saved», and this is enough: a notice is for a route that is new in the list
             const update = !asNew && isInAccount(track, state());
             const route = await send(track, asNew);
             if (asked !== epoch) {

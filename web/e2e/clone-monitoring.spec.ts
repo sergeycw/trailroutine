@@ -40,7 +40,7 @@ test.describe('Ошибки в браузере пользователей', () 
         const route = network.account.addRoute({ name: 'Mtatsminda', nktk: TBILISI });
         await page.addInitScript(() => localStorage.setItem('nakarte-web:account', '1'));
         await page.goto('./#m=15/41.692/44.788');
-        await page.getByTestId('account-row').getByRole('button').click();
+        await page.getByRole('button', { name: 'Saved 1', exact: true }).click();
         await page.getByRole('button', { name: 'Account', exact: true }).click();
         await expect(page.getByText(email)).toBeVisible();
         await page.keyboard.press('Escape');
