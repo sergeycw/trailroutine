@@ -8,6 +8,7 @@ import {cleanUp} from './cleanup.js';
 import {clientKey} from './client.js';
 import {closeAccount, endSessions} from './closing.js';
 import {sendCodeEmail} from './email.js';
+import {logGoogleStep, returnResult} from './google-log.js';
 import {takeEmail} from './quota.js';
 import {
     addRoute,
@@ -62,7 +63,8 @@ function done() {
 }
 
 // The requests of the app that Better Auth answers. body() builds the body for it from the known fields, null means a
-// wrong request; answer() builds the answer: Better Auth puts the session key into its own.
+// wrong request; answer() builds the answer: Better Auth puts the session key into its own. succeeded() runs before a
+// good answer.
 const LIBRARY_OPERATIONS = {
     'POST /auth/sign-in/social': {
         body(input, env) {
@@ -71,6 +73,7 @@ const LIBRARY_OPERATIONS = {
             return callbackURL && errorCallbackURL ? {provider: 'google', callbackURL, errorCallbackURL} : null;
         },
         refuse: async (env) => (googleReady(env) ? null : 'GOOGLE_UNAVAILABLE'),
+        succeeded: () => logGoogleStep('started'),
         answer: (data) => ({url: data.url}),
     },
     'POST /auth/email-otp/send-verification-otp': {
@@ -244,6 +247,7 @@ async function callLibrary(env, request, operation, client) {
     if (operation.sendsEmail && !emailSent) {
         return fail(env, 503, 'EMAIL_UNAVAILABLE');
     }
+    operation.succeeded?.();
     return json(env, 200, operation.answer(data), response.headers.getSetCookie());
 }
 
@@ -337,6 +341,15 @@ function callbackUnavailable(env) {
 // The return from Google: the browser opens this address itself, so there is no Origin. The state in the signed cookie
 // proves that this browser started the sign-in.
 async function googleCallback(env, request) {
+    const startedAt = Date.now();
+    // before the work: a return that never ends leaves this line alone in the log
+    logGoogleStep('returned');
+    const response = await answerGoogle(env, request);
+    logGoogleStep(returnResult(request, response), Date.now() - startedAt);
+    return response;
+}
+
+async function answerGoogle(env, request) {
     const url = new URL(request.url);
     const query = new URLSearchParams();
     for (const name of ['code', 'state', 'error', 'iss']) {

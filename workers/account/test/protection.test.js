@@ -7,6 +7,13 @@ import worker from '../src/index.js';
 import {cookies, PAGE, SITE, startService} from './service.js';
 
 const ANNA = 'anna@example.com';
+const GOOGLE_ANNA = {
+    sub: '1001',
+    email: ANNA,
+    email_verified: true,
+    iss: 'https://accounts.google.com',
+    aud: 'test-client',
+};
 const DAY = 24 * 60 * 60 * 1000;
 
 let service;
@@ -247,6 +254,52 @@ describe('Logs', () => {
         }
         expect(lines).toContain('auth: ');
         log.mockRestore();
+    });
+
+    describe('Steps of a sign-in with Google', () => {
+        let log;
+
+        beforeEach(() => {
+            log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        });
+
+        afterEach(() => {
+            log.mockRestore();
+        });
+
+        // the time is different in each run
+        const steps = () => log.mock.calls.map(([line]) => line.replace(/\d+ ms$/u, 'N ms'));
+
+        it('A finished sign-in', async () => {
+            await service.googleSignIn(GOOGLE_ANNA);
+            expect(steps()).toEqual([
+                'google sign-in: started',
+                'google sign-in: returned',
+                'google sign-in: finished, N ms',
+            ]);
+        });
+
+        it('The person does not come back from Google', async () => {
+            await service.call('POST', '/sign-in/social', {body: {callbackURL: PAGE, errorCallbackURL: PAGE}});
+            expect(steps()).toEqual(['google sign-in: started']);
+        });
+
+        it('A refused sign-in', async () => {
+            const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+            await service.googleSignIn({...GOOGLE_ANNA, email_verified: false});
+            expect(steps().at(-1)).toBe('google sign-in: failed, email_not_verified, N ms');
+            await service.googleSignIn(GOOGLE_ANNA, {query: {error: 'access_denied'}});
+            expect(steps().at(-1)).toBe('google sign-in: failed, access_denied, N ms');
+            errors.mockRestore();
+        });
+
+        it('Text in the address of the return', async () => {
+            const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+            await service.googleSignIn(GOOGLE_ANNA, {query: {error: 'anna_was_here'}});
+            expect(steps().at(-1)).toBe('google sign-in: failed, an error from Google, N ms');
+            expect(JSON.stringify([log.mock.calls, errors.mock.calls])).not.toContain('anna');
+            errors.mockRestore();
+        });
     });
 });
 

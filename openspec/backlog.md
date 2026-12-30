@@ -71,6 +71,7 @@
 ## Сопровождение
 
 - Вход через Google (владелец, Google Cloud, проект `trailroutine`): проверка бренда — экран согласия покажет имя и значок trailroutine, а не адрес сервиса, для неё нужны подтверждение домена в Search Console и страница Privacy. Маршруты в аккаунте сделаны (архивы `add-sign-in`, `add-account-routes`, `add-saved-routes-interface`), шаги — раздел «Шаги владельца» [`openspec/research/my-routes.md`](research/my-routes.md).
+- Вход через Google один раз завис (отзыв тестировщика 2026-12-30), вторая попытка прошла. Причина не установлена: следов в сервисе не было. Теперь шаги входа пишутся в логи (архив `log-google-sign-in`); при новой жалобе — смотреть их в первые 7 дней.
 - Новогодний снег — удалить после 7 января 2027 (архив `new-year-snow`): папку `web/src/seasonal/`, строку `NewYearSnow` в `web/src/App.tsx` и требование «New Year snow» спеки `web-client`. После 7 января снег и так не идёт.
 - Расписания GitHub выключает в публичном репо после 60 дней без активности: это синхронизация тайлов, `strava heatmap check`, `tracestrack check`, `openfreemap check` и `prod check`. Ошибки клиента видит Sentry (архив `add-error-tracking`).
 - Водяной знак Thunderforest: тайлы OSM Outdoors (`Oso`) и OpenCycleMap (`Ocm`) на проде приходят с надписью «API Key Required» (замечено 2026-12-17). Решение владельца 2026-12-19: оставить слои с надписью, ключ не заводить и слои не убирать. `layer-tiles-check.mjs` надписи не видит: тайл отвечает `200`.
