@@ -13,7 +13,7 @@ import { AccountRow } from '@/account/AccountRow';
 import { useAccountState } from '@/account/context';
 import { isInAccount } from '@/account/controller';
 import { useInAccount } from '@/account/SaveInCard';
-import { ROUND_BUTTON } from '@/components/round-button';
+import { PRESSED, ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -31,6 +31,7 @@ import { RouteThread } from '@/routing/RouteThread';
 import { RoutingButton } from '@/routing/RoutingButton';
 import { useAppStore } from '@/state/context';
 import { useTrackActions } from './actions-context';
+import { CloseListButton } from './CloseListButton';
 import { ColorPicker } from './ColorPicker';
 import { formatLength, tracksLength } from './geometry';
 import { keptTracks, type Track } from './model';
@@ -108,7 +109,7 @@ export function TracksButton({ open, onToggle }: { open: boolean; onToggle: () =
             <Button
                 variant="ghost"
                 size="icon-lg"
-                className={cn(ROUND_BUTTON, 'relative aria-expanded:bg-white')}
+                className={cn(ROUND_BUTTON, 'relative', open && PRESSED)}
                 aria-label={label}
                 aria-description={routing ? 'Calculating route' : undefined}
                 aria-expanded={open}
@@ -125,7 +126,13 @@ export function TracksButton({ open, onToggle }: { open: boolean; onToggle: () =
                     <ListIcon />
                 )}
                 {count > 0 && (
-                    <span className="-top-1 -right-1 absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-medium text-[10px] text-primary-foreground tabular-nums leading-none">
+                    <span
+                        className={cn(
+                            '-top-1 -right-1 absolute flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-medium text-[10px] tabular-nums leading-none',
+                            // on the pressed button the badge changes its colors, else the two fills merge
+                            open ? 'bg-white text-primary ring-1 ring-primary' : 'bg-primary text-primary-foreground',
+                        )}
+                    >
                         {count}
                     </span>
                 )}
@@ -218,6 +225,7 @@ export function TrackList() {
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
+                <CloseListButton />
             </div>
             {tracks.length > 0 && (
                 <h2 className="border-border/60 border-t px-2.5 pt-1.5 font-medium text-muted-foreground text-xs">

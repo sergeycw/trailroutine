@@ -9,7 +9,7 @@ import {
     WaypointsIcon,
 } from 'lucide-react';
 import { type ComponentType, useEffect, useRef } from 'react';
-import { ROUND_BUTTON } from '@/components/round-button';
+import { PRESSED, ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
 import { LabelTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -55,11 +55,6 @@ const CIRCLE_BUTTON = cn(ROUND_BUTTON, 'hover:bg-white! active:bg-white!');
 // of 34 px in it, as the buttons of the zoom capsule
 export const CAPSULE_BUTTON =
     'size-(--capsule-button) touch:size-(--capsule-button) rounded-full hover:bg-black/5! active:bg-black/5!';
-
-// Pressed buttons have the --primary fill, as Street View (MapButtons); the hover of a ghost button darkens the icon,
-// so a pressed button has its own hover
-const PRESSED =
-    'bg-primary! text-primary-foreground hover:bg-primary/90! hover:text-primary-foreground active:bg-primary/90!';
 
 // The ring and the shadow of a basemap circle (owner 2026-10-29, variant C, design quick-circle-contrast): without
 // them, a light preview (Google Map) merged with a light map. The shadow is not wider than the column padding (py-1,

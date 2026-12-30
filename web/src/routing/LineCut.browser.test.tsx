@@ -50,7 +50,7 @@ async function hintAbove(map: MaplibreMap, at: LatLng) {
 }
 
 async function lengthText() {
-    return (await page.getByTestId('track-length').first().element().textContent) ?? '';
+    return (await page.getByTestId('edit-length').element().textContent) ?? '';
 }
 
 describe('Разрез отрезка', () => {

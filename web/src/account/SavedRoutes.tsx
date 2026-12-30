@@ -15,6 +15,7 @@ import { LabelTooltip } from '@/components/ui/tooltip';
 import { meters } from '@/elevation/format';
 import { useRoutePage } from '@/route-page/context';
 import { useAppStore } from '@/state/context';
+import { CloseListButton } from '@/tracks/CloseListButton';
 import { formatLength } from '@/tracks/geometry';
 import { MAX_NAME_LENGTH, type SavedRoute } from './api';
 import { useAccount, useAccountState } from './context';
@@ -214,16 +215,18 @@ export function SavedRoutes() {
             className="pointer-events-auto w-full gap-1 rounded-lg py-1.5 animate-in fade-in-0 slide-in-from-top-2 animation-duration-150 motion-reduce:animate-none"
             data-testid="saved-routes"
         >
-            <div className="flex items-center gap-1 px-1.5 pr-2.5">
+            <div className="flex items-center gap-1 px-1.5">
                 <LabelTooltip label="Back" side="bottom">
                     <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={() => setPanel('tracks')}>
                         <ChevronLeftIcon />
                     </Button>
                 </LabelTooltip>
-                <h2 className="min-w-0 truncate font-heading font-medium text-base">Saved in your account</h2>
+                <h2 className="min-w-0 flex-1 truncate font-heading font-medium text-base">Saved in your account</h2>
                 {email && <AccountMenu email={email} />}
+                <CloseListButton />
             </div>
-            <div className="border-border/60 border-t pt-1">
+            {/* flex and min-h-0: with the card of a track below, a long list becomes shorter and scrolls */}
+            <div className="flex min-h-0 flex-col border-border/60 border-t pt-1">
                 {listError ? (
                     <div className="flex flex-col items-center gap-2 px-3 py-4 text-sm" role="alert">
                         <WifiOffIcon className="size-5 text-muted-foreground" aria-hidden="true" />

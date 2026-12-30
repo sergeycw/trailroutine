@@ -65,16 +65,17 @@ describe('Добавление точек трека', () => {
         await expect.element(nameField()).toHaveValue('004');
     });
 
-    test('постановка заканчивает редактирование линии и делает скрытый трек видимым', async () => {
+    test('постановка делает скрытый трек видимым', async () => {
         const { map } = await render(pointLink);
-        await newTrack(map, [ELSEWHERE, FAR]);
-        await expect.element(editPanel()).toBeVisible();
         await page.getByRole('checkbox', { name: 'Show Spring' }).click();
+        await expect.poll(() => names(map)).toEqual([]);
         await trackMenu('Spring', 'Add point');
-        await expect.element(editPanel()).not.toBeInTheDocument();
-        await expect.element(page.getByRole('checkbox', { name: 'Show Spring' })).toBeChecked();
+        await expect.poll(() => names(map)).toEqual(['Spring']);
+        // the list hides while points are added and comes back after them
+        await expect.element(page.getByTestId('track-list')).not.toBeInTheDocument();
         await page.getByRole('button', { name: 'Done' }).click();
         await expect.element(page.getByTestId('point-panel')).not.toBeInTheDocument();
+        await expect.element(page.getByRole('checkbox', { name: 'Show Spring' })).toBeChecked();
     });
 });
 
