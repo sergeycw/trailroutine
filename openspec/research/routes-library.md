@@ -1,7 +1,9 @@
 # Library of saved routes, tags and collections
 
+Status: postponed by the owner on 2026-12-30. The item is in `openspec/backlog.md`, «Новые возможности». The questions at the end have no answer yet.
+
 Research of 2026-12-30. No code. Marks: **[owner]** is a decision of the owner, **[agent]** is a proposal.
-Related: `my-routes.md` (saved routes, 2026-12-25), `account-place.md` (where to save and find routes, 2026-12-30, branch `account-place`).
+Related: `my-routes.md` (saved routes, 2026-12-25), `account-place.md` (where to save and find routes, 2026-12-30).
 
 ## Answer in short
 
