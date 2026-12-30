@@ -566,7 +566,7 @@ describe('Received route', () => {
     };
     const listed = (ctx: ReturnType<typeof setup>) => keptTracks(ctx.state().tracks).map(({ name }) => name);
 
-    test('Save', async () => {
+    test('Add to tracks', async () => {
         const { ctx, key } = await open();
         expect(listed(ctx)).toEqual(['Mine']);
         const received = ctx.state().tracks[1];
@@ -584,17 +584,17 @@ describe('Received route', () => {
         ctx.end();
     });
 
-    test('Page closed without Save', async () => {
+    test('Page closed without Add to tracks', async () => {
         const { ctx } = await open();
         ctx.page.close();
         await settle(10);
         expect(ctx.state().tracks.map(({ name }) => name)).toEqual(['Mine']);
         expect(ctx.state().selected).toBeNull();
-        expect(ctx.notices.map(({ text, action }) => [text, action?.label])).toEqual([['Route not saved', 'Save']]);
+        expect(ctx.notices.map(({ text, action }) => [text, action?.label])).toEqual([['Route not added', 'Add']]);
         ctx.end();
     });
 
-    test('Save in the notice', async () => {
+    test('Add in the notice', async () => {
         const { ctx, key } = await open();
         ctx.page.close();
         await settle(10);
@@ -740,7 +740,7 @@ describe('Share dialog', () => {
         const ctx = await opened({ found: PHOTOS });
         await press(ctx, { foundPhotos: PHOTOS });
         expect(sent(ctx).photos).toHaveLength(4);
-        // the route itself does not change: a route of the account gets no «Unsaved changes»
+        // the route itself does not change: a route of the account gets no «Save changes»
         expect(ctx.track().photos).toBeUndefined();
         // the key of the link stays with the route, so the own link shows the card and makes no copy
         const [key] = ctx.uploads;

@@ -116,8 +116,8 @@ export function keptTracks(tracks: readonly Track[]): Track[] {
     return tracks.filter((track) => !track.temporary && !isReceived(track));
 }
 
-// A route on the page of its link before «Save» (design card-for-own-routes): it is in the store, because the map
-// draws tracks, and the page that closes removes it (route-page/controller.ts)
+// A route on the page of its link before «Add to tracks» (design card-for-own-routes): it is in the store, because
+// the map draws tracks, and the page that closes removes it (route-page/controller.ts)
 export function isReceived(track: Pick<GeoData, 'link' | 'saved'>): boolean {
     return track.link?.received === true && !track.saved;
 }

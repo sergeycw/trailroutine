@@ -65,7 +65,8 @@ export function createPageAddress({
     let onPage = startsOnPage;
     // history.back() is asynchronous: until its popstate, the current entry is still the page
     let goingBack = false;
-    // the user closes the page: the map gets its old view back. «Save» and a click on another line keep the present one
+    // the user closes the page: the map gets its old view back. «Add to tracks» and a click on another line
+    // keep the present one
     let backToView = false;
     // the next page takes the entry of the map: a link without a view, whose map nobody saw
     let inPlace = false;

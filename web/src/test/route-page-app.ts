@@ -105,7 +105,7 @@ export async function openOwn(track: TrackData, options: Options = {}) {
 // the card of a route that came by its link and was saved
 export async function openSaved(track: TrackData, options: Options = {}) {
     const app = await open([track], options);
-    await press(button('Save'));
+    await press(button('Add to tracks'));
     await expect.element(cardOf(track.name)).toBeVisible();
     return app;
 }

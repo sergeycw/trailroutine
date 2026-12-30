@@ -29,9 +29,9 @@ import { RoutePhotos } from './RoutePhotos';
 import { RouteTitle } from './RouteTitle';
 
 // The page of one route (spec route-page; design route-page): its numbers, photos, description, elevation profile and
-// points next to the live map. It is for a route that came by a link: `Save` puts it in the list and gives the map with
-// its card (TrackCard.tsx), and a saved one opens its page again from that card. Only to read: the author writes the
-// description and removes photos in the dialog «Share route» (ShareRouteDialog.tsx).
+// points next to the live map. It is for a route that came by a link: `Add to tracks` puts it in the list and gives the
+// map with its card (TrackCard.tsx), and an added one opens its page again from that card. Only to read: the author
+// writes the description and removes photos in the dialog «Share route» (ShareRouteDialog.tsx).
 
 // a waypoint gets a distance and an elevation only when the line goes past it, m
 const NEAR_LINE = 200;
@@ -156,7 +156,7 @@ function Actions({ track }: { track: Track }) {
             {isReceived(track) && (
                 <Button className="max-sm:flex-1" onClick={() => page.save(track)}>
                     <ListPlusIcon />
-                    Save
+                    Add to tracks
                 </Button>
             )}
             <Button variant="secondary" onClick={() => void actions.saveGpx(track)}>

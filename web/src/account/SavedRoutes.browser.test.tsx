@@ -6,7 +6,6 @@ import { parseNktk } from '@/tracks/nktk';
 import '@/index.css';
 import {
     app,
-    bookmark,
     button,
     EMAIL,
     enterCode,
@@ -16,6 +15,8 @@ import {
     openMapTracks,
     openSaved,
     ROUTES,
+    saveButton,
+    savedMark,
     savedPanel,
     sendCode,
     setupAccount,
@@ -52,13 +53,12 @@ describe('Save of a track', () => {
         const service = signedInService();
         const autosave = memoryAutosave();
         await app(service, { ...withTrack, signedIn: true, autosave });
-        await bookmark().click();
-        await expect.element(bookmark()).toHaveAttribute('data-saved');
+        await saveButton().click();
+        await expect.element(savedMark()).toBeVisible();
         await cleanup();
         await app(service, { signedIn: true, autosave });
         await mapRows().getByRole('button', { name: 'Walk', exact: true }).click();
-        await expect.element(bookmark()).toHaveAttribute('data-saved');
-        expect(page.getByTestId('unsaved-changes').query()).toBeNull();
+        await expect.element(savedMark()).toBeVisible();
         expect(service.routes).toHaveLength(3);
     });
 
@@ -71,13 +71,13 @@ describe('Save of a track', () => {
         await openMapTracks();
         await renameOnMap('Gergeti', 'Sameba');
         await openCardOf('Sameba');
-        await expect.element(page.getByTestId('unsaved-changes')).toBeVisible();
-        await inCard('Save').click();
-        await expect.element(page.getByTestId('unsaved-changes')).not.toBeInTheDocument();
+        await expect.element(saveButton()).toHaveTextContent('Save changes');
+        await inCard('Save changes').click();
+        await expect.element(savedMark()).toBeVisible();
         expect(service.routes.map(({ name }) => name)).toEqual(['Sameba', 'Juta']);
     });
 
-    test('Save as new', async () => {
+    test('Save as new route', async () => {
         const service = signedInService();
         await app(service, { signedIn: true });
         await openSaved();
@@ -86,20 +86,42 @@ describe('Save of a track', () => {
         await openMapTracks();
         await renameOnMap('Gergeti', 'Sameba');
         await openCardOf('Sameba');
-        await inCard('Save as new').click();
+        await inCard('More').click();
+        await page.getByRole('menuitem', { name: 'Save as new route' }).click();
         await expect.poll(() => service.routes.map(({ name }) => name)).toEqual(['Sameba', 'Gergeti', 'Juta']);
-        await expect.element(page.getByTestId('unsaved-changes')).not.toBeInTheDocument();
+        await expect.element(savedMark()).toBeVisible();
+    });
+
+    test('Save in the track menu', async () => {
+        const service = signedInService();
+        await app(service, { ...withTrack, signedIn: true });
+        await openMapTracks();
+        await routeMenu('Walk', 'Save to account');
+        await expect.poll(() => service.routes.map(({ name }) => name)).toEqual(['Walk', 'Gergeti', 'Juta']);
+        await expect.element(savedMark()).toBeVisible();
+        await button('Actions for Walk').click();
+        await expect.element(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+        // a route without edits has nothing to save
+        const saves = page
+            .getByRole('menuitem')
+            .elements()
+            .map((item) => item.textContent);
+        expect(saves.filter((name) => name?.startsWith('Save'))).toEqual(['Save as GPX', 'Save as KML']);
+        await userEvent.keyboard('{Escape}');
+        await renameOnMap('Walk', 'Ridge');
+        await routeMenu('Ridge', 'Save as new route');
+        await expect.poll(() => service.routes.map(({ name }) => name)).toEqual(['Ridge', 'Walk', 'Gergeti', 'Juta']);
     });
 
     test('No connection', async () => {
         const service = signedInService();
         service.failures.set('POST /routes', 'offline');
         await app(service, { ...withTrack, signedIn: true });
-        await bookmark().click();
+        await saveButton().click();
         await expect.element(trackCard().getByText('Not saved, no connection')).toBeVisible();
         service.failures.clear();
         await inCard('Try again').click();
-        await expect.element(bookmark()).toHaveAttribute('data-saved');
+        await expect.element(savedMark()).toBeVisible();
         expect(trackCard().getByRole('alert').filter({ hasText: 'connection' }).query()).toBeNull();
     });
 
@@ -107,20 +129,44 @@ describe('Save of a track', () => {
         const service = signedInService();
         service.failures.set('POST /routes', { status: 409, code: 'TOO_MANY_ROUTES' });
         await app(service, { ...withTrack, signedIn: true });
-        await bookmark().click();
+        await saveButton().click();
         await expect.element(trackCard().getByText('Not saved, the account has 500 routes')).toBeVisible();
     });
 });
 
 describe('Saved routes', () => {
-    test('Row before a sign-in', async () => {
+    test('Sign in from the list', async () => {
         const service = fakeAccount({ routes: ROUTES });
         await app(service);
-        await page.getByTestId('account-row').getByRole('button', { name: 'Sign in' }).click();
+        await button('Sign in').click();
         await sendCode();
         await enterCode(FAKE_CODE);
-        await expect.element(page.getByTestId('account-row').getByText('2 routes, on any device')).toBeVisible();
+        // the saved routes were the reason of the sign-in
+        await expect.element(savedRow('Juta')).toBeVisible();
+        await button('Back').click();
+        await expect.element(button('Saved 2')).toBeVisible();
         expect(service.routes).toHaveLength(2);
+    });
+
+    test('Saved routes in the header', async () => {
+        await app(signedInService(), { ...withTrack, signedIn: true });
+        await openMapTracks();
+        await expect.element(button('Saved 2')).toBeVisible();
+        expect(button('Sign in').query()).toBeNull();
+        await saveButton().click();
+        await expect.element(button('Saved 3')).toBeVisible();
+        await button('Saved 3').click();
+        await expect.element(page.getByRole('heading', { name: 'Saved routes' })).toBeVisible();
+        await expect.element(savedRow('Walk 1.00 km')).toBeVisible();
+    });
+
+    // spec tracks, «Saved in this browser»
+    test('Signed-in user', async () => {
+        await app(signedInService(), { ...withTrack, signedIn: true });
+        await openMapTracks();
+        await expect.element(mapRows().getByRole('button', { name: 'Walk', exact: true })).toBeVisible();
+        expect(page.getByTestId('tracks-saved').query()).toBeNull();
+        expect(mapRows().getByRole('img', { name: 'Saved in your account' }).query()).toBeNull();
     });
 
     test('Open a route', async () => {
@@ -128,7 +174,7 @@ describe('Saved routes', () => {
         await openSaved();
         await savedRow('Juta').click();
         await expect.element(cardOf('Juta')).toBeVisible();
-        await expect.element(bookmark()).toHaveAttribute('data-saved');
+        await expect.element(savedMark()).toBeVisible();
         await openSaved();
         await savedRow('Juta').click();
         await expect.element(cardOf('Juta')).toBeVisible();
@@ -165,7 +211,7 @@ describe('Saved routes', () => {
         await userEvent.keyboard('{Enter}');
         await expect.element(savedRow('Juta pass')).toBeVisible();
         await openCardOf('Juta pass');
-        expect(page.getByTestId('unsaved-changes').query()).toBeNull();
+        await expect.element(savedMark()).toBeVisible();
         expect(service.routes[1].name).toBe('Juta pass');
     });
 
@@ -231,9 +277,9 @@ describe('Saved routes', () => {
         await expect.element(page.getByText('Deleted from account')).toBeVisible();
         await expect.element(savedRow('Juta')).not.toBeInTheDocument();
         await openCardOf('Juta');
-        await expect.element(bookmark()).not.toHaveAttribute('data-saved');
+        await expect.element(saveButton()).toHaveTextContent('Save');
         await button('Undo').click();
-        await expect.element(bookmark()).toHaveAttribute('data-saved');
+        await expect.element(savedMark()).toBeVisible();
         await openSaved();
         await expect.element(savedRow('Juta')).toBeVisible();
         expect(service.requests.filter((request) => request.startsWith('DELETE'))).toEqual([]);

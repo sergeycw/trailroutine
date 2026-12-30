@@ -1,6 +1,6 @@
 import { DownloadIcon, EllipsisIcon, MountainIcon, PencilIcon, Share2Icon, Trash2Icon, XIcon } from 'lucide-react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { SaveBookmark, SaveRow } from '@/account/SaveInCard';
+import { SaveAsNewItem, SaveButton, SaveFailure } from '@/account/SaveInCard';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -55,7 +55,7 @@ function useTrackStats(track: Track, skip: boolean): TrackStats | null {
 }
 
 // on a phone, the buttons (44 px under a finger) stand in one line only without the icons next to the words
-const NARROW = 'max-sm:[&_svg]:hidden max-sm:px-2.5';
+const NARROW = 'max-sm:[&_svg]:hidden max-sm:px-2.5 max-[24.375rem]:px-2';
 
 // On a phone the card stands at the bottom of the window, above the bottom panels: the list and the search have the top,
 // and the middle stays free for the line. The buttons of the map go above the card (--bottom-inset, App.tsx).
@@ -116,7 +116,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                 <h2 className="min-w-0 flex-1 truncate font-heading font-medium text-base leading-6" title={track.name}>
                     {track.name}
                 </h2>
-                <SaveBookmark track={track} />
+                <SaveButton track={track} />
                 <LabelTooltip label="Close" side="bottom">
                     <Button
                         variant="ghost"
@@ -187,6 +187,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                         <TrackEditItems track={track} onRename={() => setRenaming(true)} />
                         <DistanceMarksItem track={track} />
                         <DropdownMenuSeparator />
+                        <SaveAsNewItem track={track} />
                         <DropdownMenuItem onClick={() => actions.saveKml(track)}>Save as KML</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -203,7 +204,7 @@ function Card({ track, segment }: { track: Track; segment: number | null }) {
                     </Button>
                 </LabelTooltip>
             </div>
-            <SaveRow track={track} />
+            <SaveFailure track={track} />
             {renaming && <RenameTrackDialog track={track} onClose={() => setRenaming(false)} />}
         </div>
     );

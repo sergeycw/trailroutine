@@ -56,7 +56,9 @@ export function app(
 export const withTrack = { hash: `&nktk=${line('Walk', WEST)}`, tracksOpen: false };
 export const signedInService = () => fakeAccount({ email: EMAIL, routes: ROUTES });
 export const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
-export const bookmark = () => page.getByTestId('save-bookmark');
+// the save of the route in its card: a button, or the word «Saved»
+export const saveButton = () => page.getByTestId('save-route');
+export const savedMark = () => page.getByTestId('route-saved');
 export const signInWindow = () => page.getByTestId('sign-in');
 export const savedPanel = () => page.getByTestId('saved-routes');
 export const mapRows = () => page.getByRole('list', { name: 'Tracks' }).getByRole('listitem');
@@ -85,6 +87,6 @@ export async function openCardOf(name: string) {
 
 export async function openSaved() {
     await openMapTracks();
-    await page.getByTestId('account-row').getByRole('button').click();
+    await button(/^Saved( \d+)?$/).click();
     await expect.element(savedPanel()).toBeVisible();
 }

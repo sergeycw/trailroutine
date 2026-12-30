@@ -30,7 +30,7 @@ export function writeMarker(storage: Storage | null, hash: string, purpose: Retu
         write(purpose);
     } catch {
         // A very large track does not fit in the quota. The sign-in still works; the track is in the autosave, and
-        // the person presses the bookmark again
+        // the person presses «Save» again
         try {
             write({ kind: 'list' });
         } catch {

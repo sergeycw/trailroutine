@@ -4,7 +4,6 @@ import { cleanup } from 'vitest-browser-react';
 import '@/index.css';
 import {
     app,
-    bookmark,
     button,
     EMAIL,
     enterCode,
@@ -12,6 +11,8 @@ import {
     openCardOf,
     openMapTracks,
     openSaved,
+    saveButton,
+    savedMark,
     sendCode,
     setupAccount,
     signedInService,
@@ -34,7 +35,7 @@ describe('Sign-in is optional', () => {
         const { map } = await app(service, { autosave });
         await newTrack(map, WEST);
         await button('Done, finish editing').click();
-        await expect.element(bookmark()).not.toHaveAttribute('data-saved');
+        await expect.element(saveButton()).toHaveTextContent('Save');
         await cleanup();
         await app(service, { autosave });
         await expect.element(mapRows()).toBeVisible();
@@ -58,13 +59,13 @@ describe('Sign-in window', () => {
     test('Save before a sign-in', async () => {
         const service = fakeAccount();
         await app(service, withTrack);
-        await bookmark().click();
+        await saveButton().click();
         await sendCode();
         await expect.element(signInWindow().getByText(`Sent to ${EMAIL}`)).toBeVisible();
         // the sixth digit sends the code
         await enterCode(FAKE_CODE);
-        await expect.element(page.getByText('Saved in your account', { exact: true }).first()).toBeVisible();
-        await expect.element(bookmark()).toHaveAttribute('data-saved');
+        await expect.element(page.getByText('Saved in your account', { exact: true })).toBeVisible();
+        await expect.element(savedMark()).toBeVisible();
         expect(signInWindow().query()).toBeNull();
         expect(service.routes.map(({ name }) => name)).toEqual(['Walk']);
         expect(JSON.stringify(localStorage)).not.toContain(EMAIL);
@@ -73,7 +74,7 @@ describe('Sign-in window', () => {
     test('Wrong code', async () => {
         const service = fakeAccount();
         await app(service, withTrack);
-        await bookmark().click();
+        await saveButton().click();
         await sendCode();
         await enterCode('000000');
         await expect.element(page.getByText('Wrong code. 2 attempts left')).toBeVisible();
@@ -89,7 +90,7 @@ describe('Sign-in window', () => {
         const service = fakeAccount();
         service.failures.set('POST /auth/email-otp/send-verification-otp', { status: 503, code: 'EMAIL_UNAVAILABLE' });
         await app(service, withTrack);
-        await bookmark().click();
+        await saveButton().click();
         await signInWindow().getByRole('textbox', { name: 'Email' }).fill(EMAIL);
         await button('Send code').click();
         await expect.element(page.getByText('Email codes are not available today. Use Google')).toBeVisible();
@@ -98,14 +99,14 @@ describe('Sign-in window', () => {
         // the disabled button lost the focus: Escape closes the window only, not the page under it
         await userEvent.keyboard('{Escape}');
         await expect.element(signInWindow()).not.toBeInTheDocument();
-        await expect.element(bookmark()).toBeVisible();
+        await expect.element(saveButton()).toBeVisible();
     });
 
     test('No network', async () => {
         const service = fakeAccount();
         service.failures.set('POST /auth/email-otp/send-verification-otp', 'offline');
         await app(service, withTrack);
-        await bookmark().click();
+        await saveButton().click();
         await signInWindow().getByRole('textbox', { name: 'Email' }).fill(EMAIL);
         await button('Send code').click();
         await expect.element(page.getByText('No connection. Your track is still in this browser')).toBeVisible();
@@ -117,7 +118,7 @@ describe('Sign-in window', () => {
     test('Another code', async () => {
         const service = fakeAccount();
         await app(service, withTrack);
-        await bookmark().click();
+        await saveButton().click();
         await sendCode();
         await expect.element(page.getByRole('button', { name: /^Send again in 0:5\d$/ })).toBeDisabled();
         const now = Date.now();
@@ -133,7 +134,7 @@ describe('Sign-in window', () => {
         const service = fakeAccount();
         const openPage = vi.fn();
         await app(service, { ...withTrack, openPage });
-        await bookmark().click();
+        await saveButton().click();
         await button('Continue with Google').click();
         await expect.poll(() => openPage.mock.calls).toHaveLength(1);
         expect(openPage.mock.calls[0][0]).toMatch(/^https:\/\/accounts\.google\.com\//);
@@ -152,7 +153,7 @@ describe('Sign-in window', () => {
 
     test('Privacy page from the sign-in window', async () => {
         await app(fakeAccount(), withTrack);
-        await bookmark().click();
+        await saveButton().click();
         const link = signInWindow().getByRole('link', { name: 'Privacy' });
         await expect.element(link).toHaveAttribute('href', '/privacy');
         await expect.element(link).toHaveAttribute('target', '_blank');
@@ -162,7 +163,7 @@ describe('Sign-in window', () => {
         const service = fakeAccount();
         service.closed.add(EMAIL);
         await app(service, withTrack);
-        await bookmark().click();
+        await saveButton().click();
         await sendCode();
         await enterCode(FAKE_CODE);
         await expect.element(page.getByRole('heading', { name: 'This account is closed' })).toBeVisible();
@@ -183,14 +184,14 @@ describe('Account menu', () => {
     test('Sign out', async () => {
         const service = signedInService();
         await app(service, { ...withTrack, signedIn: true });
-        await bookmark().click();
-        await expect.element(bookmark()).toHaveAttribute('data-saved');
+        await saveButton().click();
+        await expect.element(savedMark()).toBeVisible();
         await openMenu('Sign out');
         await expect.element(page.getByText('Signed out')).toBeVisible();
         await openCardOf('Walk');
-        await expect.element(bookmark()).not.toHaveAttribute('data-saved');
+        await expect.element(saveButton()).toHaveTextContent('Save');
         await openMapTracks();
-        await expect.element(page.getByTestId('account-row').getByRole('button', { name: 'Sign in' })).toBeVisible();
+        await expect.element(button('Sign in')).toBeVisible();
         await expect.poll(() => mapRows().elements()).toHaveLength(1);
     });
 

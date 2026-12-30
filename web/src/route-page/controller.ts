@@ -34,7 +34,7 @@ export interface ShareChoice {
     // the photos that are left after the author removed one: the choice stays with the route
     photos?: readonly RoutePhoto[];
     // the found photos of the dialog without a change of the author: only the link gets them. In the route they would
-    // give «Unsaved changes» to a route of the account after each link (design share-shown-photos)
+    // give «Save changes» to a route of the account after each link (design share-shown-photos)
     foundPhotos?: readonly RoutePhoto[];
 }
 
@@ -109,7 +109,8 @@ export function createRoutePage(deps: RoutePageDeps) {
         }
     }
 
-    // The one route of a link. Until «Save» it is not in the list (keptTracks), and watch() removes it with its page
+    // The one route of a link. Until «Add to tracks» it is not in the list (keptTracks), and watch() removes it with
+    // its page
     function openReceived(route: GeoData, fit = true, inPlace = false) {
         const [track] = state().addTracks([{ ...route, link: { key: '', ...route.link, received: true } }]);
         // the key needs the color, and a route without one gets it in the list
@@ -138,8 +139,8 @@ export function createRoutePage(deps: RoutePageDeps) {
         fromLink: true,
     });
 
-    // «Save» of a received route: it is a route of this browser now, and its card takes the place of the page. The
-    // map keeps its position
+    // «Add to tracks» of a received route: it is a route of this browser now, and its card takes the place of the page.
+    // The map keeps its position
     function save(track: Track) {
         const { link, fromLink } = saved(track);
         state().updateTrack(track.id, { link, fromLink });
@@ -252,8 +253,8 @@ export function createRoutePage(deps: RoutePageDeps) {
     let watched: Track | null = null;
     let received: string | null = null;
 
-    // The user left the page of a received route without «Save»: the route leaves the map, and the notice can bring it
-    // back
+    // The user left the page of a received route without «Add to tracks»: the route leaves the map, and the notice can
+    // bring it back
     function dropReceived() {
         const { routePage, tracks } = state();
         const left = received;
@@ -264,7 +265,7 @@ export function createRoutePage(deps: RoutePageDeps) {
             return;
         }
         state().removeTracks([track.id]);
-        notify('Route not saved', undefined, { label: 'Save', run: () => saveDropped(track, index) });
+        notify('Route not added', undefined, { label: 'Add', run: () => saveDropped(track, index) });
     }
 
     function saveDropped(track: Track, index: number) {

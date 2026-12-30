@@ -32,9 +32,9 @@ test('Save before a sign-in with Google', async ({ page, network }) => {
     network.serveSite('trailroutine.com');
     await page.goto(`${SITE}/${VIEW}&nktk=${TBILISI}`);
     await backToMap(page);
-    await page.getByTestId('save-bookmark').click();
+    await page.getByTestId('save-route').click();
     await page.getByTestId('sign-in').getByRole('button', { name: 'Continue with Google' }).click();
-    await expect(page.getByTestId('save-bookmark')).toHaveAttribute('data-saved', 'true');
+    await expect(page.getByTestId('route-saved')).toBeVisible();
     await expect(trackCard(page).getByRole('heading', { name: 'Mtatsminda' })).toBeVisible();
     expect(network.account.routes.map(({ name }) => name)).toEqual(['Mtatsminda']);
     // the same place of the map, and the track is on it once
@@ -44,14 +44,14 @@ test('Save before a sign-in with Google', async ({ page, network }) => {
     // a new load does not save again
     await page.reload();
     await openTracks(page);
-    await expect(page.getByTestId('account-row')).toContainText('1 route, on any device');
+    await expect(page.getByRole('button', { name: 'Saved 1', exact: true })).toBeVisible();
     expect(network.account.requests.filter((request) => request === 'POST /routes')).toHaveLength(1);
 });
 
 test('Privacy page from the sign-in window', async ({ page, context }) => {
     await page.goto(`./${VIEW}`);
     await openTracks(page);
-    await page.getByTestId('account-row').getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const opened = context.waitForEvent('page');
     await page.getByTestId('sign-in').getByRole('link', { name: 'Privacy' }).click();
     const privacy = await opened;

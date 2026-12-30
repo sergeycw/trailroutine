@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, mapPoint, openTracks, routePage, test, trackCard } from './fixtures.ts';
+import { backToMap, expect, mapPoint, openTracks, routePage, test, trackCard } from './fixtures.ts';
 
 // The layout for a finger (spec web-client, «Sizes for a finger» and «Buttons of a phone»; design phone-pass). It is in
 // e2e and not in the browser tests: the rules are under (pointer: coarse), and only a context with hasTouch has it. The
@@ -10,6 +10,8 @@ const VIEW = './#m=15/41.69/44.785';
 // The track «Mtatsminda» of e2e/tracks.spec.ts and its nktl key
 const MTATSMINDA = 'RAoCEAESNgoKTXRhdHNtaW5kYRIQCgbele0B0gMSBorn_gHzAhoWCICZ7QEQluT-ARoKGghUViB0b3dlcg==';
 const STORED_KEY = 'KYOMJFo4WrootHEbXrMSTA';
+// «Stepantsminda → Gergeti Glacier», 2 km
+const LONG_NAME = 'RAoCEAESOQohU3RlcGFudHNtaW5kYSDihpIgR2VyZ2V0aSBHbGFjaWVyEhQKCN6V7QHSA9EDEgjm3_4BpAekBw==';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
@@ -35,6 +37,23 @@ function lowButtons(page: Page) {
                 };
             })
             .filter(({ height }) => height < 44),
+    );
+}
+
+// The buttons of the track list and of the card that are not whole inside their panel
+function overflow(page: Page) {
+    return page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-testid=track-list], [data-testid=track-card]')].flatMap(
+            (panel) => {
+                const edge = panel.getBoundingClientRect();
+                return [...panel.querySelectorAll<HTMLElement>('button')]
+                    .filter((element) => {
+                        const box = element.getBoundingClientRect();
+                        return box.width > 0 && (box.left < edge.left || box.right > edge.right);
+                    })
+                    .map((element) => element.getAttribute('aria-label') ?? element.textContent);
+            },
+        ),
     );
 }
 
@@ -108,6 +127,44 @@ test.describe('phone', () => {
         await expect(page).toHaveURL(/l=L/);
     });
 });
+
+for (const width of [390, 360]) {
+    test.describe(`account on a phone of ${width} px`, () => {
+        test.use({ viewport: { width, height: 664 }, isMobile: true, hasTouch: true, tracksOpen: false });
+
+        test('Header and card on a phone', async ({ page, network }) => {
+            network.storage.set(STORED_KEY, LONG_NAME);
+            network.account.signInAs('hiker@example.com');
+            for (let n = 0; n < 127; n++) {
+                network.account.addRoute({ name: `Route ${n}`, nktk: MTATSMINDA });
+            }
+            await page.addInitScript(() => localStorage.setItem('nakarte-web:account', '1'));
+            await page.goto(`./#l=O&nktl=${STORED_KEY}`);
+            await backToMap(page);
+            await openTracks(page);
+            await trackCard(page).getByTestId('save-route').tap();
+            await expect(button(page, 'Saved 128')).toBeVisible();
+            await expect.poll(() => overflow(page)).toEqual([]);
+            await expect.poll(() => lowButtons(page)).toEqual([]);
+            // an edit: the word in the card is whole, and the row of the actions has one line
+            await trackCard(page).getByRole('button', { name: 'More', exact: true }).tap();
+            await page.getByRole('menuitem', { name: 'Reverse' }).tap();
+            await expect(trackCard(page).getByTestId('save-route')).toHaveText('Save changes');
+            await expect.poll(() => overflow(page)).toEqual([]);
+            await expect.poll(() => lowButtons(page)).toEqual([]);
+            const edit = await boxOf(page, 'Edit');
+            expect((await boxOf(page, 'Delete')).y).toBe(edit.y);
+            // the eye is a button or a line of the menu
+            await button(page, 'Tracks menu').tap();
+            await expect(page.getByRole('menuitem', { name: 'Copy link for all tracks' })).toBeVisible();
+            const hideAll = page.getByRole('menuitem', { name: 'Hide all tracks' });
+            await expect(hideAll).toHaveCount(width < 390 ? 1 : 0);
+            await page.keyboard.press('Escape');
+            await button(page, 'Saved 128').tap();
+            await expect(page.getByRole('heading', { name: 'Saved routes' })).toBeVisible();
+        });
+    });
+}
 
 test.describe('route page on a phone', () => {
     test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, tracksOpen: false });

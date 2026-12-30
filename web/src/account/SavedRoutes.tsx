@@ -22,7 +22,7 @@ import { useAccount, useAccountState } from './context';
 import { decodeOutline } from './saved-route';
 import { loadError } from './texts';
 
-// The routes of the account in place of the track list (spec account-interface, «List of the saved routes»)
+// The routes of the account in place of the track list (spec account-interface, «Saved routes in the track panel»)
 
 // the grid of the outline is 0…93 with a margin for the line width and the end marks
 const VIEW_BOX = '-10 -10 113 113';
@@ -221,7 +221,7 @@ export function SavedRoutes() {
                         <ChevronLeftIcon />
                     </Button>
                 </LabelTooltip>
-                <h2 className="min-w-0 flex-1 truncate font-heading font-medium text-base">Saved in your account</h2>
+                <h2 className="min-w-0 flex-1 truncate font-heading font-medium text-base">Saved routes</h2>
                 {email && <AccountMenu email={email} />}
                 <CloseListButton />
             </div>
@@ -252,7 +252,7 @@ export function SavedRoutes() {
                 {!listError && routes !== null && routes.length > 0 && (
                     <ul
                         className="max-h-[calc(100dvh-9rem-var(--bottom-inset))] overflow-y-auto px-2.5"
-                        aria-label="Saved in your account"
+                        aria-label="Saved routes"
                     >
                         {routes.map((route) => (
                             <RouteRow key={route.id} route={route} onRename={setRenaming} />

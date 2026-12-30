@@ -1,3 +1,4 @@
+import { SaveItems } from '@/account/SaveInCard';
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useElevationProfile } from '@/elevation/context';
 import { useRouteEditing } from '@/routing/editing-context';
@@ -66,6 +67,7 @@ export function TrackMenuItems({ track, onRename }: MenuItemsProps) {
             <DropdownMenuItem onClick={() => profile.open(track.id)}>Show elevation profile</DropdownMenuItem>
             <DistanceMarksItem track={track} />
             <DropdownMenuSeparator />
+            <SaveItems track={track} />
             <TrackExportItems track={track} />
             <DeleteItem track={track} />
         </>

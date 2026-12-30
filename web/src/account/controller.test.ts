@@ -130,6 +130,15 @@ describe('sign-in', () => {
         expect(JSON.stringify([...Array(app.storage.length).keys()].map((i) => app.storage.key(i)))).not.toContain('@');
     });
 
+    test('Sign in from the list: the saved routes open', async () => {
+        const app = setup(fakeAccount({ routes: [{ name: 'Juta', nktk: 'x' }] }));
+        app.account.openSignIn({ kind: 'list' });
+        await app.account.sendCode(EMAIL);
+        await app.account.signIn(EMAIL, FAKE_CODE);
+        await vi.waitFor(() => expect(app.state().routes).toHaveLength(1));
+        expect(app.store.getState().tracksPanel).toBe('saved');
+    });
+
     test('with Google: the save completes once after the return, the track is on the map once', async () => {
         const service = fakeAccount();
         const before = setup(service);
