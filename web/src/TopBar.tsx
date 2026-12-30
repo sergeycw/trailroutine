@@ -42,7 +42,14 @@ function RulerButton() {
 // is a panel below the bar: the Tracks button opens it, and only the same button or the cross of the panel closes it. A
 // press on the map does not: a person compares tracks with the map and needs the checkboxes all the time (design
 // track-list-stays).
-export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firstVisit: boolean }) {
+interface TopBarProps {
+    fetch: typeof window.fetch;
+    firstVisit: boolean;
+    // the person chose a place in the search results
+    onPlaceFound?: () => void;
+}
+
+export function TopBar({ fetch, firstVisit, onPlaceFound }: TopBarProps) {
     const editing = useRouteEditing();
     const actions = useTrackActions();
     const fileInput = useRef<HTMLInputElement>(null);
@@ -67,7 +74,11 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
                 className="glass pointer-events-auto relative z-20 flex h-(--map-button) min-w-0 flex-1 items-center rounded-full"
                 data-testid="search-bar"
             >
-                <SearchBox sources={{ fetch, corsProxyUrl: config.corsProxyUrl }} onOpenFile={openFile} />
+                <SearchBox
+                    sources={{ fetch, corsProxyUrl: config.corsProxyUrl }}
+                    onOpenFile={openFile}
+                    onPlaceFound={onPlaceFound}
+                />
             </div>
             <TracksButton open={panel !== null} onToggle={() => setPanel(panel ? null : 'tracks')} />
             <LabelTooltip label="New track" side="bottom">

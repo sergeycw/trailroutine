@@ -59,7 +59,14 @@ function SearchHint({ onOpenFile }: { onOpenFile: () => void }) {
     );
 }
 
-export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onOpenFile: () => void }) {
+interface SearchBoxProps {
+    sources: SearchSources;
+    onOpenFile: () => void;
+    // the person chose a place; a track link is an import, not a search
+    onPlaceFound?: () => void;
+}
+
+export function SearchBox({ sources, onOpenFile, onPlaceFound }: SearchBoxProps) {
     const store = useAppStoreApi();
     const trackActions = useTrackActions();
     const [query, setQuery] = useState('');
@@ -160,6 +167,7 @@ export function SearchBox({ sources, onOpenFile }: { sources: SearchSources; onO
             state.requestView({ ...result.latlng, zoom: result.zoom ?? state.view.zoom });
         }
         state.setPlacemark({ ...result.latlng, title: result.title });
+        onPlaceFound?.();
         leave();
     }
 

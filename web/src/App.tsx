@@ -38,6 +38,9 @@ import { AppStoreContext, useAppStore } from '@/state/context';
 import { parseHash, parseView } from '@/state/hash';
 import type { AppStore } from '@/state/store';
 import { bindAppStore, startAppStore } from '@/state/sync';
+import { createStatistics } from '@/statistics/statistics';
+import { takeSwitch } from '@/statistics/switch';
+import { watchActions } from '@/statistics/watch';
 import type { StreetViewApi } from '@/streetview/api';
 import { StreetViewContext } from '@/streetview/context';
 import { createStreetView } from '@/streetview/controller';
@@ -127,6 +130,9 @@ interface AppProps {
     drawCard?: TrackActionsDeps['drawCard'];
     // the share sheet of the system: by default, the one of the browser on a phone; null means there is none
     shareSheet?: ShareSheet | null;
+    // the origin of the page for the usage statistics: they go only from the site itself; a browser test gives the
+    // origin of the site
+    statisticsOrigin?: string;
 }
 
 // The height of the bottom panels is in CSS variables on <html>: a panorama above the elevation profile starts at
@@ -222,6 +228,7 @@ export function App({
     openPage = leaveForPage,
     drawCard,
     shareSheet,
+    statisticsOrigin = window.location.origin,
 }: AppProps) {
     // the map for the code outside of React (the places of a new track); the reference of the caller gets it too
     const map = useRef<MapRef | null>(null);
@@ -247,6 +254,20 @@ export function App({
     // before the store: its start writes the first settings
     const [newBrowser] = useState(() => isNewBrowser(localStorageOrNull()));
     const [firstVisit] = useState(() => showsFirstVisitCard(localStorageOrNull(), window.location));
+    // after the two reads above: the switch and the memory of the statistics are keys of the app too. Before the store: it
+    // reads the address, and the switch must not stay there
+    const [statistics] = useState(() => {
+        const storage = localStorageOrNull();
+        takeSwitch(window, storage);
+        return createStatistics({
+            url: statisticsOrigin === config.siteOrigin ? config.accountUrl : null,
+            fetch,
+            storage,
+            newBrowser,
+            privacyControl: (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl === true,
+        });
+    });
+    const { count } = statistics;
     const [store] = useState(startStore);
     const [atPosition] = useState(() => startsAtPosition(window.location));
     // whether to fall back from a basemap on an error of its source (layers/basemap-fallback.ts): it remembers which
@@ -285,6 +306,7 @@ export function App({
                     const { createDrawCard } = await import('@/share-card/draw');
                     return createDrawCard(transformRequest)(track, profile, signal);
                 }),
+            count,
         }),
     );
     const [routePage] = useState(() =>
@@ -300,6 +322,7 @@ export function App({
             writeClipboard: writeClipboard ?? writeClipboardItem,
             shareSheet: shareSheet === undefined ? systemShareSheet() : shareSheet,
             restored: restored.promise,
+            count,
         }),
     );
     // Autosave is in an effect, not in an initializer: Strict Mode calls the effect two times, and the first instance
@@ -351,13 +374,14 @@ export function App({
             storage: localStorageOrNull(),
             places: places ?? (() => loadedPlaces(map.current?.getMap())),
             now,
+            count,
         }),
     );
     const [streetViewMode] = useState(() =>
         createStreetView({ store, api: streetView ?? googleStreetView(config.googleMapsApiKey), notify }),
     );
     const [elevationProfile] = useState(() =>
-        createElevationProfile({ store, source: { fetch, url: config.elevationsServer }, notify }),
+        createElevationProfile({ store, source: { fetch, url: config.elevationsServer }, notify, count }),
     );
     useEffect(() => elevationProfile.start(), [elevationProfile]);
     const [account] = useState(() =>
@@ -371,8 +395,25 @@ export function App({
             storage: localStorageOrNull(),
             session: sessionStorageOrNull(),
             stats: elevationProfile.stats,
+            count,
         }),
     );
+    useEffect(() => watchActions(store, account.store, count), [store, account, count]);
+    // Strict Mode runs effects twice in dev: the ref keeps it one start
+    const visited = useRef(false);
+    useEffect(() => {
+        if (!visited.current) {
+            visited.current = true;
+            statistics.visit();
+        }
+    }, [statistics]);
+    // the switch in an open tab. popstate, not hashchange, and before routePage.start(): the page of a route remembers
+    // the address of the map on popstate, and the switch must be gone by then
+    useEffect(() => {
+        const onSwitch = () => takeSwitch(window, localStorageOrNull());
+        window.addEventListener('popstate', onSwitch);
+        return () => window.removeEventListener('popstate', onSwitch);
+    }, []);
     useEffect(() => account.start(signInReturn, restored.promise), [account, signInReturn, restored]);
     // before bindAppStore: the page of a link takes the address before the map writes its parameters there
     useEffect(() => routePage.start(), [routePage]);
@@ -471,7 +512,11 @@ export function App({
                                                 />
                                                 <NewYearSnow now={now} />
                                             </BaseMap>
-                                            <TopBar fetch={fetch} firstVisit={firstVisit} />
+                                            <TopBar
+                                                fetch={fetch}
+                                                firstVisit={firstVisit}
+                                                onPlaceFound={() => count('search-used')}
+                                            />
                                             <RoutePage />
                                             <MapActions fetch={fetch} now={now} />
                                             <FeedbackButton fetch={fetch} notify={notify} />

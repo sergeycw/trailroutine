@@ -31,6 +31,8 @@ export function fakeAccount(options: { email?: string; routes?: { name: string; 
     let attempts = 3;
     const routes: FakeRoute[] = [];
     const requests: string[] = [];
+    // the requests of the usage statistics, apart from the requests of the account: they need no sign-in
+    const statistics: { path: string; events: string[] }[] = [];
     // the answers that a test sets: «METHOD /path» → an error code with its status, 'offline' for no answer, or
     // 'lost' for a request that the service did, but whose answer did not come
     const failures = new Map<string, { status: number; code: string } | 'offline' | 'lost'>();
@@ -131,6 +133,10 @@ export function fakeAccount(options: { email?: string; routes?: { name: string; 
     // null: the request does not get an answer
     function handle(request: FakeRequest): FakeAnswer | null {
         const operation = `${request.method} ${request.path}`;
+        if (request.path === '/statistics' || request.path === '/statistics/account') {
+            statistics.push({ path: request.path, events: request.body?.events as string[] });
+            return failures.get(operation) === 'offline' ? null : ok();
+        }
         requests.push(operation);
         const failure = failures.get(operation);
         if (failure === 'offline') {
@@ -146,6 +152,7 @@ export function fakeAccount(options: { email?: string; routes?: { name: string; 
     return {
         routes,
         requests,
+        statistics,
         failures,
         closed,
         handle,

@@ -93,7 +93,7 @@ A session SHALL last 7 days after its last renewal and SHALL be renewed at most 
 
 ### Requirement: Only the app can call the service
 
-The service SHALL answer only requests from the exact origin `https://trailroutine.com`; the return from Google is the one exception. The service SHALL offer only the operations of this spec and of `saved-routes`, and it SHALL return a person only to a page of the app.
+The service SHALL answer only requests from the exact origin `https://trailroutine.com`; the return from Google is the one exception. The service SHALL offer only the operations of this spec, of `saved-routes` and of `usage-statistics`, and it SHALL return a person only to a page of the app.
 
 #### Scenario: Another site
 
@@ -107,7 +107,7 @@ The service SHALL answer only requests from the exact origin `https://trailrouti
 
 #### Scenario: Another operation of the library
 
-- **WHEN** a request calls an operation that neither spec names
+- **WHEN** a request calls an operation that none of these specs names
 - **THEN** the answer is `404`
 
 ### Requirement: Limits on code emails
@@ -144,7 +144,7 @@ The service SHALL limit the rate of requests by the client address that Cloudfla
 
 ### Requirement: Stored data
 
-The service SHALL store of a person only the email address, the Google account number, the country at sign-up, the day of the last visit, the mark of a closed account, the saved routes and the times of the records. It SHALL NOT store the name, the picture, the browser, a Google key, a readable sign-in code, or a history of searches and map views.
+The service SHALL store of a person only the email address, the Google account number, the country at sign-up, the day of the last visit, the mark of a closed account, the saved routes, the counted actions of `usage-statistics` for 12 months, and the times of the records. It SHALL NOT store the name, the picture, the browser, a Google key, a readable sign-in code, or a history of searches and map views.
 
 #### Scenario: Codes in the database
 
@@ -162,7 +162,7 @@ The table of request rates SHALL hold a keyed hash and not the client address. A
 
 ### Requirement: Closing an account
 
-A signed-in person SHALL be able to close their account. The service SHALL mark the account as closed and SHALL end all its sessions at once. Nobody SHALL read or change anything in a closed account through the service. The account, its sign-in methods, its routes and its statistics SHALL stay in the database without a time limit, and no scheduled cleanup SHALL remove them. The service SHALL close an account only in a session that started less than a day ago.
+A signed-in person SHALL be able to close their account. The service SHALL mark the account as closed and SHALL end all its sessions at once. Nobody SHALL read or change anything in a closed account through the service. The account, its sign-in methods, its routes and its account statistics SHALL stay in the database without a time limit, and no scheduled cleanup SHALL remove them. The service SHALL close an account only in a session that started less than a day ago.
 
 #### Scenario: The account is closed
 

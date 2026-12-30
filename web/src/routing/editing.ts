@@ -1,5 +1,6 @@
 import type { RoutingEngine } from '@/config';
 import type { AppStore, MenuTarget } from '@/state/store';
+import type { Count } from '@/statistics/events';
 import { NEW_TRACK_NAME, nearestPlace, type Place, pointsName, routeName } from '@/tracks/auto-name';
 import { formatLength, tracksLength } from '@/tracks/geometry';
 import { prepareImport } from '@/tracks/import-result';
@@ -33,6 +34,8 @@ export interface RouteEditingDeps {
     // the named places that the map has loaded (map/places.ts) and the date: the name of a new track comes from them
     places?: () => readonly Place[];
     now?: () => Date;
+    // usage statistics (statistics/events.ts)
+    count?: Count;
 }
 
 // The place of one end of a line: found one time for a point, when the user puts the end there and the map shows it.
@@ -73,6 +76,7 @@ export function createRouteEditing({
     storage,
     places = () => [],
     now = () => new Date(),
+    count = () => {},
 }: RouteEditingDeps) {
     const state = () => store.getState();
     const sessions = new WeakMap<readonly LatLng[], Session>();
@@ -246,6 +250,7 @@ export function createRouteEditing({
 
     function stop() {
         const finished = current;
+        const isNew = finished !== null && finished.trackId === newTrackId;
         current = null;
         drawing = null;
         newTrackId = null;
@@ -253,6 +258,10 @@ export function createRouteEditing({
         closeTools();
         publish();
         if (finished) {
+            // the first edit of a new route ended with a line; the ruler is a new track too
+            if (isNew && !isTemporary(finished.trackId) && finished.editor.line().waypoints.length > 1) {
+                count('route-finished');
+            }
             cleanUp(finished);
             // a measurement ends together with its edit (spec tracks, «Линейка»)
             if (isTemporary(finished.trackId)) {

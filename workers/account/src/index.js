@@ -1,7 +1,7 @@
 // The account service: sign-in with Google and with a code by email, the session, sign-out, the closing of the account
-// (spec sign-in) and the saved routes (spec saved-routes). Better Auth does the sign-in; this file decides which
-// requests reach it and what goes back. The tables of requests and answers for the app are in the designs of the
-// changes add-sign-in and add-account-routes.
+// (spec sign-in), the saved routes (spec saved-routes) and the usage statistics (spec usage-statistics). Better Auth does
+// the sign-in; this file decides which requests reach it and what goes back. The tables of requests and answers for the
+// app are in the designs of the changes add-sign-in, add-account-routes and add-usage-statistics.
 import {isEmailAddress} from './address.js';
 import {AUTH_PATH, createAuth, googleReady} from './auth.js';
 import {cleanUp} from './cleanup.js';
@@ -19,8 +19,11 @@ import {
     replaceRoute,
 } from './routes.js';
 import {countryOf, recordVisit} from './statistics.js';
+import {countAccountEvents, countEvents, readEvents} from './usage.js';
+import {ACCOUNT_EVENTS, BROWSER_EVENTS} from './usage-events.js';
 
 const MAX_BODY_BYTES = 4096;
+const MAX_STATISTICS_BYTES = 512;
 const MAX_URL_LENGTH = 2048;
 const CODE_PATTERN = /^\d{6}$/u;
 const MIN_SECRET_LENGTH = 32;
@@ -29,6 +32,7 @@ const RETRY_AFTER_SECONDS = '60';
 // The account can be closed only in a session younger than this.
 const FRESH_SESSION = 24 * 60 * 60 * 1000;
 const ROUTES_PATH = '/routes';
+const STATISTICS_PATH = '/statistics';
 const ROUTE_PATH = /^\/routes\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/u;
 
 // The code of Better Auth → the status and the code for the app.
@@ -361,14 +365,51 @@ function sameOrigin(location, origin) {
     return URL.canParse(location) && new URL(location).origin === origin;
 }
 
-const ACCOUNT_OPERATIONS = {'GET /auth/get-session': whoIsSignedIn, 'POST /auth/close-account': close};
+// The error of D1 is not in the log: it could hold values of the statement.
+async function recordUsage(env, cookies, write) {
+    try {
+        await write();
+    } catch {
+        console.error('statistics: the events are not counted');
+        return fail(env, 503, 'UNAVAILABLE', cookies);
+    }
+    return json(env, 200, done(), cookies);
+}
+
+// Anybody can call this. It must not look at the cookie or call identify(): the sums say nothing about an account.
+async function countForBrowsers(env, request) {
+    const events = readEvents(await readInput(request, MAX_STATISTICS_BYTES), BROWSER_EVENTS);
+    if (!events) {
+        return fail(env, 400, 'INVALID_REQUEST');
+    }
+    return recordUsage(env, [], () => countEvents(env.DB, events));
+}
+
+async function countForAccount(env, request) {
+    const events = readEvents(await readInput(request, MAX_STATISTICS_BYTES), ACCOUNT_EVENTS);
+    if (!events) {
+        return fail(env, 400, 'INVALID_REQUEST');
+    }
+    const {user, cookies} = await identify(env, request);
+    if (!user) {
+        return fail(env, 401, 'NOT_SIGNED_IN', cookies);
+    }
+    return recordUsage(env, cookies, () => countAccountEvents(env.DB, user.id, events));
+}
+
+const OWN_OPERATIONS = {
+    'GET /auth/get-session': whoIsSignedIn,
+    'POST /auth/close-account': close,
+    [`POST ${STATISTICS_PATH}`]: countForBrowsers,
+    [`POST ${STATISTICS_PATH}/account`]: countForAccount,
+};
 
 // The function that answers this request, or null: the app can call only what is in the three tables.
 function findOperation(method, path) {
     const id = ROUTE_PATH.exec(path)?.[1];
     const name = `${method} ${id ? '/routes/{id}' : path}`;
-    if (Object.hasOwn(ACCOUNT_OPERATIONS, name)) {
-        return ACCOUNT_OPERATIONS[name];
+    if (Object.hasOwn(OWN_OPERATIONS, name)) {
+        return OWN_OPERATIONS[name];
     }
     if (Object.hasOwn(LIBRARY_OPERATIONS, name)) {
         return (env, request, client) => callLibrary(env, request, LIBRARY_OPERATIONS[name], client);
@@ -377,6 +418,15 @@ function findOperation(method, path) {
         return (env, request) => callRoutes(env, request, ROUTE_OPERATIONS[name], id);
     }
     return null;
+}
+
+// The routes and the statistics have their own counters: a person who opens many routes can still sign out, and the
+// statistics never use up the requests that a person needs.
+function limiterFor(env, path) {
+    if (path.startsWith(ROUTES_PATH)) {
+        return env.ROUTES_LIMITER;
+    }
+    return path.startsWith(STATISTICS_PATH) ? env.STATISTICS_LIMITER : env.RATE_LIMITER;
 }
 
 async function handle(request, env) {
@@ -392,9 +442,7 @@ async function handle(request, env) {
     // Without CF-Connecting-IP (local wrangler dev, tests) the rate is not limited.
     const ip = request.headers.get('CF-Connecting-IP');
     const client = ip && clientKey(ip);
-    // The routes have their own counter: a person who opens many of them can still sign out.
-    const limiter = url.pathname.startsWith(ROUTES_PATH) ? env.ROUTES_LIMITER : env.RATE_LIMITER;
-    if (client && !(await limiter.limit({key: client})).success) {
+    if (client && !(await limiterFor(env, url.pathname).limit({key: client})).success) {
         return tooManyRequests(env, allowed);
     }
     const operation = callback ? googleCallback : findOperation(request.method, url.pathname);
