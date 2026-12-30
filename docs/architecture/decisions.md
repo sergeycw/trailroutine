@@ -145,6 +145,7 @@ Source notation: `design` is `openspec/changes/archive/<date>-<name>/design.md`,
 | "Unsaved changes" is a comparison of the `nktk` strings of the track and of its last save, not a flag | an undo of an edit makes the track saved again | [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md) |
 | The app sends nothing to the account service before a sign-in: a key in `localStorage` tells that this browser had one | a person without an account sees and sends nothing new; the page cannot read the cookie of another host | [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md) |
 | Sign-in with Google is a full redirect; the save that waits stays in `sessionStorage` | on a phone a popup is a new tab, and blockers stop it | [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md) |
+| The account service logs three steps of a sign-in with Google: started, returned and the result; no value ties them together | user feedback of 2026-12-30: a sign-in hung without a trace; a number for each sign-in would be a value from the request in the log | [log-google-sign-in](../../openspec/changes/archive/2026-12-30-log-google-sign-in/design.md) |
 | A deleted route leaves the account when the notice with `Undo` closes | the service cannot restore a route with its id | [add-saved-routes-interface](../../openspec/changes/archive/2026-12-25-add-saved-routes-interface/design.md) |
 
 ## Panoramas and layers
