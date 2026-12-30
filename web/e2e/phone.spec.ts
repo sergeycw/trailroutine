@@ -77,6 +77,18 @@ test.describe('phone', () => {
         await page.getByRole('button', { name: /^Actions for/ }).tap();
         await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
         await expect.poll(() => lowButtons(page)).toEqual([]);
+        await page.keyboard.press('Escape');
+        // a real touch of the map does not close the list, and the list and the card do not cover each other
+        const list = page.getByTestId('track-list');
+        const map = await page.locator('.maplibregl-canvas').boundingBox();
+        const listBox = await list.boundingBox();
+        const cardTop = (await trackCard(page).boundingBox())?.y ?? 0;
+        const listBottom = (listBox?.y ?? 0) + (listBox?.height ?? 0);
+        expect(listBottom).toBeLessThanOrEqual(cardTop);
+        await page.touchscreen.tap((map?.width ?? 0) / 2, (listBottom + cardTop) / 2);
+        await expect(list).toBeVisible();
+        await page.getByRole('button', { name: 'Close list' }).tap();
+        await expect(list).toHaveCount(0);
     });
 
     test('Layers stay in one tap', async ({ page }) => {

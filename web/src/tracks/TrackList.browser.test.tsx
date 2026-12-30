@@ -67,11 +67,45 @@ describe('Список треков поверх карты', () => {
         await expect.element(page.getByRole('list', { name: 'Tracks' })).not.toBeInTheDocument();
         await button.click();
         await expect.element(rows()).toHaveLength(1);
-        // a press on the map (the MapLibre canvas) closes the list, the track stays on the map
-        map.getCanvas().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        await expect.element(button).toHaveAttribute('aria-expanded', 'true');
+        await button.click();
         await expect.element(page.getByRole('list', { name: 'Tracks' })).not.toBeInTheDocument();
         await expect.element(button).toHaveAttribute('aria-expanded', 'false');
         await expect.poll(() => lines(map)).toHaveLength(1);
+    });
+
+    test('Close the list with the cross', async () => {
+        const { map } = await renderApp(tiles, `#l=O&nktk=${track('A')}`);
+        await expect.element(rows()).toHaveLength(1);
+        await page.getByRole('button', { name: 'Close list' }).click();
+        await expect.element(page.getByRole('list', { name: 'Tracks' })).not.toBeInTheDocument();
+        await expect.element(tracksButton()).toHaveAttribute('aria-expanded', 'false');
+        await expect.poll(() => lines(map)).toHaveLength(1);
+    });
+
+    test('The list stays while the user works with the map', async () => {
+        const { map } = await renderApp(tiles, `#l=O&nktk=${track('A')}`);
+        await expect.element(rows()).toHaveLength(1);
+        for (const pointerType of ['mouse', 'touch']) {
+            map.getCanvas().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }));
+        }
+        await rows().first().getByRole('checkbox').click();
+        await expect.poll(() => lines(map)).toHaveLength(0);
+        await expect.element(rows()).toHaveLength(1);
+        await expect.element(tracksButton()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    test('The list comes back after an edit', async () => {
+        await renderApp(tiles, `#l=O&nktk=${track('A')}`);
+        await page.getByTestId('track-card').getByRole('button', { name: 'Edit' }).click();
+        await expect.element(page.getByTestId('edit-panel')).toBeVisible();
+        await expect.element(page.getByTestId('track-list')).not.toBeInTheDocument();
+        await page.getByRole('button', { name: 'Done, finish editing' }).click();
+        await expect.element(rows()).toHaveLength(1);
+        // the card is under the list: the rows do not move when the card opens
+        const list = page.getByTestId('track-list').element().getBoundingClientRect();
+        const card = page.getByTestId('track-card').element().getBoundingClientRect();
+        expect(card.top).toBeGreaterThanOrEqual(list.bottom);
     });
 });
 
@@ -182,9 +216,9 @@ describe('Действия со списком', () => {
     test('новый трек: New track и сразу рисование', async () => {
         await renderApp(tiles, '#l=O');
         await page.getByRole('button', { name: 'New track' }).click();
-        await expect.element(rows()).toHaveLength(1);
-        await expect.element(rows().first()).toHaveAttribute('data-track', 'New track');
         await expect.element(page.getByTestId('edit-panel')).toHaveAttribute('data-drawing');
+        // the open list hides while the line is drawn
+        await expect.element(page.getByTestId('track-list')).not.toBeInTheDocument();
     });
 });
 

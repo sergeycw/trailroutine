@@ -127,7 +127,7 @@ When a save fails, the card of the track SHALL show the reason and `Try again`. 
 
 ### Requirement: List of the saved routes
 
-The `Tracks` panel SHALL show the tracks under the label «On the map» and the row «Saved in your account» under them. The row SHALL open the list of the saved routes, the last saved first, with a small picture of the line, the name, the length and the ascent. Before a sign-in the row SHALL offer a sign-in and explain its use.
+The `Tracks` panel SHALL show the tracks under the label «On the map» and the row «Saved in your account» under them. The row SHALL open the list of the saved routes, the last saved first, with a small picture of the line, the name, the length and the ascent. The list SHALL close as the track list (capability `tracks`). Before a sign-in the row SHALL offer a sign-in and explain its use.
 
 #### Scenario: Row before a sign-in
 

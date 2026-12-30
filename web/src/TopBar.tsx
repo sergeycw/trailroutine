@@ -1,5 +1,5 @@
 import { PlusIcon, RulerIcon } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { SavedRoutes } from '@/account/SavedRoutes';
 import { ROUND_BUTTON } from '@/components/round-button';
 import { Button } from '@/components/ui/button';
@@ -39,8 +39,9 @@ function RulerButton() {
 
 // The route zone at the top left (three zones, design layout-three-zones): the search capsule, the round Tracks, New
 // and the ruler. While a line is in edit or the user places track points, the bar becomes their panel. The track list
-// is a panel below the bar: the Tracks button opens it, and the same button or a press on the map (the MapLibre
-// canvas) closes it, not any click outside: the menus and dialogs of the list live in portals outside the panel.
+// is a panel below the bar: the Tracks button opens it, and only the same button or the cross of the panel closes it. A
+// press on the map does not: a person compares tracks with the map and needs the checkboxes all the time (design
+// track-list-stays).
 export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firstVisit: boolean }) {
     const editing = useRouteEditing();
     const actions = useTrackActions();
@@ -55,19 +56,6 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
     const setPanel = useAppStore((state) => state.setTracksPanel);
     // the page of a route (RoutePage.tsx) stands in this place; only the file input stays
     const page = usePageShown();
-
-    useEffect(() => {
-        if (!panel) {
-            return;
-        }
-        const onPointerDown = (event: PointerEvent) => {
-            if (event.target instanceof Element && event.target.closest('.maplibregl-canvas')) {
-                setPanel(null);
-            }
-        };
-        document.addEventListener('pointerdown', onPointerDown, true);
-        return () => document.removeEventListener('pointerdown', onPointerDown, true);
-    }, [panel, setPanel]);
 
     let bar = (
         // each button is its own glass, and the gaps between them show the map (design layout-three-zones,
@@ -142,11 +130,16 @@ export function TopBar({ fetch, firstVisit }: { fetch: typeof window.fetch; firs
             {intro && !page && !lineEdited && !pointMode && (
                 <FirstVisitCard onClose={closeIntro} onOpenFile={openFile} />
             )}
-            {/* the card of the selected track is always right under the bar, also with the list open: the editor
-                and the point panel have their own row for the same track */}
-            {!page && !lineEdited && !pointMode && <TrackCard />}
-            {!page && panel === 'tracks' && <TrackList />}
-            {!page && panel === 'saved' && <SavedRoutes />}
+            {/* the card of the selected track is under the open list: above it, each selection would move the rows from
+                under the pointer. The editor, the ruler and the point panel need the map, so the list hides and comes
+                back after them: tracksPanel does not change (design track-list-stays) */}
+            {!page && !lineEdited && !pointMode && (
+                <>
+                    {panel === 'tracks' && <TrackList />}
+                    {panel === 'saved' && <SavedRoutes />}
+                    <TrackCard />
+                </>
+            )}
         </div>
     );
 }
