@@ -122,13 +122,14 @@ describe('Selected track', () => {
             .toHaveAttribute('data-selected');
     });
 
-    test('Clear the selection', async () => {
+    test('Click past the lines', async () => {
         const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
         await expect.element(trackCard()).toBeVisible();
         await expect.poll(() => glowing(map)).toHaveLength(1);
         await click(map, PAST);
-        await expect.element(trackCard()).not.toBeInTheDocument();
-        await expect.poll(() => glowing(map)).toHaveLength(0);
+        await idle(map);
+        await expect.element(cardOf('A')).toBeVisible();
+        expect(glowing(map)).toHaveLength(1);
     });
 
     test('Escape clears the selection', async () => {
@@ -138,10 +139,12 @@ describe('Selected track', () => {
         await expect.element(trackCard()).not.toBeInTheDocument();
     });
 
-    test('the button «Close» of the card clears the selection', async () => {
-        await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+    test('Clear the selection', async () => {
+        const { map } = await renderApp(tiles, `${VIEW}&nktk=${link('A', [WEST])}`);
+        await expect.poll(() => glowing(map)).toHaveLength(1);
         await trackCard().getByRole('button', { name: 'Close' }).click();
         await expect.element(trackCard()).not.toBeInTheDocument();
+        await expect.poll(() => glowing(map)).toHaveLength(0);
     });
 
     test('Select from the list', async () => {

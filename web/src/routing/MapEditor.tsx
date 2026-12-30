@@ -30,7 +30,7 @@ import { type LinePlace, placePoint, shortcutRemoved, toolOrigin } from './line-
 // - click: on a waypoint (an end waypoint starts drawing from its end, the last placed waypoint ends drawing); while
 //   drawing, a new point (Alt: a straight leg); without drawing, a click on a track line selects the track (its card
 //   has «Edit»: a click does not start editing, the owner 2026-12-14, design selected-track-card), a click past the
-//   lines ends editing or clears the selection;
+//   lines ends editing and keeps the selection (the owner 2026-12-30, design track-card-stays);
 // - a press on a waypoint starts a drag; a press on the line (not while drawing) inserts a point and drags it;
 //   preventDefault on mousedown/touchstart turns off MapLibre map panning for this gesture (ui/handler/map_event.ts);
 // - a double click on a waypoint removes it, preventDefault stops the zoom;
@@ -776,20 +776,15 @@ function bind(
             selectOnMap(track);
             return;
         }
-        // a click past the lines ends the edit (its track stays selected), and without an edit clears the selection
+        // a click past the lines ends the edit and keeps the selection: only a person closes the card (track-card-stays)
         if (edit) {
             editing.stop();
             return;
         }
-        // a group of places opens (far-places.ts); the selected track stays, the user only looks closer
+        // a group of places opens (far-places.ts)
         const group = placeGroupAt(map, OUTDOOR_CODE, event.point);
         if (group) {
             map.easeTo(group);
-            return;
-        }
-        // the page of the route stays: its map is there to look around, and the back button leaves it
-        if (!shownPage(state())) {
-            state().selectTrack(null);
         }
     };
 
