@@ -44,7 +44,7 @@ describe('Начало и конец редактирования', () => {
     test('Клик по линии не начинает редактирование', async () => {
         const { map } = await render(`${VIEW}&nktk=${line('Walk', [A, C])}`);
         await expect.poll(() => features(map, TRACK_LINES)).toHaveLength(1);
-        await click(map, D);
+        await trackCard().getByRole('button', { name: 'Close' }).click();
         await expect.element(trackCard()).not.toBeInTheDocument();
         await click(map, B);
         // the click opens the card of the route
