@@ -62,6 +62,12 @@ name = "ROUTES_LIMITER"
 namespace_id = "1011"
 simple = { limit = 60, period = 60 }
 
+# So have the usage statistics (1012 is a counter of nakarte-tracks).
+[[ratelimits]]
+name = "STATISTICS_LIMITER"
+namespace_id = "1013"
+simple = { limit = 60, period = 60 }
+
 # The daily cleanup of expired records.
 [triggers]
 crons = ["17 3 * * *"]

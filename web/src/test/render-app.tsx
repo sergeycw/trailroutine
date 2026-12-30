@@ -58,6 +58,8 @@ interface RenderOptions {
     path?: string;
     // the share sheet of the system; by default none, as on a computer
     shareSheet?: ComponentProps<typeof App>['shareSheet'];
+    // the origin of the site turns the usage statistics on; by default they are off, as on each other address
+    statisticsOrigin?: string;
     // the 3D view on the page of a route; by default none, as for a flat route
     planRouteView?: PlanRouteView;
     // the date of the app; by default NAME_DATE, out of the New Year season (no snow)
@@ -172,6 +174,7 @@ export async function renderApp(tiles: FixtureTiles, hash = '', options: RenderO
                 signInReturn={options.signInReturn}
                 openPage={options.openPage}
                 shareSheet={options.shareSheet ?? null}
+                statisticsOrigin={options.statisticsOrigin}
                 places={options.places === 'map' ? undefined : (options.places ?? (() => []))}
                 now={() => options.now ?? NAME_DATE}
             />

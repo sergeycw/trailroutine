@@ -1,6 +1,7 @@
 import { isRouting } from '@/account/saved-route';
 import { parseHash, parseView } from '@/state/hash';
 import type { AppStore, FoundPhotos } from '@/state/store';
+import type { Count } from '@/statistics/events';
 import { type Notify, trackBounds } from '@/tracks/actions';
 import { prepareImport } from '@/tracks/import-result';
 import { type GeoData, isReceived, keptTracks, type Track } from '@/tracks/model';
@@ -52,10 +53,12 @@ export interface RoutePageDeps {
     shareSheet: ShareSheet | null;
     // the tracks of the autosave are in the list
     restored: Promise<unknown>;
+    // usage statistics (statistics/events.ts)
+    count?: Count;
 }
 
 export function createRoutePage(deps: RoutePageDeps) {
-    const { store, sources, storeRoute, notify, shareSheet, writeClipboard } = deps;
+    const { store, sources, storeRoute, notify, shareSheet, writeClipboard, count = () => {} } = deps;
     const state = () => store.getState();
     const findTrack = (id: string) => state().tracks.find((track) => track.id === id);
     const address = createPageAddress({
@@ -126,6 +129,7 @@ export function createRoutePage(deps: RoutePageDeps) {
         }
         state().updateTrack(track.id, { link: { ...route.link, key, received: true } });
         open(track.id, fit, inPlace);
+        count('link-opened');
     }
 
     const saved = (track: Track): Track => ({
@@ -370,6 +374,7 @@ export function createRoutePage(deps: RoutePageDeps) {
                 const stored = await route;
                 try {
                     await shareSheet({ title: track.name, url: url(stored.key) });
+                    count('route-shared');
                     return true;
                 } catch (error) {
                     // the user closed the sheet
@@ -379,6 +384,7 @@ export function createRoutePage(deps: RoutePageDeps) {
                 }
             }
             await copy(link());
+            count('route-shared');
             return true;
         } catch (error) {
             const message = error instanceof ShareError ? error.message : String(error);

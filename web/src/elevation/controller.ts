@@ -1,5 +1,6 @@
 import { routePending } from '@/routing/line';
 import type { AppState, AppStore, ProfileTarget } from '@/state/store';
+import type { Count } from '@/statistics/events';
 import type { LatLng, Track } from '@/tracks/model';
 import { type ElevationSource, errorReason, fetchElevations } from './api';
 import { profileStats, sampleSegments } from './profile';
@@ -26,6 +27,8 @@ export interface ElevationProfileDeps {
     notify: Notify;
     // the pause before the profile builds again after a track change, ms
     delay?: number;
+    // usage statistics (statistics/events.ts)
+    count?: Count;
 }
 
 function linesOf(track: Track, target: ProfileTarget): LatLng[][] | null {
@@ -46,7 +49,13 @@ function hasPending(track: Track, target: ProfileTarget): boolean {
     return indexes.some((i) => routePending(track.routes?.[i]));
 }
 
-export function createElevationProfile({ store, source, notify, delay = 1000 }: ElevationProfileDeps) {
+export function createElevationProfile({
+    store,
+    source,
+    notify,
+    delay = 1000,
+    count = () => {},
+}: ElevationProfileDeps) {
     const state = () => store.getState();
     // the lines from which the code built the current profile: for a track profile, the array of segments; for a
     // segment profile, the segment itself (the editor writes a new array of segments on each edit, but keeps the
@@ -170,17 +179,30 @@ export function createElevationProfile({ store, source, notify, delay = 1000 }: 
         rebuildLater();
     }
 
+    // The profile of a track (segment null) or of a segment; an empty one gives the message Track is empty, as in the
+    // old client
+    function show(trackId: string, segment: number | null = null): boolean {
+        cancel();
+        const target = { trackId, segment };
+        state().setProfile(target);
+        if (build(target)) {
+            return true;
+        }
+        close();
+        notify('Track is empty', 'error');
+        return false;
+    }
+
     return {
-        // The profile of a track (segment null) or of a segment; an empty one gives the message Track is empty, as in
-        // the old client
+        // a press of the person
         open(trackId: string, segment: number | null = null) {
-            cancel();
-            const target = { trackId, segment };
-            state().setProfile(target);
-            if (!build(target)) {
-                close();
-                notify('Track is empty', 'error');
+            if (show(trackId, segment)) {
+                count('profile-opened');
             }
+        },
+        // the page of a route has the profile in it: nobody asked for it, so it is not in the statistics
+        openWithPage: (trackId: string) => {
+            show(trackId);
         },
         close,
         // Ascent and descent of the lines of a whole track for the account; null: no lines, no data or an API

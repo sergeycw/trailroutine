@@ -24,7 +24,7 @@ ALLOWED_ORIGINS = "https://trailroutine.com,https://nakarte-routing.pages.dev,ht
 binding = "TRACKS"
 bucket_name = "nakarte-tracks"
 
-# The rate from one IP (CF-Connecting-IP) per 60 s; namespace_id is unique in the account (1002–1012 are the clone;
+# The rate from one IP (CF-Connecting-IP) per 60 s; namespace_id is unique in the account (1002–1013 are the clone;
 # 1001 is free).
 [[ratelimits]]
 name = "RATE_LIMITER"

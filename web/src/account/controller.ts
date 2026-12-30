@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { routeStats } from '@/routing/line';
 import type { AppStore } from '@/state/store';
+import type { Count } from '@/statistics/events';
 import type { NoticeAction, Notify } from '@/tracks/actions';
 import { keptTracks, type SavedLink, type Track, type TrackData } from '@/tracks/model';
 import {
@@ -19,7 +20,7 @@ import { isRouting, readRouteString, routeBody, routeName, routeString, withName
 
 // This browser had a sign-in. Without the key the app sends no request to the account service. There is no email in
 // it: the storage outlives a sign-out by another device
-const HINT_KEY = 'nakarte-web:account';
+export const HINT_KEY = 'nakarte-web:account';
 // the service of the heights must not hold a save for long: a route without the ascent is a good route
 const ASCENT_WAIT_MS = 2000;
 
@@ -62,6 +63,8 @@ export interface AccountDeps {
     session: Storage | null;
     // the ascent of a track without the numbers of the router; the result is shared with the profile
     stats: (segments: Track['segments']) => Promise<{ ascent: number } | null>;
+    // usage statistics (statistics/events.ts)
+    count?: Count;
 }
 
 interface Deletion {
@@ -81,7 +84,7 @@ export function isInAccount(track: Track, { status, routes }: Pick<AccountState,
 }
 
 export function createAccount(deps: AccountDeps) {
-    const { store, api, notify, storage, session } = deps;
+    const { store, api, notify, storage, session, count = () => {} } = deps;
     const account: AccountStore = createStore<AccountState>()(() => ({
         ...SIGNED_OUT,
         saves: {},
@@ -330,6 +333,7 @@ export function createAccount(deps: AccountDeps) {
             store.getState().updateTrack(trackId, { saved: { id: route.id, nktk } });
             changeRoutes((routes) => [route, ...routes.filter(({ id }) => id !== route.id)]);
             setSave(trackId, null);
+            count('route-saved');
             if (!update) {
                 notify('Saved in your account', 'success');
             }

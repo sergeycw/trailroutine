@@ -272,7 +272,7 @@ function TrackPage({ track }: { track: Track }) {
         if (!hasLines) {
             return;
         }
-        profile.open(track.id);
+        profile.openWithPage(track.id);
         return () => profile.close();
     }, [profile, track.id, hasLines]);
 

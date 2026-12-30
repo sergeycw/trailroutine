@@ -10,6 +10,9 @@ on:
       - 'web/**'
       - 'scripts/check-no-author-hosts.mjs'
       - 'scripts/web-tests-key.sh'
+      # web/src/statistics/events.test.ts compares the lists of the usage statistics
+      - 'workers/account/src/usage-events.js'
+      - 'workers/account/statistics-report.js'
       - '.github/workflows/check-web.yml'
       - '.github/workflows/web-tests.yml'
 

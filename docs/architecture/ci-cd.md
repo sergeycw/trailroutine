@@ -164,7 +164,7 @@ flowchart LR
 | `check cors proxy`, `check tracks`, `check feedback`, `check account`, `check guard`, `check tiles` | PR and push with changes in the service directory (`check tiles` also in `functions/` and `workers/guard/src/`) | `vitest` in `workerd` | — |
 | `check places` | PR and push with changes in `scripts/places/` | `node --test` of the build of the places file | — |
 | `check trails` | PR and push with changes in `scripts/trails/` | `node --test` of the build of the trails file | — |
-| `check web` | PR with changes in `web/`, `scripts/check-no-author-hosts.mjs`, `scripts/web-tests-key.sh` and the two workflows | `web tests` in parallel jobs: `biome ci`, `tsc -b`, Vitest (unit in Node and browser mode in Chromium), build to `build/`, check of `build/` for author hosts, Playwright e2e against `vite preview` | — |
+| `check web` | PR with changes in `web/`, `scripts/check-no-author-hosts.mjs`, `scripts/web-tests-key.sh`, the two files of `workers/account` with the list of events, and the two workflows | `web tests` in parallel jobs: `biome ci`, `tsc -b`, Vitest (unit in Node and browser mode in Chromium), build to `build/`, check of `build/` for author hosts, Playwright e2e against `vite preview` | — |
 | `check elevation` | PR and push with changes in `workers/elevation/` | `cargo fmt`, `clippy` (also for wasm32), `cargo test`, `npm test` in `workerd` | — |
 | `deploy pages` | push to `master` (changed services), manually (everything) | tests of the service, tests of `web/` if no PR ran them for the same code, build of `web/` and deploy; after Pages, deletion of the old Pages deploys and `prod check` (job `smoke`) | Pages, Workers |
 | `brouter tiles sync` | Monday 04:00 UTC, manually | incremental sync of the tiles | R2 `nakarte-tiles` |

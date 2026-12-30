@@ -7,6 +7,7 @@ import { findPhotos } from '@/shared-route/photo-search';
 import { formatHash } from '@/state/hash';
 import type { AppStore } from '@/state/store';
 import type { TrackParams } from '@/state/sync';
+import type { Count } from '@/statistics/events';
 import { EmptyTrackError, type ExportedFile, exportGpxWithElevations, exportTrack, saveFile } from './export';
 import { boundsOf, wrapLng } from './geometry';
 import { withReadableName } from './import-name';
@@ -51,6 +52,8 @@ export interface TrackActionsDeps {
     drawCard?: DrawCard;
     // opens the page of the one route of a link (route-page/controller.ts); without it the track is only on the map
     openReceived?: (route: GeoData, fit: boolean, inPlace: boolean) => void;
+    // usage statistics (statistics/events.ts)
+    count?: Count;
 }
 
 // Elevation wait for «Save as GPX» (an agent decision, design trim-track-menus): the API usually responds in a fraction
@@ -104,6 +107,7 @@ export function createTrackActions({
     elevationTimeout = ELEVATION_TIMEOUT_MS,
     drawCard = () => Promise.reject(new Error('no card drawing')),
     openReceived,
+    count = () => {},
 }: TrackActionsDeps) {
     const cards = createRouteCards({ sources, draw: drawCard });
     const storeRoute = createStoreRoute({ store, sources, cards });
@@ -150,6 +154,10 @@ export function createTrackActions({
                 return;
             }
             const added = state().addTracks(tracks);
+            // the tracks of the address are not an import of the person
+            if (added.length > 0 && source === null) {
+                count('file-opened');
+            }
             if (one) {
                 state().selectTrack(added[0].id);
             }
@@ -201,6 +209,7 @@ export function createTrackActions({
             notify(`Error making link: ${message}`, 'error');
             return;
         }
+        count('route-shared');
         try {
             await clipboard;
             notify('Link copied', 'success');
@@ -213,6 +222,7 @@ export function createTrackActions({
     function save(file: () => Parameters<typeof saveFile>[0]) {
         try {
             saveToDisk(file());
+            count('file-saved');
         } catch (error) {
             if (!(error instanceof EmptyTrackError)) {
                 throw error;
@@ -438,6 +448,7 @@ export function createTrackActions({
                 state().changeLoadingTracks(-1);
             }
             saveToDisk(file);
+            count('file-saved');
         },
         saveKml: (track: Track) => save(() => exportTrack(track, 'kml')),
         storeRoute,
